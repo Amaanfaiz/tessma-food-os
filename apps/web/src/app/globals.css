@@ -1,27 +1,81 @@
 @import "tailwindcss";
 
 /*
- * Starter tokens, copied from the FITSOL web lab (all text pairs checked for WCAG 2.2 AA).
- * The real design system replaces these on Day 3.
+ * Tessma Food OS design tokens: the single source for colour, type, radius and shadow.
+ * Documented in docs/design/design-system.md. Text pairs are checked for WCAG 2.2 AA by
+ * src/lib/color.test.ts, which reads this file, so changing a value here re-runs the check.
  */
+
+/* Fonts and the per-brand accent are variables set elsewhere, so they must be inlined. */
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Brand accent: set per brand with brandThemeVars() (src/lib/color.ts). */
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
 }
 
 @theme {
-  --color-brand-700: #0a665a;
+  /* Platform colour (Tessma teal): admin and kitchen screens, and brands without a colour */
+  --color-primary-50: #e7f5f2;
+  --color-primary-100: #c8ebe3;
+  --color-primary-600: #0a665a;
+  --color-primary-700: #08544a;
+  --color-on-primary: #ffffff;
+
+  /* Neutrals */
+  --color-surface: #ffffff;
   --color-canvas: #f6f7f9;
-  --color-border-strong: #767f8e;
+  --color-border: #dde1e7; /* decorative dividers only */
+  --color-border-strong: #767f8e; /* form controls and meaningful outlines (3:1) */
   --color-ink: #16191f;
   --color-ink-muted: #5a6270;
+
+  /* Focus ring: one colour for every interactive element */
+  --color-focus: #1d4ed8;
+
+  /* Status */
   --color-danger-50: #fdf0f0;
   --color-danger-600: #c62828;
+  --color-danger-700: #a31d1d;
   --color-success-50: #edf9f0;
   --color-success-700: #1d6b34;
+  --color-warning-50: #fff7e6;
+  --color-warning-800: #7a4a00;
+  --color-info-50: #eef4ff;
+  --color-info-700: #1e4fbf;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgb(22 25 31 / 0.06), 0 1px 3px rgb(22 25 31 / 0.08);
+  --shadow-raised: 0 4px 12px rgb(22 25 31 / 0.12);
+}
+
+:root {
+  --accent: #0a665a;
+  --on-accent: #ffffff;
 }
 
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+}
+
+/* Visible focus for keyboard users on every interactive element (WCAG 2.4.7 / 2.4.11). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
