@@ -1,29 +1,27 @@
-import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { AppModule } from '../src/app.module.js';
+import type { App } from 'supertest/types.js';
+import { createTestApp } from './app.js';
 
-describe('GET /health (e2e)', () => {
+describe('health and error conventions (e2e)', () => {
   let app: INestApplication<App>;
 
-  beforeEach(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    ({ app } = await createTestApp());
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
   });
 
-  it('returns ok as JSON', async () => {
+  it('GET /health returns ok as JSON (no /v1 prefix, no tenant needed)', async () => {
     const res = await request(app.getHttpServer()).get('/health').expect(200);
     expect(res.headers['content-type']).toMatch(/application\/json/);
     expect(res.body).toMatchObject({ status: 'ok', service: 'tessma-food-os-api' });
   });
 
-  it('returns 404 for unknown routes', async () => {
-    await request(app.getHttpServer()).get('/nope').expect(404);
+  it('unknown routes use the standard error shape', async () => {
+    const res = await request(app.getHttpServer()).get('/v1/nope').expect(404);
+    expect(res.body).toEqual({ error: { code: 'not_found', message: expect.any(String) } });
   });
 });

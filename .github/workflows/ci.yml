@@ -5,6 +5,7 @@ on:
   push:
     branches: [master]
 
+# Read-only token: CI only checks code, it never writes to the repo.
 permissions:
   contents: read
 
@@ -16,6 +17,24 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Throwaway Postgres for the e2e tests; it only exists for this job.
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: tessma
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: tessma_food_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tessma -d tessma_food_os_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://tessma:ci-only-not-a-secret@127.0.0.1:5432/tessma_food_os_test
+      DATABASE_URL: postgresql://tessma:ci-only-not-a-secret@127.0.0.1:5432/tessma_food_os_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

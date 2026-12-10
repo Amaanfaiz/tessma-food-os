@@ -1,0 +1,25 @@
+# Local PostgreSQL for development and tests. Synthetic data only.
+# Start: npm run db:up   Stop: npm run db:down   (reads POSTGRES_PASSWORD from .env)
+services:
+  db:
+    image: postgres:18.7-alpine
+    container_name: tessma-food-os-db
+    environment:
+      POSTGRES_USER: tessma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      POSTGRES_DB: tessma_food_os
+    ports:
+      # Bound to this machine only. 5433 so it can run next to the web lab's database (5432).
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Runs once, on first start: creates the separate test database.
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tessma -d tessma_food_os"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

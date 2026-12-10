@@ -1,0 +1,319 @@
+// Tessma Food OS: Phase 1 data model. Synthetic data only.
+// Design rules (docs/architecture/data-model.md):
+//  - Every business table has tenant_id. Child rows point at parents through (tenant_id, id)
+//    composite foreign keys, so the database itself refuses cross-tenant links.
+//  - Money is integer pence. VAT rates are basis points (2000 = 20%), stored as data.
+//  - Order lines copy name, price and VAT at purchase time (they never change afterwards).
+//  - Postgres tables and columns are snake_case; the generated client is camelCase.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Organisation: tenant → company → brand / location ----------
+
+/// A business using the platform. Everything else belongs to exactly one tenant.
+model Tenant {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique @db.VarChar(60)
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  companies        Company[]
+  brands           Brand[]
+  locations        Location[]
+  brandLocations   BrandLocation[]
+  categories       Category[]
+  products         Product[]
+  modifierGroups   ModifierGroup[]
+  modifiers        Modifier[]
+  productModifiers ProductModifierGroup[]
+  orders           Order[]
+  orderLines       OrderLine[]
+  orderEvents      OrderStatusEvent[]
+
+  @@map("tenants")
+}
+
+/// A legal entity (tax, bank details later). A tenant can own several.
+model Company {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  legalName String   @map("legal_name") @db.VarChar(160)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  brands    Brand[]
+  locations Location[]
+
+  @@unique([tenantId, id])
+  @@map("companies")
+}
+
+/// A customer-facing food brand (e.g. one of several brands cooked in the same kitchen).
+model Brand {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  slug         String   @db.VarChar(60)
+  name         String   @db.VarChar(120)
+  description  String   @default("") @db.VarChar(500)
+  /// Brand colour for storefronts, "#RRGGBB".
+  primaryColor String   @default("#0a665a") @map("primary_color") @db.Char(7)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company        Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  locations      BrandLocation[]
+  categories     Category[]
+  products       Product[]
+  modifierGroups ModifierGroup[]
+  orderLines     OrderLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@map("brands")
+}
+
+/// A physical kitchen, restaurant or takeaway site.
+model Location {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  slug         String   @db.VarChar(60)
+  name         String   @db.VarChar(120)
+  addressLine1 String   @map("address_line1") @db.VarChar(160)
+  city         String   @db.VarChar(80)
+  postcode     String   @db.VarChar(10)
+  /// IANA time zone for opening hours and order times.
+  timeZone     String   @default("Europe/London") @map("time_zone") @db.VarChar(60)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  brands  BrandLocation[]
+  orders  Order[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@map("locations")
+}
+
+/// Which brands trade from which location (a multi-brand kitchen has several).
+model BrandLocation {
+  tenantId   String  @map("tenant_id") @db.Uuid
+  brandId    String  @map("brand_id") @db.Uuid
+  locationId String  @map("location_id") @db.Uuid
+  isActive   Boolean @default(true) @map("is_active")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  brand    Brand    @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Cascade)
+  location Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([brandId, locationId])
+  @@index([tenantId, locationId])
+  @@map("brand_locations")
+}
+
+// ---------- Menu: category → product, modifier groups ----------
+
+/// The 14 allergens UK food law requires businesses to declare.
+enum Allergen {
+  celery
+  cereals_gluten
+  crustaceans
+  eggs
+  fish
+  lupin
+  milk
+  molluscs
+  mustard
+  tree_nuts
+  peanuts
+  sesame
+  soya
+  sulphites
+
+  @@map("allergen")
+}
+
+model Category {
+  id        String @id @default(uuid(7)) @db.Uuid
+  tenantId  String @map("tenant_id") @db.Uuid
+  brandId   String @map("brand_id") @db.Uuid
+  name      String @db.VarChar(80)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  brand    Brand     @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
+  products Product[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, brandId])
+  @@map("categories")
+}
+
+model Product {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  brandId     String     @map("brand_id") @db.Uuid
+  categoryId  String     @map("category_id") @db.Uuid
+  name        String     @db.VarChar(120)
+  description String     @default("") @db.VarChar(500)
+  pricePence  Int        @map("price_pence")
+  /// VAT in basis points (2000 = 20%). Data, never hard-coded.
+  vatRateBps  Int        @map("vat_rate_bps")
+  allergens   Allergen[]
+  isAvailable Boolean    @default(true) @map("is_available")
+  sortOrder   Int        @default(0) @map("sort_order")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  brand          Brand                  @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
+  category       Category               @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  modifierGroups ProductModifierGroup[]
+  orderLines     OrderLine[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, brandId])
+  @@map("products")
+}
+
+/// e.g. "Choose a size" (pick exactly 1) or "Extras" (pick 0–3).
+model ModifierGroup {
+  id        String @id @default(uuid(7)) @db.Uuid
+  tenantId  String @map("tenant_id") @db.Uuid
+  brandId   String @map("brand_id") @db.Uuid
+  name      String @db.VarChar(80)
+  minSelect Int    @default(0) @map("min_select")
+  maxSelect Int    @default(1) @map("max_select")
+
+  tenant    Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  brand     Brand                  @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
+  modifiers Modifier[]
+  products  ProductModifierGroup[]
+
+  @@unique([tenantId, id])
+  @@map("modifier_groups")
+}
+
+model Modifier {
+  id              String  @id @default(uuid(7)) @db.Uuid
+  tenantId        String  @map("tenant_id") @db.Uuid
+  groupId         String  @map("group_id") @db.Uuid
+  name            String  @db.VarChar(80)
+  priceDeltaPence Int     @default(0) @map("price_delta_pence")
+  isAvailable     Boolean @default(true) @map("is_available")
+  sortOrder       Int     @default(0) @map("sort_order")
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  group  ModifierGroup @relation(fields: [tenantId, groupId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("modifiers")
+}
+
+model ProductModifierGroup {
+  tenantId  String @map("tenant_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  groupId   String @map("group_id") @db.Uuid
+  sortOrder Int    @default(0) @map("sort_order")
+
+  tenant  Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  product Product       @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  group   ModifierGroup @relation(fields: [tenantId, groupId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([productId, groupId])
+  @@map("product_modifier_groups")
+}
+
+// ---------- Orders ----------
+
+/// Lifecycle (§17). Payment-pending orders are not shown to the kitchen.
+enum OrderStatus {
+  pending_payment
+  placed
+  accepted
+  preparing
+  ready
+  completed
+  cancelled
+
+  @@map("order_status")
+}
+
+model Order {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  tenantId       String      @map("tenant_id") @db.Uuid
+  locationId     String      @map("location_id") @db.Uuid
+  status         OrderStatus @default(pending_payment)
+  customerName   String      @map("customer_name") @db.VarChar(80)
+  customerEmail  String      @map("customer_email") @db.VarChar(254)
+  subtotalPence  Int         @map("subtotal_pence")
+  vatPence       Int         @map("vat_pence")
+  totalPence     Int         @map("total_pence")
+  /// Sent by the client on checkout; a retry with the same key returns the same order.
+  idempotencyKey String      @map("idempotency_key") @db.VarChar(80)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location Location           @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  lines    OrderLine[]
+  events   OrderStatusEvent[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, locationId, status])
+  @@map("orders")
+}
+
+/// One product in an order. Name, prices and VAT are copied at purchase time.
+model OrderLine {
+  id             String @id @default(uuid(7)) @db.Uuid
+  tenantId       String @map("tenant_id") @db.Uuid
+  orderId        String @map("order_id") @db.Uuid
+  brandId        String @map("brand_id") @db.Uuid
+  productId      String @map("product_id") @db.Uuid
+  productName    String @map("product_name") @db.VarChar(120)
+  unitPricePence Int    @map("unit_price_pence")
+  quantity       Int
+  vatRateBps     Int    @map("vat_rate_bps")
+  lineTotalPence Int    @map("line_total_pence")
+  /// Chosen modifiers as bought: [{ name, priceDeltaPence }].
+  modifiers      Json   @default("[]")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order   Order   @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  brand   Brand   @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
+  product Product @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, orderId])
+  @@map("order_lines")
+}
+
+/// Audit trail of every status change (who/what changed it arrives with staff sign-in, Day 4).
+model OrderStatusEvent {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  tenantId   String       @map("tenant_id") @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  note       String       @default("") @db.VarChar(200)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order  Order  @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, orderId])
+  @@map("order_status_events")
+}

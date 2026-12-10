@@ -16,6 +16,10 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present && npm run test:e2e -w @tessma/api",
     "build": "npm run build --workspaces",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "db:up": "docker compose --env-file .env up -d --wait",
+    "db:down": "docker compose --env-file .env down",
+    "db:migrate": "npm run db:migrate -w @tessma/api",
+    "db:seed": "npm run db:seed -w @tessma/api"
   }
 }

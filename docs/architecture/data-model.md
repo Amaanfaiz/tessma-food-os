@@ -1,0 +1,43 @@
+# Data model (Phase 1)
+
+Source of truth: `apps/api/prisma/schema.prisma`. Blueprint reference: §5 (hierarchy), §39 (master data).
+
+```
+Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product ── ProductModifierGroup ── ModifierGroup ── Modifier
+        │           │          └─ BrandLocation ─┐
+        │           └─ Location ─────────────────┘
+        └─ Order (at a Location) ─┬─ OrderLine (per Brand, per Product, prices copied)
+                                  └─ OrderStatusEvent (audit trail)
+```
+
+| Table | What it is |
+|---|---|
+| `tenants` | A business using the platform. The isolation boundary. |
+| `companies` | A legal entity of the tenant (tax and bank details later). |
+| `brands` | A customer-facing food brand. Several can share one kitchen. |
+| `locations` | A physical kitchen or restaurant, with its time zone. |
+| `brand_locations` | Which brands trade from which location. |
+| `categories`, `products` | A brand's menu. Price in pence, VAT in basis points, allergens. |
+| `modifier_groups`, `modifiers`, `product_modifier_groups` | Options such as size and extras, with min/max choices. |
+| `orders` | One customer order at one location, with totals and an idempotency key. |
+| `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. |
+| `order_status_events` | Every status change of an order, for the audit trail. |
+
+## Rules built into the schema
+
+1. **Tenant isolation in the database.** Every business table has `tenant_id`, and child rows
+   reference parents by `(tenant_id, id)`. Postgres therefore refuses, for example, a brand of
+   tenant A that points at a company of tenant B (tested in `organisation.e2e-spec.ts`).
+2. **Money is integer pence**; VAT is integer basis points (`2000` = 20%). No floats.
+3. **Nothing commercial is hard-coded**: prices, VAT rates, brand names and colours are rows.
+4. **Orders are history.** `order_lines` copy the product name, unit price, VAT rate and chosen
+   modifiers, so later menu changes never alter a past order (acceptance test AC-08).
+5. **No duplicate orders.** `orders` has a unique `(tenant_id, idempotency_key)`: a retried
+   checkout finds the existing order instead of creating a second one (AC-04).
+6. **Allergens** use the 14 allergens UK law requires to be declared (an enum, not free text).
+7. **IDs are UUIDv7**: unique across tenants and roughly time-ordered.
+
+## Not yet modelled
+
+Staff users and roles (Day 4), kitchen stations (Day 9), payments (Day 8), customers and
+consent (Phase 2). They will be added as new migrations.

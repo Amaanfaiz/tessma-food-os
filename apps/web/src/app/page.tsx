@@ -1,16 +1,13 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getApiHealth } from "@/lib/api";
-
-// Phase-1 launch brands (synthetic placeholders until the brand module on Day 4).
-const BRANDS = ["BUNMOB", "CHICKWAVE", "BIRYANISM", "BCH"];
+import { getApiHealth, getBrands } from "@/lib/api";
 
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-16">
       <header className="flex flex-col gap-2">
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
-          Phase 1 · Day 1
+          Phase 1 · Day 2
         </p>
         <h1 className="text-3xl font-bold text-ink">Tessma Food OS</h1>
         <p className="text-ink-muted">
@@ -23,16 +20,9 @@ export default function Home() {
         <h2 id="brands-heading" className="text-lg font-semibold text-ink">
           Launch brands (Altrincham kitchen)
         </h2>
-        <ul className="flex flex-wrap gap-2">
-          {BRANDS.map((brand) => (
-            <li
-              key={brand}
-              className="rounded-full border border-border-strong px-3 py-1 text-sm font-medium text-ink"
-            >
-              {brand}
-            </li>
-          ))}
-        </ul>
+        <Suspense fallback={<p className="text-ink-muted">Loading brands…</p>}>
+          <BrandList />
+        </Suspense>
       </section>
 
       <section aria-labelledby="status-heading" className="flex flex-col gap-3">
@@ -58,5 +48,34 @@ async function ApiStatus() {
     <p role="alert" className="rounded-md bg-danger-50 px-4 py-3 text-danger-600">
       {health.reason}. Start it with <code className="font-mono">npm run dev:api</code>.
     </p>
+  );
+}
+
+async function BrandList() {
+  await connection();
+  const result = await getBrands();
+  if (!result.ok) {
+    return (
+      <p role="alert" className="rounded-md bg-danger-50 px-4 py-3 text-danger-600">
+        {result.reason}.
+      </p>
+    );
+  }
+  if (result.brands.length === 0) {
+    return <p className="text-ink-muted">No brands yet. Run <code className="font-mono">npm run db:seed</code>.</p>;
+  }
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {result.brands.map((brand) => (
+        <li
+          key={brand.id}
+          className="rounded-md border-l-4 bg-white px-4 py-3 shadow-sm"
+          style={{ borderLeftColor: brand.primaryColor }}
+        >
+          <p className="font-semibold text-ink">{brand.name}</p>
+          <p className="text-sm text-ink-muted">{brand.description}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
