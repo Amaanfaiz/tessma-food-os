@@ -43,3 +43,19 @@ export function prismaErrorCode(error: unknown): string | undefined {
     ? error.code
     : undefined;
 }
+
+/**
+ * Runs a database write and turns rule violations into API errors: a duplicate unique value
+ * (P2002) → 409 with `conflict`, a missing row (P2025, e.g. an update scoped to the tenant that
+ * matched nothing) → 404 for `notFound`.
+ */
+export async function withWriteErrors<T>(run: () => Promise<T>, messages: { notFound: string; conflict?: string }): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const code = prismaErrorCode(error);
+    if (code === 'P2002') throw ApiError.conflict(messages.conflict ?? 'This value is already used.');
+    if (code === 'P2025') throw ApiError.notFound(messages.notFound);
+    throw error;
+  }
+}

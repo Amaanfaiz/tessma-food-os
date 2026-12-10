@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BrandForm } from "@/components/staff/BrandForm";
-import { PageHeader } from "@/components/staff/PageHeader";
+import { ButtonLink, PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { LoadingState } from "@/components/ui/states";
@@ -26,7 +26,10 @@ async function BrandDetail({ params }: { params: Promise<{ brandId: string }> })
   return (
     <>
       <PageHeader title={brand.name} back={{ href: "/staff/brands", label: "Brands" }}>
-        {!brand.isActive && <Badge tone="warning">Inactive</Badge>}
+        <div className="flex items-center gap-3">
+          {!brand.isActive && <Badge tone="warning">Inactive</Badge>}
+          <ButtonLink href={`/staff/brands/${brand.id}/menu`}>Menu</ButtonLink>
+        </div>
       </PageHeader>
       {me.user.role === "admin" ? (
         <BrandForm brand={brand} companies={[]} />

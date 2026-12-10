@@ -54,6 +54,13 @@ Clients switch on `code`, never on `message` (messages may be reworded).
   `@Body({ schema: createBrandSchema })`. The global pipe validates and reports errors.
 - The server is always the authority; client-side checks are only for fast feedback.
 
+## Menu endpoints (Day 5)
+`GET /v1/tax-rates`, `GET /v1/brands/:brandId/menu` (categories → products, option groups → options),
+`GET /v1/products/:productId`; admin-only writes: `POST /v1/tax-rates`, `POST /v1/brands/:brandId/categories`,
+`PATCH /v1/categories/:id`, `POST /v1/brands/:brandId/products`, `PATCH /v1/products/:id`,
+`POST /v1/brands/:brandId/modifier-groups`, `PATCH /v1/modifier-groups/:id`,
+`POST /v1/modifier-groups/:id/modifiers`, `PATCH /v1/modifiers/:id`. Full schemas: `/docs`.
+
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown
   field is a 400), `PUT` replaces a set (200), `DELETE` removes (204). Records with history are

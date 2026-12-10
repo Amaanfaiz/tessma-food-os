@@ -1,7 +1,7 @@
 /**
  * Synthetic demo data: one tenant, one company, the multi-brand kitchen and its four brands.
  * Fixed ids so tests, docs and the web app can refer to them. Safe to run repeatedly:
- * it upserts, so existing rows are updated rather than duplicated. Menus arrive on Day 5.
+ * it upserts, so existing rows are updated rather than duplicated. Demo menus: seed-menu.ts.
  *
  * Demo staff accounts are created only if their passwords are set in the git-ignored .env
  * (SEED_ADMIN_PASSWORD, SEED_KITCHEN_PASSWORD). No password is ever committed.
@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from '../src/auth/password.js';
+import { seedMenus } from './seed-menu.js';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -83,6 +84,7 @@ async function main() {
     }
   });
   console.log(`Seeded tenant ${tenantId}: 1 company, 1 location, ${BRANDS.length} brands.`);
+  await seedMenus(prisma, tenantId);
 
   for (const { passwordVar, ...staff } of STAFF) {
     const password = process.env[passwordVar];
