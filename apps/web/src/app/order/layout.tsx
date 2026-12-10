@@ -17,7 +17,7 @@ export default function OrderLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <p className="bg-warning-50 px-4 py-2 text-center text-sm text-warning-800">
-        Demo with a made-up menu. Online ordering opens in the next update.
+        Demo with a made-up menu. Checkout opens in the next update.
       </p>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
     </div>

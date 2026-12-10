@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BasketBar } from "@/components/storefront/BasketBar";
 import { BrandSwitcher } from "@/components/storefront/BrandSwitcher";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { BrandTheme } from "@/components/ui/BrandTheme";
@@ -65,7 +66,7 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {c.products.map((p) => (
                     <li key={p.id}>
-                      <ProductCard product={p} />
+                      <ProductCard product={p} brand={brand} locationSlug={location.slug} />
                     </li>
                   ))}
                 </ul>
@@ -74,6 +75,7 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
           </>
         )}
       </BrandTheme>
+      <BasketBar locationSlug={location.slug} />
     </div>
   );
 }

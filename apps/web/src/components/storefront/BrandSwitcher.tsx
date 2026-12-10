@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BrandTheme } from "@/components/ui/BrandTheme";
-import type { StorefrontBrand } from "@/lib/storefront";
+import type { StorefrontBrand } from "@/lib/storefront-types";
 
 /** All the brands at this kitchen; the current one is marked for screen readers too. */
 export function BrandSwitcher({ locationSlug, brands, current }: { locationSlug: string; brands: StorefrontBrand[]; current: string }) {
