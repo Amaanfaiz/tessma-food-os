@@ -8,7 +8,7 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-16">
       <header className="flex flex-col gap-2">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary-700">
-          Phase 1 · Day 5
+          Phase 1 · Day 6
         </p>
         <h1 className="text-3xl font-bold text-ink">Tessma Food OS</h1>
         <p className="text-ink-muted">
@@ -19,8 +19,14 @@ export default function Home() {
 
       <nav aria-label="Main" className="flex flex-wrap gap-3">
         <Link
-          href="/staff"
+          href="/order"
           className="inline-flex min-h-11 items-center rounded-md bg-primary-600 px-4 font-semibold text-on-primary hover:bg-primary-700"
+        >
+          Order food
+        </Link>
+        <Link
+          href="/staff"
+          className="inline-flex min-h-11 items-center rounded-md border border-border-strong px-4 font-semibold text-ink hover:bg-canvas"
         >
           Staff sign-in
         </Link>

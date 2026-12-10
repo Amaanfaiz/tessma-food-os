@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+export const metadata: Metadata = { title: { default: "Order · Tessma Food OS", template: "%s · Order · Tessma Food OS" } };
+
+/** Customer site. No sign-in, no cookies: everything here is public and cached. */
+export default function OrderLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-full flex-1 flex-col">
+      <header className="border-b border-border bg-surface">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+          <Link href="/order" className="inline-flex min-h-11 items-center font-bold text-ink hover:underline">
+            Tessma kitchens
+          </Link>
+          <p className="text-sm text-ink-muted">Collection</p>
+        </div>
+      </header>
+      <p className="bg-warning-50 px-4 py-2 text-center text-sm text-warning-800">
+        Demo with a made-up menu. Online ordering opens in the next update.
+      </p>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+    </div>
+  );
+}
