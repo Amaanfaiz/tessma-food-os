@@ -1,7 +1,7 @@
 # API conventions
 
 Every endpoint follows these rules. They are enforced by shared code in `apps/api/src/setup.ts`,
-`src/common/` and `src/tenancy/`, and checked by the e2e tests.
+`src/common/` and `src/auth/`, and checked by the e2e tests.
 
 ## URLs
 - Business endpoints are versioned: `/v1/...`. `GET /health` is unversioned (for hosting checks).
@@ -9,12 +9,17 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
   `/v1/brands/:brandId/products`.
 - Interactive docs: `http://localhost:4000/docs` (OpenAPI JSON at `/docs-json`).
 
-## Tenant
-- Every `/v1` request names its tenant. **Phase 1:** header `X-Tenant-Id: <uuid>`.
-  **This is not security** (anyone can send any id); Day 4 replaces it with the signed-in user's tenant.
-- Missing or malformed → `400 tenant_required`. Unknown → `404 tenant_not_found`.
-- A record belonging to another tenant is answered exactly like a missing one (`404 not_found`),
-  so other businesses' ids can't be probed.
+## Sign-in, roles and tenant ([ADR 0003](../decisions/0003-staff-sign-in.md))
+- `POST /v1/auth/sign-in` with `{ email, password }` returns `{ data: { token, expiresAt, user } }`.
+  Send the token on every other request: `Authorization: Bearer <token>`. `POST /v1/auth/sign-out`
+  ends it; `GET /v1/auth/me` returns the user and their organisation.
+- **Secure by default**: a global guard rejects any request without a live session (`401
+  unauthenticated`). Only routes marked `@Public()` skip it (health, sign-in).
+- **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Reading organisation
+  data: any role. Changing it: admin.
+- **The tenant comes from the session**, never from the request: use `@TenantId()` and filter
+  every query by it. A record belonging to another tenant is answered exactly like a missing one
+  (`404 not_found`), so other businesses' ids can't be probed.
 
 ## Responses
 - Success: `{ "data": ... }` (an object or an array). Lists are sorted by a documented field.
@@ -34,10 +39,12 @@ Always this shape, whatever went wrong:
 | Status | `code` | When |
 |---|---|---|
 | 400 | `validation_failed` | Input fails its Zod schema (`details` lists each problem) |
-| 400 | `tenant_required` | No or malformed `X-Tenant-Id` |
-| 404 | `tenant_not_found` | Tenant does not exist |
+| 401 | `unauthenticated` | No token, or the session is unknown, expired, signed out or the account is deactivated |
+| 401 | `invalid_credentials` | Sign-in failed (same answer for a wrong password and an unknown email) |
+| 403 | `forbidden` | Signed in, but the role may not do this |
 | 404 | `not_found` | Unknown route, or a record that doesn't exist **for this tenant** |
-| 409 | *(Day 7+)* | Conflicts, e.g. product unavailable at checkout |
+| 409 | `conflict` | A unique value is already used (e.g. a brand slug); later: checkout conflicts |
+| 429 | `too_many_attempts` | 5 failed sign-ins for one email in 15 minutes |
 | 500 | `internal_error` | Anything unexpected. Logged on the server; no internals in the response |
 
 Clients switch on `code`, never on `message` (messages may be reworded).
@@ -47,6 +54,10 @@ Clients switch on `code`, never on `message` (messages may be reworded).
   `@Body({ schema: createBrandSchema })`. The global pipe validates and reports errors.
 - The server is always the authority; client-side checks are only for fast feedback.
 
-## Writes (from Day 4)
-- `POST` creates (201), `PATCH` updates (200), `DELETE` removes (204).
+## Writes
+- `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown
+  field is a 400), `PUT` replaces a set (200), `DELETE` removes (204). Records with history are
+  deactivated (`isActive: false`) rather than deleted.
+- Every write records an entry in `audit_events` (who, what, which record, the new values) in the
+  same transaction.
 - Checkout requires an `Idempotency-Key` header; a retry returns the original result.

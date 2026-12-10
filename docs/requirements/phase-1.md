@@ -65,3 +65,5 @@ integrations. These follow in later phases (§44).
 2. Hosting for a preview link (the daily report asks for one, §50). **Approval needed.**
 3. Real brand logos and menus: until supplied, synthetic placeholders are used.
 4. Identity provider for staff sign-in (spec: OIDC-compatible) or a simple local login for Phase 1?
+   **Interim (Day 4):** local accounts with server-side sessions, built so an OIDC provider can
+   replace them ([ADR 0003](../decisions/0003-staff-sign-in.md)). To confirm with the manager.

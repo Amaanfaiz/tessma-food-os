@@ -27,6 +27,9 @@ FITSOL Engineering Academy trainee. Requirements: `docs/requirements/phase-1.md`
 - Secrets only in `.env` / `.env.local` (git-ignored); document names in `.env.example`.
 - Every query is tenant-scoped (`@TenantId()` + `where: { tenantId }`); new tables get `tenant_id`
   and `(tenant_id, id)` foreign keys. Every new endpoint gets a cross-tenant e2e test.
+- Every route requires sign-in unless marked `@Public()`; writes are `@Roles('admin')` unless a
+  decision says otherwise, with a 403 test for the other roles. Writes record an audit event.
+- The tenant only ever comes from the session (`@TenantId()`), never from a header, body or query.
 - Never hard-code prices, tax rates, brand identities or location rules: they are data.
 - Money is integer pence. Orders store the price and product details at purchase time.
 - Validate on the server. Checkout must be idempotent (no duplicate orders or charges).

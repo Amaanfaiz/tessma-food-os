@@ -22,5 +22,5 @@ through Prisma; revisit before production) and a schema per tenant (heavy to mig
 ## Consequences
 - More columns and composite keys, slightly longer queries.
 - A missing tenant filter is caught by the e2e isolation tests (checked: removing it fails 2 tests).
-- **Until Day 4 the API is not secure**: the header can be set by anyone. Fine for a local
-  prototype with synthetic data; must not be deployed publicly before sign-in exists.
+- ~~Until Day 4 the API is not secure~~: done on Day 4 ([ADR 0003](0003-staff-sign-in.md)).
+  The header is gone; the tenant now comes only from the signed-in user's session.

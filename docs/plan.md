@@ -4,8 +4,8 @@
 |---|---|---|
 | 1 | Environment, repository, project structure, requirements review | Done (PR #1) |
 | 2 | Architecture, database model, API conventions | Done (PR #2) |
-| 3 | Design system and customer storefront designs | In review |
-| 4 | Organisation, brand and location management | |
+| 3 | Design system and customer storefront designs | Done (PR #3) |
+| 4 | Organisation, brand and location management; staff sign-in and roles | In review |
 | 5 | Menu catalogue and administration interface | |
 | 6 | Customer website and multi-brand browsing | |
 | 7 | Shopping basket and product customisation | |
