@@ -6,8 +6,10 @@ Source of truth: `apps/api/prisma/schema.prisma`. Blueprint reference: §5 (hier
 Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product ── ProductModifierGroup ── ModifierGroup ── Modifier
         │           │          └─ BrandLocation ─┐
         │           └─ Location ─────────────────┘
-        └─ Order (at a Location) ─┬─ OrderLine (per Brand, per Product, prices copied)
-                                  └─ OrderStatusEvent (audit trail)
+        ├─ Order (at a Location) ─┬─ OrderLine (per Brand, per Product, prices copied)
+        │                         └─ OrderStatusEvent (audit trail)
+        └─ StaffUser ─┬─ StaffSession
+                      └─ AuditEvent (actor)
 ```
 
 | Table | What it is |
@@ -22,6 +24,9 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `orders` | One customer order at one location, with totals and an idempotency key. |
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. |
 | `order_status_events` | Every status change of an order, for the audit trail. |
+| `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag. |
+| `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |
+| `audit_events` | Who changed what and when: action, record, new values. Append-only. |
 
 ## Rules built into the schema
 
@@ -39,5 +44,4 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 
 ## Not yet modelled
 
-Staff users and roles (Day 4), kitchen stations (Day 9), payments (Day 8), customers and
-consent (Phase 2). They will be added as new migrations.
+Kitchen stations (Day 9), payments (Day 8), customers and consent (Phase 2). They will be added as new migrations.

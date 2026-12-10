@@ -1,11 +1,24 @@
 import type { CSSProperties, ReactNode } from "react";
 import { brandThemeVars } from "@/lib/color";
 
-/** Everything inside uses this brand's accent (`bg-accent`, `text-on-accent`, Button variant="accent"). */
-export function BrandTheme({ color, children, className }: { color?: string | null; children: ReactNode; className?: string }) {
+/**
+ * Everything inside uses this brand's accent (`bg-accent`, `text-on-accent`, Button variant="accent").
+ * Use `as="span"` inside phrasing content such as labels.
+ */
+export function BrandTheme({
+  color,
+  children,
+  className,
+  as: Tag = "div",
+}: {
+  color?: string | null;
+  children: ReactNode;
+  className?: string;
+  as?: "div" | "span";
+}) {
   return (
-    <div style={brandThemeVars(color) as CSSProperties} className={className}>
+    <Tag style={brandThemeVars(color) as CSSProperties} className={className}>
       {children}
-    </div>
+    </Tag>
   );
 }

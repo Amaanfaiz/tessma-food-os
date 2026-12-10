@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { Public } from '../auth/decorators.js';
 
 export interface Health {
   status: 'ok';
@@ -7,6 +8,7 @@ export interface Health {
 }
 
 /** Liveness check used by the web app, CI and (later) hosting. No data, no auth. */
+@Public()
 @Controller('health')
 export class HealthController {
   @Get()

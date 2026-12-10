@@ -1,13 +1,14 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
-import { getApiHealth, getBrands } from "@/lib/api";
+import { getApiHealth } from "@/lib/api";
 
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-16">
       <header className="flex flex-col gap-2">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary-700">
-          Phase 1 · Day 3
+          Phase 1 · Day 4
         </p>
         <h1 className="text-3xl font-bold text-ink">Tessma Food OS</h1>
         <p className="text-ink-muted">
@@ -16,14 +17,26 @@ export default function Home() {
         </p>
       </header>
 
-      <section aria-labelledby="brands-heading" className="flex flex-col gap-3">
-        <h2 id="brands-heading" className="text-lg font-semibold text-ink">
-          Launch brands (Altrincham kitchen)
-        </h2>
-        <Suspense fallback={<p className="text-ink-muted">Loading brands…</p>}>
-          <BrandList />
-        </Suspense>
-      </section>
+      <nav aria-label="Main" className="flex flex-wrap gap-3">
+        <Link
+          href="/staff"
+          className="inline-flex min-h-11 items-center rounded-md bg-primary-600 px-4 font-semibold text-on-primary hover:bg-primary-700"
+        >
+          Staff sign-in
+        </Link>
+        <Link
+          href="/design"
+          className="inline-flex min-h-11 items-center rounded-md border border-border-strong px-4 font-semibold text-ink hover:bg-canvas"
+        >
+          Design system
+        </Link>
+        <Link
+          href="/design/storefront"
+          className="inline-flex min-h-11 items-center rounded-md border border-border-strong px-4 font-semibold text-ink hover:bg-canvas"
+        >
+          Storefront design
+        </Link>
+      </nav>
 
       <section aria-labelledby="status-heading" className="flex flex-col gap-3">
         <h2 id="status-heading" className="text-lg font-semibold text-ink">
@@ -48,34 +61,5 @@ async function ApiStatus() {
     <p role="alert" className="rounded-md bg-danger-50 px-4 py-3 text-danger-600">
       {health.reason}. Start it with <code className="font-mono">npm run dev:api</code>.
     </p>
-  );
-}
-
-async function BrandList() {
-  await connection();
-  const result = await getBrands();
-  if (!result.ok) {
-    return (
-      <p role="alert" className="rounded-md bg-danger-50 px-4 py-3 text-danger-600">
-        {result.reason}.
-      </p>
-    );
-  }
-  if (result.brands.length === 0) {
-    return <p className="text-ink-muted">No brands yet. Run <code className="font-mono">npm run db:seed</code>.</p>;
-  }
-  return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {result.brands.map((brand) => (
-        <li
-          key={brand.id}
-          className="rounded-md border-l-4 bg-white px-4 py-3 shadow-sm"
-          style={{ borderLeftColor: brand.primaryColor }}
-        >
-          <p className="font-semibold text-ink">{brand.name}</p>
-          <p className="text-sm text-ink-muted">{brand.description}</p>
-        </li>
-      ))}
-    </ul>
   );
 }

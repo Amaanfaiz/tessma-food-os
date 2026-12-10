@@ -1,11 +1,15 @@
 /**
  * Synthetic demo data: one tenant, one company, the multi-brand kitchen and its four brands.
- * Fixed ids so the web app (.env TENANT_ID) and docs can refer to them. Safe to run repeatedly:
+ * Fixed ids so tests, docs and the web app can refer to them. Safe to run repeatedly:
  * it upserts, so existing rows are updated rather than duplicated. Menus arrive on Day 5.
+ *
+ * Demo staff accounts are created only if their passwords are set in the git-ignored .env
+ * (SEED_ADMIN_PASSWORD, SEED_KITCHEN_PASSWORD). No password is ever committed.
  */
 import { existsSync } from 'node:fs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from '../src/auth/password.js';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -24,6 +28,12 @@ export const SEED = {
   companyId: '00000000-0000-7000-8000-000000000101',
   locationId: '00000000-0000-7000-8000-000000000201',
 };
+
+/** Synthetic accounts on the reserved example.test domain. */
+const STAFF = [
+  { id: '00000000-0000-7000-8000-000000000401', email: 'admin@tessma.example.test', name: 'Demo Admin', role: 'admin', passwordVar: 'SEED_ADMIN_PASSWORD' },
+  { id: '00000000-0000-7000-8000-000000000402', email: 'kitchen@tessma.example.test', name: 'Demo Kitchen', role: 'kitchen', passwordVar: 'SEED_KITCHEN_PASSWORD' },
+] as const;
 
 const BRANDS = [
   { id: '00000000-0000-7000-8000-000000000301', slug: 'bunmob', name: 'BUNMOB', description: 'Smash burgers and loaded fries.', primaryColor: '#b3261e' },
@@ -73,6 +83,24 @@ async function main() {
     }
   });
   console.log(`Seeded tenant ${tenantId}: 1 company, 1 location, ${BRANDS.length} brands.`);
+
+  for (const { passwordVar, ...staff } of STAFF) {
+    const password = process.env[passwordVar];
+    if (!password) {
+      console.log(`Skipped ${staff.email}: set ${passwordVar} in .env to create it.`);
+      continue;
+    }
+    if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+      throw new Error(`${passwordVar} must be ${PASSWORD_MIN}–${PASSWORD_MAX} characters.`);
+    }
+    const passwordHash = await hashPassword(password);
+    await prisma.staffUser.upsert({
+      where: { id: staff.id },
+      update: { passwordHash, isActive: true },
+      create: { ...staff, tenantId, passwordHash },
+    });
+    console.log(`Staff account ready: ${staff.email} (${staff.role}); password from ${passwordVar}.`);
+  }
 }
 
 try {

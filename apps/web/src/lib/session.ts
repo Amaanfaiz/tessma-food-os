@@ -1,0 +1,56 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { apiRequest, type ApiResult, type Me } from "./api";
+
+/**
+ * The staff session lives in an HttpOnly cookie that only the Next.js server reads; it is sent
+ * to the API as a Bearer token. See docs/decisions/0003-staff-sign-in.md.
+ */
+export const SESSION_COOKIE = "tessma_staff_session";
+export const SIGN_IN_PATH = "/staff/sign-in";
+
+export async function getSessionToken(): Promise<string | undefined> {
+  return (await cookies()).get(SESSION_COOKIE)?.value;
+}
+
+/** Server actions only. */
+export async function setSessionCookie(token: string, expiresAt: string): Promise<void> {
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: new Date(expiresAt),
+  });
+}
+
+/** Server actions only. */
+export async function clearSessionCookie(): Promise<void> {
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
+/**
+ * The signed-in member of staff, checked with the API once per request. Sends anyone without a
+ * live session to the sign-in page. Other failures (API down) throw to the error boundary.
+ */
+export const requireStaff = cache(async (): Promise<{ me: Me; token: string }> => {
+  const token = await getSessionToken();
+  if (!token) redirect(SIGN_IN_PATH);
+  const me = await apiRequest<Me>("/v1/auth/me", { token });
+  return { me: unwrap(me), token };
+});
+
+/** The data, or: 401 → sign-in page, 404 → not-found page, anything else → error boundary. */
+export function unwrap<T>(result: ApiResult<T>): T {
+  if (result.ok) return result.data;
+  if (result.status === 401) redirect(SIGN_IN_PATH);
+  throw new Error(result.message);
+}
+
+/** GET with the signed-in user's token. */
+export async function staffGet<T>(path: string): Promise<ApiResult<T>> {
+  const { token } = await requireStaff();
+  return apiRequest<T>(path, { token });
+}
