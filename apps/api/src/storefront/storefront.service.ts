@@ -1,0 +1,151 @@
+import { Injectable } from '@nestjs/common';
+import { ApiError } from '../common/api-error.js';
+import type { Allergen } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+/**
+ * What customers may see, without signing in. Read-only, and deliberately narrow:
+ * - only active locations, active brands and active brand–location links;
+ * - unavailable products ARE listed (shown as sold out, so the menu doesn't jump around),
+ *   but unavailable options are not;
+ * - categories without products are left out;
+ * - no internal fields: no tenant ids, tax rate ids, sort orders or audit data.
+ * The tenant is chosen by its public slug in the URL; anything inactive or unknown is "not found".
+ */
+export interface StorefrontBrandSummary {
+  slug: string;
+  name: string;
+  description: string;
+  primaryColor: string;
+}
+export interface StorefrontLocation {
+  slug: string;
+  name: string;
+  addressLine1: string;
+  city: string;
+  postcode: string;
+  brands: StorefrontBrandSummary[];
+}
+export interface StorefrontOption {
+  id: string;
+  name: string;
+  priceDeltaPence: number;
+}
+export interface StorefrontOptionGroup {
+  id: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  options: StorefrontOption[];
+}
+export interface StorefrontProduct {
+  id: string;
+  name: string;
+  description: string;
+  pricePence: number;
+  allergens: Allergen[];
+  isAvailable: boolean;
+  optionGroups: StorefrontOptionGroup[];
+}
+export interface StorefrontMenu {
+  brand: StorefrontBrandSummary;
+  categories: { id: string; name: string; products: StorefrontProduct[] }[];
+}
+export interface StorefrontInfo {
+  name: string;
+  locations: StorefrontLocation[];
+}
+
+const brandSummary = { slug: true, name: true, description: true, primaryColor: true } as const;
+const order = [{ sortOrder: 'asc' as const }, { name: 'asc' as const }];
+
+@Injectable()
+export class StorefrontService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** The business's name and every location currently taking orders, with its brands. */
+  async getStorefront(tenantSlug: string): Promise<StorefrontInfo> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { slug: tenantSlug }, select: { id: true, name: true } });
+    if (!tenant) throw ApiError.notFound('Shop');
+    const locations = await this.prisma.location.findMany({
+      where: { tenantId: tenant.id, isActive: true },
+      orderBy: { name: 'asc' },
+      select: {
+        slug: true,
+        name: true,
+        addressLine1: true,
+        city: true,
+        postcode: true,
+        brands: {
+          where: { isActive: true, brand: { isActive: true } },
+          select: { brand: { select: brandSummary } },
+          orderBy: { brand: { name: 'asc' } },
+        },
+      },
+    });
+    return {
+      name: tenant.name,
+      locations: locations.map(({ brands, ...l }) => ({ ...l, brands: brands.map((b) => b.brand) })),
+    };
+  }
+
+  /** One brand's menu as sold at one location. */
+  async getMenu(tenantSlug: string, locationSlug: string, brandSlug: string): Promise<StorefrontMenu> {
+    const link = await this.prisma.brandLocation.findFirst({
+      where: {
+        isActive: true,
+        tenant: { slug: tenantSlug },
+        location: { slug: locationSlug, isActive: true },
+        brand: { slug: brandSlug, isActive: true },
+      },
+      select: { tenantId: true, brand: { select: { id: true, ...brandSummary } } },
+    });
+    if (!link) throw ApiError.notFound('Menu');
+    const { id: brandId, ...brand } = link.brand;
+
+    const categories = await this.prisma.category.findMany({
+      where: { tenantId: link.tenantId, brandId, products: { some: {} } },
+      orderBy: order,
+      select: {
+        id: true,
+        name: true,
+        products: {
+          orderBy: order,
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            pricePence: true,
+            allergens: true,
+            isAvailable: true,
+            modifierGroups: {
+              orderBy: { sortOrder: 'asc' },
+              select: {
+                group: {
+                  select: {
+                    id: true,
+                    name: true,
+                    minSelect: true,
+                    maxSelect: true,
+                    modifiers: { where: { isAvailable: true }, orderBy: order, select: { id: true, name: true, priceDeltaPence: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return {
+      brand,
+      categories: categories.map((c) => ({
+        ...c,
+        products: c.products.map(({ modifierGroups, ...p }) => ({
+          ...p,
+          optionGroups: modifierGroups.map(({ group: { modifiers, ...g } }) => ({ ...g, options: modifiers })),
+        })),
+      })),
+    };
+  }
+}

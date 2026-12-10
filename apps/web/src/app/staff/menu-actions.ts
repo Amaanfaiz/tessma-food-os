@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-tag";
 import { redirect } from "next/navigation";
 import { apiRequest, type ModifierGroup, type Product } from "@/lib/api";
 import { textValues, type FormState } from "@/lib/forms";
@@ -31,6 +32,7 @@ export async function createCategoryAction(brandId: string, prev: FormState, for
   const values = textValues(formData, ["name"]);
   const result = await apiRequest(`/v1/brands/${enc(brandId)}/categories`, { method: "POST", token, body: values });
   if (!result.ok) return failedState(result, values, prev);
+  updateTag(STOREFRONT_TAG);
   refresh();
   return { status: "saved", message: `Category “${values.name}” added.`, attempt: prev.attempt + 1 };
 }
@@ -83,6 +85,7 @@ export async function saveProductAction(
     if (state.fieldErrors?.pricePence) state.fieldErrors.price = state.fieldErrors.pricePence;
     return state;
   }
+  updateTag(STOREFRONT_TAG);
   redirect(`/staff/brands/${enc(brandId)}/menu`);
 }
 
@@ -91,6 +94,7 @@ export async function setProductAvailabilityAction(productId: string, isAvailabl
   const token = await tokenOrSignIn();
   const result = await apiRequest(`/v1/products/${enc(productId)}`, { method: "PATCH", token, body: { isAvailable } });
   if (!result.ok) failedState(result, {}, { status: "idle", attempt: 0 });
+  updateTag(STOREFRONT_TAG);
   refresh();
 }
 
@@ -117,6 +121,7 @@ export async function saveModifierGroupAction(
     ? await apiRequest<ModifierGroup>(`/v1/modifier-groups/${enc(groupId)}`, { method: "PATCH", token, body })
     : await apiRequest<ModifierGroup>(`/v1/brands/${enc(brandId)}/modifier-groups`, { method: "POST", token, body });
   if (!result.ok) return failedState(result, values, prev);
+  updateTag(STOREFRONT_TAG);
   if (!groupId) redirect(`/staff/brands/${enc(brandId)}/menu/option-groups/${result.data.id}`);
   refresh();
   return { status: "saved", message: "Option group saved.", attempt: prev.attempt + 1 };
@@ -147,6 +152,7 @@ export async function saveModifierAction(
     if (state.fieldErrors?.priceDeltaPence) state.fieldErrors.priceDelta = state.fieldErrors.priceDeltaPence;
     return state;
   }
+  updateTag(STOREFRONT_TAG);
   refresh();
   return { status: "saved", message: modifierId ? "Option saved." : `Option “${values.name}” added.`, attempt: prev.attempt + 1 };
 }
