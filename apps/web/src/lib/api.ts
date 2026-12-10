@@ -1,51 +1,89 @@
 import "server-only";
 
+/**
+ * The only way the web app talks to the API. Runs on the Next.js server only, so the staff
+ * session token never reaches browser JavaScript. Never throws: callers get a result to handle.
+ */
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
-const TENANT_ID = process.env.TENANT_ID ?? "";
 
-export type ApiHealth = { ok: true; time: string } | { ok: false; reason: string };
+export type StaffRole = "admin" | "kitchen";
+export type StaffUser = { id: string; name: string; email: string; role: StaffRole };
+export type Me = { user: StaffUser; tenant: { id: string; name: string } };
+export type Company = { id: string; name: string };
+export type Brand = {
+  id: string;
+  companyId: string;
+  slug: string;
+  name: string;
+  description: string;
+  primaryColor: string;
+  isActive: boolean;
+};
+export type Location = {
+  id: string;
+  companyId: string;
+  slug: string;
+  name: string;
+  addressLine1: string;
+  city: string;
+  postcode: string;
+  timeZone: string;
+  isActive: boolean;
+  brandIds: string[];
+};
+export type SignInData = { token: string; expiresAt: string; user: StaffUser };
 
-export type Brand = { id: string; slug: string; name: string; description: string; primaryColor: string };
-export type BrandsResult = { ok: true; brands: Brand[] } | { ok: false; reason: string };
-
-async function getJson(path: string, headers: Record<string, string> = {}): Promise<{ status: number; body: unknown }> {
-  const res = await fetch(`${API_URL}${path}`, { cache: "no-store", headers, signal: AbortSignal.timeout(3000) });
-  return { status: res.status, body: await res.json().catch(() => null) };
-}
+export type FieldIssue = { path: string; message: string };
+export type ApiFailure = { ok: false; status: number; code: string; message: string; details: FieldIssue[] };
+export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-/** Asks the NestJS API whether it is up. Never throws: the page shows the reason instead. */
-export async function getApiHealth(): Promise<ApiHealth> {
+type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT"; body?: unknown; token?: string };
+
+export async function apiRequest<T>(path: string, { method = "GET", body, token }: RequestOptions = {}): Promise<ApiResult<T>> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
   try {
-    const { status, body } = await getJson("/health");
-    if (status !== 200) return { ok: false, reason: `API answered ${status}` };
-    if (isObject(body) && body.status === "ok" && typeof body.time === "string") return { ok: true, time: body.time };
-    return { ok: false, reason: "API sent an unexpected response" };
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
   } catch {
-    return { ok: false, reason: "API is not reachable" };
+    return { ok: false, status: 0, code: "unreachable", message: "The API is not reachable.", details: [] };
   }
+  if (res.status === 204) return { ok: true, data: undefined as T };
+  const json: unknown = await res.json().catch(() => null);
+  if (res.ok && isObject(json) && "data" in json) return { ok: true, data: json.data as T };
+  const error = isObject(json) && isObject(json.error) ? json.error : {};
+  return {
+    ok: false,
+    status: res.status,
+    code: typeof error.code === "string" ? error.code : "unexpected_response",
+    message: typeof error.message === "string" ? error.message : `The API answered ${res.status}.`,
+    details: Array.isArray(error.details) ? error.details.filter(isFieldIssue) : [],
+  };
 }
 
-/** The tenant's brands, from GET /v1/brands. Never throws. */
-export async function getBrands(): Promise<BrandsResult> {
-  if (!TENANT_ID) return { ok: false, reason: "TENANT_ID is not set (see .env.example)" };
+const isFieldIssue = (v: unknown): v is FieldIssue =>
+  isObject(v) && typeof v.path === "string" && typeof v.message === "string";
+
+export type ApiHealth = { ok: true; time: string } | { ok: false; reason: string };
+
+/** Asks the API whether it is up (public route). */
+export async function getApiHealth(): Promise<ApiHealth> {
   try {
-    const { status, body } = await getJson("/v1/brands", { "X-Tenant-Id": TENANT_ID });
-    if (status !== 200 || !isObject(body) || !Array.isArray(body.data)) {
-      const code = isObject(body) && isObject(body.error) ? String(body.error.code) : `status ${status}`;
-      return { ok: false, reason: `Brands couldn’t be loaded (${code})` };
+    const res = await fetch(`${API_URL}/health`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    const body: unknown = await res.json().catch(() => null);
+    if (res.status === 200 && isObject(body) && body.status === "ok" && typeof body.time === "string") {
+      return { ok: true, time: body.time };
     }
-    const brands = body.data.filter(
-      (b): b is Brand =>
-        isObject(b) &&
-        typeof b.id === "string" &&
-        typeof b.name === "string" &&
-        typeof b.description === "string" &&
-        typeof b.primaryColor === "string" &&
-        /^#[0-9a-f]{6}$/i.test(b.primaryColor),
-    );
-    return { ok: true, brands };
+    return { ok: false, reason: `API answered ${res.status}` };
   } catch {
     return { ok: false, reason: "API is not reachable" };
   }

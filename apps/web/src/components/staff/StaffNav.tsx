@@ -1,0 +1,43 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cx } from "@/components/ui/cx";
+
+const LINKS = [
+  { href: "/staff", label: "Overview" },
+  { href: "/staff/brands", label: "Brands" },
+  { href: "/staff/locations", label: "Locations" },
+] as const;
+
+/** Highlights the current section. Reads the URL, so render it inside <Suspense> with StaffNavLinks as fallback. */
+export function StaffNav() {
+  return <StaffNavLinks pathname={usePathname()} />;
+}
+
+/** The same links without a current page (static, for the Suspense fallback). */
+export function StaffNavLinks({ pathname }: { pathname?: string }) {
+  return (
+    <nav aria-label="Staff">
+      <ul className="flex gap-1">
+        {LINKS.map(({ href, label }) => {
+          const current = pathname !== undefined && (href === "/staff" ? pathname === href : pathname.startsWith(href));
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={current ? "page" : undefined}
+                className={cx(
+                  "inline-flex min-h-11 items-center rounded-md px-3 font-semibold",
+                  current ? "bg-primary-50 text-primary-700" : "text-ink hover:bg-canvas",
+                )}
+              >
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
