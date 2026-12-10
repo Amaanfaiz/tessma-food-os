@@ -3,9 +3,12 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 /** Machine-readable error codes. Clients switch on these, never on the message text. */
 export type ErrorCode =
   | 'validation_failed'
-  | 'tenant_required'
-  | 'tenant_not_found'
+  | 'unauthenticated'
+  | 'invalid_credentials'
+  | 'too_many_attempts'
+  | 'forbidden'
   | 'not_found'
+  | 'conflict'
   | 'internal_error';
 
 export interface FieldIssue {
@@ -28,4 +31,15 @@ export class ApiError extends HttpException {
   static notFound(what: string): ApiError {
     return new ApiError(HttpStatus.NOT_FOUND, 'not_found', `${what} not found.`);
   }
+
+  static conflict(message: string): ApiError {
+    return new ApiError(HttpStatus.CONFLICT, 'conflict', message);
+  }
+}
+
+/** Prisma error codes we turn into API errors (duck-typed: no dependency on the runtime class). */
+export function prismaErrorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
 }

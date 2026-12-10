@@ -1,0 +1,108 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import { ApiError } from '../common/api-error.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { AuthContext, StaffUserDto } from './auth.types.js';
+import { LoginThrottle } from './login-throttle.js';
+import { hashPassword, verifyPassword } from './password.js';
+import { hashSessionToken, newSessionToken } from './session-token.js';
+
+export const SESSION_HOURS = 12;
+
+export interface SignInResult {
+  token: string;
+  expiresAt: Date;
+  user: StaffUserDto;
+}
+
+export interface MeDto {
+  user: StaffUserDto;
+  tenant: { id: string; name: string };
+}
+
+const INVALID = () =>
+  new ApiError(HttpStatus.UNAUTHORIZED, 'invalid_credentials', 'Email or password is incorrect.');
+
+export const normaliseEmail = (email: string) => email.trim().toLowerCase();
+
+@Injectable()
+export class AuthService {
+  /** Checked when the email is unknown, so unknown and known emails take the same time. */
+  private dummyHash?: Promise<string>;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly throttle: LoginThrottle,
+    private readonly audit: AuditService,
+  ) {}
+
+  async signIn(rawEmail: string, password: string): Promise<SignInResult> {
+    const email = normaliseEmail(rawEmail);
+    const waitMs = this.throttle.retryAfterMs(email);
+    if (waitMs > 0) {
+      const minutes = Math.ceil(waitMs / 60_000);
+      throw new ApiError(
+        HttpStatus.TOO_MANY_REQUESTS,
+        'too_many_attempts',
+        `Too many failed sign-ins. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+      );
+    }
+
+    const user = await this.prisma.staffUser.findUnique({
+      where: { email },
+      select: { id: true, tenantId: true, name: true, email: true, role: true, isActive: true, passwordHash: true },
+    });
+    this.dummyHash ??= hashPassword('not-a-real-password');
+    const matches = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
+    if (!user || !matches || !user.isActive) {
+      this.throttle.recordFailure(email);
+      throw INVALID();
+    }
+    this.throttle.recordSuccess(email);
+
+    const token = newSessionToken();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + SESSION_HOURS * 3_600_000);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.staffSession.deleteMany({ where: { tenantId: user.tenantId, userId: user.id, expiresAt: { lte: now } } });
+      const session = await tx.staffSession.create({
+        data: { tenantId: user.tenantId, userId: user.id, tokenHash: hashSessionToken(token), expiresAt },
+        select: { id: true },
+      });
+      await this.audit.record(
+        { tenantId: user.tenantId, actorUserId: user.id, action: 'auth.sign_in', entityType: 'staff_session', entityId: session.id },
+        tx,
+      );
+    });
+    return { token, expiresAt, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+  }
+
+  /** The session behind a token, or null if unknown, expired or the account is deactivated. */
+  async resolveSession(token: string): Promise<AuthContext | null> {
+    const session = await this.prisma.staffSession.findUnique({
+      where: { tokenHash: hashSessionToken(token) },
+      select: { id: true, tenantId: true, expiresAt: true, user: { select: { id: true, role: true, isActive: true } } },
+    });
+    if (!session || session.expiresAt <= new Date() || !session.user.isActive) return null;
+    return { sessionId: session.id, tenantId: session.tenantId, userId: session.user.id, role: session.user.role };
+  }
+
+  async signOut(auth: AuthContext): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.staffSession.deleteMany({ where: { tenantId: auth.tenantId, id: auth.sessionId } });
+      await this.audit.record(
+        { tenantId: auth.tenantId, actorUserId: auth.userId, action: 'auth.sign_out', entityType: 'staff_session', entityId: auth.sessionId },
+        tx,
+      );
+    });
+  }
+
+  async me(auth: AuthContext): Promise<MeDto> {
+    const user = await this.prisma.staffUser.findFirstOrThrow({
+      where: { tenantId: auth.tenantId, id: auth.userId },
+      select: { id: true, name: true, email: true, role: true, tenant: { select: { id: true, name: true } } },
+    });
+    const { tenant, ...rest } = user;
+    return { user: rest, tenant };
+  }
+}

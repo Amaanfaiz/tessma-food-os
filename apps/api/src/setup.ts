@@ -22,6 +22,7 @@ export function configureDocs(app: INestApplication): void {
     .setTitle('Tessma Food OS API')
     .setDescription('Phase 1 prototype. Synthetic data only.')
     .setVersion('1')
+    .addBearerAuth()
     .build();
   SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, config));
 }
