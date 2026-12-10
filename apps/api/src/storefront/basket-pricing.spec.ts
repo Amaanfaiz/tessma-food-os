@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { priceBasket, vatIncluded, type CatalogueProduct } from './basket-pricing.js';
+
+const burger: CatalogueProduct = {
+  id: 'p1',
+  name: 'Smash',
+  pricePence: 895,
+  vatRateBps: 2000,
+  isAvailable: true,
+  brand: { slug: 'bunmob', name: 'BUNMOB' },
+  groups: [
+    {
+      id: 'size',
+      name: 'Size',
+      minSelect: 1,
+      maxSelect: 1,
+      options: [
+        { id: 'reg', name: 'Regular', priceDeltaPence: 0, isAvailable: true },
+        { id: 'lg', name: 'Large', priceDeltaPence: 150, isAvailable: true },
+      ],
+    },
+    {
+      id: 'extras',
+      name: 'Extras',
+      minSelect: 0,
+      maxSelect: 1,
+      options: [
+        { id: 'bacon', name: 'Bacon', priceDeltaPence: 150, isAvailable: true },
+        { id: 'egg', name: 'Egg', priceDeltaPence: 80, isAvailable: false },
+        { id: 'cheese', name: 'Cheese', priceDeltaPence: 80, isAvailable: true },
+      ],
+    },
+  ],
+};
+const water: CatalogueProduct = { id: 'p2', name: 'Water', pricePence: 100, vatRateBps: 0, isAvailable: true, brand: { slug: 'bch', name: 'BCH' }, groups: [] };
+const catalogue = new Map([burger, water].map((p) => [p.id, p]));
+
+describe('priceBasket', () => {
+  it('prices options × quantity and adds up across brands, VAT per line', () => {
+    const basket = priceBasket(
+      [
+        { productId: 'p1', optionIds: ['lg', 'bacon'], quantity: 2 }, // (895+150+150)×2 = 2390
+        { productId: 'p2', optionIds: [], quantity: 3 }, // 300, zero rated
+      ],
+      catalogue,
+    );
+    expect(basket.lines.map((l) => [l.unitPricePence, l.lineTotalPence, l.vatPence, l.problem])).toEqual([
+      [1195, 2390, 398, null],
+      [100, 300, 0, null],
+    ]);
+    expect(basket).toMatchObject({ itemCount: 5, subtotalPence: 2690, vatPence: 398, canCheckout: true });
+  });
+
+  it('VAT included is a sixth at 20%, rounded to the penny', () => {
+    expect(vatIncluded(1200, 2000)).toBe(200);
+    expect(vatIncluded(895, 2000)).toBe(149); // 149.17
+    expect(vatIncluded(1000, 0)).toBe(0);
+  });
+
+  it.each([
+    ['missing required choice', ['bacon'], 'invalid_options'],
+    ['two sizes', ['reg', 'lg'], 'invalid_options'],
+    ['too many extras', ['reg', 'bacon', 'cheese'], 'invalid_options'],
+    ['unavailable option', ['reg', 'egg'], 'option_not_available'],
+    ['option from another product', ['reg', 'nope'], 'invalid_options'],
+  ])('flags %s', (_, optionIds, code) => {
+    const basket = priceBasket([{ productId: 'p1', optionIds, quantity: 1 }], catalogue);
+    expect(basket.lines[0].problem?.code).toBe(code);
+    expect(basket).toMatchObject({ itemCount: 0, subtotalPence: 0, canCheckout: false });
+  });
+
+  it('flags sold-out and vanished products but keeps the good lines priced', () => {
+    const soldOut = new Map(catalogue).set('p1', { ...burger, isAvailable: false });
+    const basket = priceBasket(
+      [
+        { productId: 'p1', optionIds: ['reg'], quantity: 1 },
+        { productId: 'gone', optionIds: [], quantity: 1 },
+        { productId: 'p2', optionIds: [], quantity: 1 },
+      ],
+      soldOut,
+    );
+    expect(basket.lines.map((l) => l.problem?.code ?? 'ok')).toEqual(['sold_out', 'not_available', 'ok']);
+    expect(basket).toMatchObject({ itemCount: 1, subtotalPence: 100, canCheckout: false });
+  });
+
+  it('an empty basket cannot be checked out', () => {
+    expect(priceBasket([], catalogue)).toEqual({ lines: [], itemCount: 0, subtotalPence: 0, vatPence: 0, canCheckout: false });
+  });
+});

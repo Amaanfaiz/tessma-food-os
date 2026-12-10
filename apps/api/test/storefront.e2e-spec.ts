@@ -12,7 +12,11 @@ describe('public storefront (e2e)', () => {
   let prisma: PrismaService;
   let a: Tenant; // brands: Alpha Burgers [0] (with menu), Alpha Wings [1] (deactivated), Alpha Hidden [2] (unlinked)
   let b: Tenant;
+  const ids: Record<string, string> = {};
   const get = (path: string) => request(app.getHttpServer()).get(path);
+  const basketPath = (tenant: Tenant, locationSlug = 'main') => `/v1/storefront/${tenant.tenant.slug}/locations/${locationSlug}/basket`;
+  const priceBasket = (tenant: Tenant, lines: unknown, locationSlug?: string) =>
+    request(app.getHttpServer()).post(basketPath(tenant, locationSlug)).send({ lines });
   const menuPath = (tenant: Tenant, brandSlug: string, locationSlug = 'main') =>
     `/v1/storefront/${tenant.tenant.slug}/locations/${locationSlug}/brands/${brandSlug}/menu`;
 
@@ -33,7 +37,7 @@ describe('public storefront (e2e)', () => {
     const mains = await prisma.category.create({ data: { tenantId, brandId: burgers.id, name: 'Mains', sortOrder: 0 } });
     await prisma.category.create({ data: { tenantId, brandId: burgers.id, name: 'Empty', sortOrder: 1 } });
     const extras = await prisma.modifierGroup.create({ data: { tenantId, brandId: burgers.id, name: 'Extras', minSelect: 0, maxSelect: 2 } });
-    await prisma.modifier.createMany({
+    const [bacon, outOfStock] = await prisma.modifier.createManyAndReturn({
       data: [
         { tenantId, groupId: extras.id, name: 'Bacon', priceDeltaPence: 150, sortOrder: 0 },
         { tenantId, groupId: extras.id, name: 'Out of stock topping', priceDeltaPence: 50, sortOrder: 1, isAvailable: false },
@@ -41,8 +45,24 @@ describe('public storefront (e2e)', () => {
     });
     const product = { tenantId, brandId: burgers.id, categoryId: mains.id, taxRateId: rate.id };
     const smash = await prisma.product.create({ data: { ...product, name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], sortOrder: 0 } });
-    await prisma.product.create({ data: { ...product, name: 'Sold Out Special', pricePence: 1200, allergens: [], isAvailable: false, sortOrder: 1 } });
+    const soldOut = await prisma.product.create({ data: { ...product, name: 'Sold Out Special', pricePence: 1200, allergens: [], isAvailable: false, sortOrder: 1 } });
     await prisma.productModifierGroup.create({ data: { tenantId, productId: smash.id, groupId: extras.id } });
+
+    const wingsCat = await prisma.category.create({ data: { tenantId, brandId: wings.id, name: 'Wings' } });
+    const wingsProduct = await prisma.product.create({
+      data: { tenantId, brandId: wings.id, categoryId: wingsCat.id, taxRateId: rate.id, name: 'Wings', pricePence: 500, allergens: [] },
+    });
+    const hiddenCat = await prisma.category.create({ data: { tenantId, brandId: hidden.id, name: 'Hidden' } });
+    const hiddenProduct = await prisma.product.create({
+      data: { tenantId, brandId: hidden.id, categoryId: hiddenCat.id, taxRateId: rate.id, name: 'Hidden dish', pricePence: 700, allergens: [] },
+    });
+    ids.hidden = hiddenProduct.id;
+    const bRate = await prisma.taxRate.create({ data: { tenantId: b.tenant.id, name: 'Standard', rateBps: 2000 } });
+    const bCat = await prisma.category.create({ data: { tenantId: b.tenant.id, brandId: b.brands[0].id, name: 'Rice' } });
+    const biryani = await prisma.product.create({
+      data: { tenantId: b.tenant.id, brandId: b.brands[0].id, categoryId: bCat.id, taxRateId: bRate.id, name: 'Biryani', pricePence: 1100, allergens: [] },
+    });
+    Object.assign(ids, { smash: smash.id, soldOut: soldOut.id, bacon: bacon.id, outOfStock: outOfStock.id, wings: wingsProduct.id, biryani: biryani.id });
   });
 
   afterAll(async () => {
@@ -109,5 +129,88 @@ describe('public storefront (e2e)', () => {
 
   it('staff routes stay protected', async () => {
     await get('/v1/brands').expect(401);
+  });
+
+  describe('basket pricing', () => {
+    it('prices on the server: options × quantity, VAT included, nothing stored', async () => {
+      const auditBefore = await prisma.auditEvent.count();
+      const res = await priceBasket(a, [{ productId: ids.smash, optionIds: [ids.bacon], quantity: 2 }]).expect(200);
+      expect(res.body.data).toEqual({
+        lines: [
+          {
+            productId: ids.smash,
+            name: 'Smash',
+            brand: { slug: 'alpha-burgers', name: 'Alpha Burgers' },
+            options: [{ id: ids.bacon, name: 'Bacon', priceDeltaPence: 150 }],
+            optionIds: [ids.bacon],
+            quantity: 2,
+            unitPricePence: 1045,
+            lineTotalPence: 2090,
+            vatPence: 348,
+            problem: null,
+          },
+        ],
+        itemCount: 2,
+        subtotalPence: 2090,
+        vatPence: 348,
+        canCheckout: true,
+      });
+      expect(await prisma.auditEvent.count()).toBe(auditBefore);
+    });
+
+    it('ignores any price the browser sends', async () => {
+      const res = await priceBasket(a, [{ productId: ids.smash, optionIds: [], quantity: 1, unitPricePence: 1 }]).expect(200);
+      expect(res.body.data.subtotalPence).toBe(895);
+    });
+
+    it('AC-05: sold-out products and unavailable options cannot be checked out', async () => {
+      const res = await priceBasket(a, [
+        { productId: ids.soldOut, optionIds: [], quantity: 1 },
+        { productId: ids.smash, optionIds: [ids.outOfStock], quantity: 1 },
+        { productId: ids.smash, optionIds: [], quantity: 1 },
+      ]).expect(200);
+      expect(res.body.data.lines.map((l: { problem: { code: string } | null }) => l.problem?.code ?? 'ok')).toEqual([
+        'sold_out',
+        'option_not_available',
+        'ok',
+      ]);
+      expect(res.body.data).toMatchObject({ subtotalPence: 895, canCheckout: false });
+    });
+
+    it("AC-07: another tenant's product, a switched-off brand or an unknown id is 'not on the menu', with nothing leaked", async () => {
+      const res = await priceBasket(a, [
+        { productId: ids.biryani, optionIds: [], quantity: 1 },
+        { productId: ids.wings, optionIds: [], quantity: 1 },
+        { productId: ids.hidden, optionIds: [], quantity: 1 }, // same tenant, brand not trading at this kitchen
+      ]).expect(200);
+      expect(res.body.data.lines).toHaveLength(3);
+      for (const line of res.body.data.lines) {
+        expect(line).toMatchObject({ name: 'Item no longer on the menu', unitPricePence: 0, problem: { code: 'not_available' } });
+      }
+      expect(JSON.stringify(res.body)).not.toContain('Biryani');
+      // and the other way round
+      const back = await priceBasket(b, [{ productId: ids.smash, optionIds: [], quantity: 1 }]).expect(200);
+      expect(back.body.data.lines[0].problem.code).toBe('not_available');
+    });
+
+    it('404 for an unknown or switched-off kitchen', async () => {
+      await priceBasket(a, [], 'closed').expect(404);
+      await priceBasket(a, [], 'nowhere').expect(404);
+    });
+
+    it('400 for malformed baskets', async () => {
+      const line = { productId: ids.smash, optionIds: [], quantity: 1 };
+      for (const bad of [
+        [{ ...line, quantity: 0 }],
+        [{ ...line, quantity: 21 }],
+        [{ ...line, quantity: 1.5 }],
+        [{ ...line, productId: 'not-a-uuid' }],
+        [{ ...line, optionIds: [ids.bacon, ids.bacon] }],
+        Array.from({ length: 51 }, () => line),
+      ]) {
+        const res = await priceBasket(a, bad).expect(400);
+        expect(res.body.error.code).toBe('validation_failed');
+      }
+    });
   });
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BasketBar } from "@/components/storefront/BasketBar";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { EmptyState, LoadingState } from "@/components/ui/states";
 import { getStorefrontLocation } from "@/lib/storefront";
@@ -48,6 +49,7 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
           ))}
         </ul>
       )}
+      <BasketBar locationSlug={location.slug} />
     </div>
   );
 }

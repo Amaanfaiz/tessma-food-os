@@ -2,12 +2,13 @@ import { AllergenList } from "@/components/ui/AllergenList";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Price } from "@/components/ui/Price";
-import type { StorefrontProduct } from "@/lib/storefront";
+import type { StorefrontBrand, StorefrontProduct } from "@/lib/storefront-types";
+import { AddToBasket } from "./AddToBasket";
 import { choiceRule } from "@/lib/storefront-text";
 import { formatPriceDelta } from "@/lib/money";
 
 /** One dish. Sold-out dishes stay listed (the menu doesn't jump around) but are clearly marked. */
-export function ProductCard({ product }: { product: StorefrontProduct }) {
+export function ProductCard({ product, brand, locationSlug }: { product: StorefrontProduct; brand: StorefrontBrand; locationSlug: string }) {
   return (
     <Card className="flex h-full flex-col gap-2">
       <div className="flex items-start justify-between gap-3">
@@ -36,15 +37,14 @@ export function ProductCard({ product }: { product: StorefrontProduct }) {
           </ul>
         </details>
       )}
-      <p className="mt-auto pt-2 text-lg">
+      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+        <Price pence={product.pricePence} className="text-lg" />
         {product.isAvailable ? (
-          <Price pence={product.pricePence} />
+          <AddToBasket locationSlug={locationSlug} brand={brand} product={product} />
         ) : (
-          <span className="text-ink-muted">
-            <Price pence={product.pricePence} /> <span className="sr-only">(sold out)</span>
-          </span>
+          <span className="text-ink-muted">Sold out</span>
         )}
-      </p>
+      </div>
     </Card>
   );
 }

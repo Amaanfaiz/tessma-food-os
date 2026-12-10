@@ -69,6 +69,10 @@ unlinked or unknown answers 404.
 `GET /v1/storefront/:tenantSlug/locations/:locationSlug/brands/:brandSlug/menu`
 (categories with products; sold-out products listed with `isAvailable: false`; unavailable
 options and empty categories left out).
+`POST /v1/storefront/:tenantSlug/locations/:locationSlug/basket` with
+`{ lines: [{ productId, optionIds, quantity }] }` → the server's price for each line (with a
+`problem` when it can't be sold), the total, the VAT inside it and `canCheckout`. Read-only,
+answers 200 (ADR 0004).
 
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown
