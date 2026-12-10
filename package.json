@@ -1,0 +1,21 @@
+{
+  "name": "tessma-food-os",
+  "private": true,
+  "description": "Tessma Food OS: multi-brand food ordering and operations platform (Phase 1 prototype)",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:web": "npm run dev -w @tessma/web",
+    "dev:api": "npm run start:dev -w @tessma/api",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces --if-present && npm run test:e2e -w @tessma/api",
+    "build": "npm run build --workspaces",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  }
+}
