@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/*
+ * Starter tokens, copied from the FITSOL web lab (all text pairs checked for WCAG 2.2 AA).
+ * The real design system replaces these on Day 3.
+ */
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+@theme {
+  --color-brand-700: #0a665a;
+  --color-canvas: #f6f7f9;
+  --color-border-strong: #767f8e;
+  --color-ink: #16191f;
+  --color-ink-muted: #5a6270;
+  --color-danger-50: #fdf0f0;
+  --color-danger-600: #c62828;
+  --color-success-50: #edf9f0;
+  --color-success-700: #1d6b34;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
