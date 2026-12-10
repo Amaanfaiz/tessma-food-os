@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types.js';
 import { AuditService } from '../audit/audit.service.js';
-import { ApiError, prismaErrorCode } from '../common/api-error.js';
+import { ApiError, withWriteErrors } from '../common/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateBrand, CreateLocation, UpdateBrand, UpdateLocation } from './organisation.schemas.js';
@@ -185,16 +185,11 @@ export class OrganisationService {
     if (!company) throw ApiError.notFound('Company');
   }
 
-  /** Turns database rule violations into API errors: duplicate slug → 409, missing row → 404. */
-  private async write<T>(what: 'brand' | 'location', run: () => Promise<T>): Promise<T> {
-    try {
-      return await run();
-    } catch (error) {
-      const code = prismaErrorCode(error);
-      if (code === 'P2002') throw ApiError.conflict(`A ${what} with this slug already exists.`);
-      if (code === 'P2025') throw ApiError.notFound(what === 'brand' ? 'Brand' : 'Location');
-      throw error;
-    }
+  private write<T>(what: 'brand' | 'location', run: () => Promise<T>): Promise<T> {
+    return withWriteErrors(run, {
+      notFound: what === 'brand' ? 'Brand' : 'Location',
+      conflict: `A ${what} with this slug already exists.`,
+    });
   }
 }
 
