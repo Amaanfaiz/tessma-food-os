@@ -2,9 +2,10 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { apiRequest, type ApiResult, type Brand, type Location, type SignInData } from "@/lib/api";
+import { apiRequest, type Brand, type Location, type SignInData } from "@/lib/api";
 import { formStateFromApi, textValues, type FormState } from "@/lib/forms";
 import { clearSessionCookie, getSessionToken, setSessionCookie, SIGN_IN_PATH } from "@/lib/session";
+import { failedState as failed, tokenOrSignIn } from "@/lib/staff-action";
 
 /**
  * Server actions are public HTTP endpoints: each one checks the session itself, and the API
@@ -32,17 +33,6 @@ export async function signOutAction(): Promise<void> {
   if (token) await apiRequest("/v1/auth/sign-out", { method: "POST", token }); // ends it on the server too
   await clearSessionCookie();
   redirect(SIGN_IN_PATH);
-}
-
-async function tokenOrSignIn(): Promise<string> {
-  const token = await getSessionToken();
-  if (!token) redirect(SIGN_IN_PATH);
-  return token;
-}
-
-function failed(result: Exclude<ApiResult<unknown>, { ok: true }>, values: Record<string, string>, prev: FormState): FormState {
-  if (result.status === 401) redirect(SIGN_IN_PATH);
-  return formStateFromApi(result, values, prev);
 }
 
 const BRAND_FIELDS = ["companyId", "name", "slug", "description", "primaryColor"] as const;
