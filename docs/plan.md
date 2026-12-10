@@ -6,8 +6,8 @@
 | 2 | Architecture, database model, API conventions | Done (PR #2) |
 | 3 | Design system and customer storefront designs | Done (PR #3) |
 | 4 | Organisation, brand and location management; staff sign-in and roles | Done (PR #4) |
-| 5 | Menu catalogue and administration interface | In review |
-| 6 | Customer website and multi-brand browsing | |
+| 5 | Menu catalogue and administration interface | Done (PR #5) |
+| 6 | Customer website and multi-brand browsing | In review |
 | 7 | Shopping basket and product customisation | |
 | 8 | Checkout and test payment integration | |
 | 9 | Central order management and kitchen display | |

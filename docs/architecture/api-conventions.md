@@ -61,6 +61,15 @@ Clients switch on `code`, never on `message` (messages may be reworded).
 `POST /v1/brands/:brandId/modifier-groups`, `PATCH /v1/modifier-groups/:id`,
 `POST /v1/modifier-groups/:id/modifiers`, `PATCH /v1/modifiers/:id`. Full schemas: `/docs`.
 
+## Public storefront endpoints (Day 6)
+No sign-in (`@Public()`), read-only, customer-safe fields only (no ids of tenants, tax rates or
+brands, no sort orders, no flags). The shop is chosen by its slug in the path; anything inactive,
+unlinked or unknown answers 404.
+`GET /v1/storefront/:tenantSlug` (active locations with their active brands),
+`GET /v1/storefront/:tenantSlug/locations/:locationSlug/brands/:brandSlug/menu`
+(categories with products; sold-out products listed with `isAvailable: false`; unavailable
+options and empty categories left out).
+
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown
   field is a 400), `PUT` replaces a set (200), `DELETE` removes (204). Records with history are

@@ -3,7 +3,7 @@
 A multi-brand food ordering and kitchen platform. Customers order from several brands in one
 basket; the order flows to central order management and the kitchen display.
 
-**Status: Phase 1 prototype, Day 5 of 10.** See [the plan](docs/plan.md) and
+**Status: Phase 1 prototype, Day 6 of 10.** See [the plan](docs/plan.md) and
 [the Phase 1 requirements](docs/requirements/phase-1.md).
 
 > Built by a trainee in the FITSOL Engineering Academy. All data is synthetic. Brand names are
@@ -35,6 +35,10 @@ npm run dev:web        # http://localhost:3000 (in a second terminal)
 Staff area: http://localhost:3000/staff. Sign in as `admin@tessma.example.test` (manages brands
 and locations) or `kitchen@tessma.example.test` (read-only), with the passwords you put in `.env`.
 Each brand's menu (products, prices, VAT, allergens, sold out, option groups): Brands → a brand → Menu.
+
+Customer site (no sign-in): http://localhost:3000/order → a kitchen → a brand's menu. Which business
+it shows is `STOREFRONT_TENANT_SLUG` (default `tessma-demo`). Menus are cached and refreshed as soon
+as staff save a change.
 Design system: http://localhost:3000/design · storefront design: http://localhost:3000/design/storefront
 
 ## Checks
