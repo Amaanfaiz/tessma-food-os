@@ -3,7 +3,7 @@
 A multi-brand food ordering and kitchen platform. Customers order from several brands in one
 basket; the order flows to central order management and the kitchen display.
 
-**Status: Phase 1 prototype, Day 4 of 10.** See [the plan](docs/plan.md) and
+**Status: Phase 1 prototype, Day 5 of 10.** See [the plan](docs/plan.md) and
 [the Phase 1 requirements](docs/requirements/phase-1.md).
 
 > Built by a trainee in the FITSOL Engineering Academy. All data is synthetic. Brand names are
@@ -27,13 +27,14 @@ cp .env.example .env   # replace both "change-me" values with one long random pa
 npm install
 npm run db:up          # Postgres on 127.0.0.1:5433 (dev + test databases)
 npm run db:migrate     # create the tables
-npm run db:seed        # synthetic tenant, Altrincham kitchen, 4 brands, demo staff accounts
+npm run db:seed        # synthetic tenant, kitchen, 4 brands with demo menus, tax rates, staff accounts
 npm run dev:api        # http://localhost:4000/health  ·  API docs: http://localhost:4000/docs
 npm run dev:web        # http://localhost:3000 (in a second terminal)
 ```
 
 Staff area: http://localhost:3000/staff. Sign in as `admin@tessma.example.test` (manages brands
 and locations) or `kitchen@tessma.example.test` (read-only), with the passwords you put in `.env`.
+Each brand's menu (products, prices, VAT, allergens, sold out, option groups): Brands → a brand → Menu.
 Design system: http://localhost:3000/design · storefront design: http://localhost:3000/design/storefront
 
 ## Checks
