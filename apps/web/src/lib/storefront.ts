@@ -11,38 +11,17 @@ import { STOREFRONT_TAG } from "./storefront-tag";
  * Which business this site belongs to is configuration (STOREFRONT_TENANT_SLUG), never input.
  * Availability shown here is a convenience: ordering (Day 7) re-checks it on the server.
  */
-const TENANT = () => process.env.STOREFRONT_TENANT_SLUG ?? "tessma-demo";
+export const TENANT = () => process.env.STOREFRONT_TENANT_SLUG ?? "tessma-demo";
 
-export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string };
-export type StorefrontLocation = {
-  slug: string;
-  name: string;
-  addressLine1: string;
-  city: string;
-  postcode: string;
-  brands: StorefrontBrand[];
-};
-export type StorefrontInfo = { name: string; locations: StorefrontLocation[] };
-export type StorefrontOptionGroup = {
-  id: string;
-  name: string;
-  minSelect: number;
-  maxSelect: number;
-  options: { id: string; name: string; priceDeltaPence: number }[];
-};
-export type StorefrontProduct = {
-  id: string;
-  name: string;
-  description: string;
-  pricePence: number;
-  allergens: string[];
-  isAvailable: boolean;
-  optionGroups: StorefrontOptionGroup[];
-};
-export type StorefrontMenu = {
-  brand: StorefrontBrand;
-  categories: { id: string; name: string; products: StorefrontProduct[] }[];
-};
+export type {
+  StorefrontBrand,
+  StorefrontInfo,
+  StorefrontLocation,
+  StorefrontMenu,
+  StorefrontOptionGroup,
+  StorefrontProduct,
+} from "./storefront-types";
+import type { StorefrontInfo, StorefrontMenu } from "./storefront-types";
 
 /** "Not found" is a normal answer and is cached; an unreachable or failing API throws, so it never is. */
 function orThrow<T>(result: ApiResult<T>): T | null {
