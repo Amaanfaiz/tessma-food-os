@@ -3,7 +3,7 @@
 A multi-brand food ordering and kitchen platform. Customers order from several brands in one
 basket; the order flows to central order management and the kitchen display.
 
-**Status: Phase 1 prototype, Day 2 of 10.** See [the plan](docs/plan.md) and
+**Status: Phase 1 prototype, Day 3 of 10.** See [the plan](docs/plan.md) and
 [the Phase 1 requirements](docs/requirements/phase-1.md).
 
 > Built by a trainee in the FITSOL Engineering Academy. All data is synthetic. Brand names are
@@ -15,7 +15,7 @@ basket; the order flows to central order management and the kitchen display.
 |---|---|
 | `apps/web` | Customer and staff website: Next.js 16, React 19, Tailwind CSS 4 |
 | `apps/api` | Backend API: NestJS 12 (modular monolith), Vitest |
-| `docs/` | Requirements, plan, [architecture](docs/architecture/overview.md), [data model](docs/architecture/data-model.md), [API conventions](docs/architecture/api-conventions.md), decisions |
+| `docs/` | Requirements, plan, [architecture](docs/architecture/overview.md), [data model](docs/architecture/data-model.md), [API conventions](docs/architecture/api-conventions.md), [design system](docs/design/design-system.md), decisions |
 
 ## Run it locally
 
@@ -32,6 +32,7 @@ npm run dev:web        # http://localhost:3000 (in a second terminal)
 ```
 
 The home page lists the brands from the API and shows whether the API is reachable.
+Design system: http://localhost:3000/design · storefront design: http://localhost:3000/design/storefront
 
 ## Checks
 

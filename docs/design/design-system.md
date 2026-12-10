@@ -1,0 +1,67 @@
+# Design system
+
+Live gallery: `http://localhost:3000/design`. Storefront design: `http://localhost:3000/design/storefront`.
+Blueprint reference: §42 (UI/UX), §41 (WCAG 2.2 AA).
+
+## Principles
+
+1. **Customer screens sell; staff screens are fast.** Storefronts are brand-coloured and
+   photo-friendly; kitchen and admin screens use the neutral platform look, large targets and
+   few taps (§42).
+2. **One platform, many brands.** Layout, spacing and components are shared; each brand only
+   supplies its accent colour (from the database). No brand is hard-coded.
+3. **Accessible by default.** Every colour pair is tested; every control is at least 44 px;
+   focus is always visible; motion respects "reduce motion".
+
+## Tokens (`apps/web/src/app/globals.css`)
+
+| Group | Tokens | Use |
+|---|---|---|
+| Platform | `primary-50/100/600/700`, `on-primary` | Admin, kitchen, links, brands without a colour |
+| Brand | `accent`, `on-accent` | Set per brand with `<BrandTheme color>`; text colour computed |
+| Neutrals | `surface`, `canvas`, `border`, `border-strong`, `ink`, `ink-muted` | Backgrounds, dividers, text |
+| Focus | `focus` | The 3 px outline on every focused control |
+| Status | `danger-*`, `success-*`, `warning-*`, `info-*` | Alerts, badges, order states |
+| Shape | `radius-sm/md/lg`, `shadow-card`, `shadow-raised` | Cards, dialogs |
+
+Type: Geist. Page title 30 px bold, section 20 px bold, card title 18 px semibold, body 16 px
+(never smaller for reading), secondary 14 px muted. Spacing: Tailwind's 4 px scale.
+
+### Accessibility checks (automated)
+`src/lib/color.test.ts` reads `globals.css` and checks every text pair reaches **4.5:1** and every
+control outline reaches **3:1**. It also checks text on **any** brand colour: the app picks
+white or black, whichever is stronger (always at least 4.58:1). Our dark ink was not enough for
+some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is used on brand colours.
+
+## Components (`apps/web/src/components/ui`)
+
+| Component | Notes |
+|---|---|
+| `Button` | Variants: primary, accent (brand), secondary, ghost, danger. 44/48 px. `loading` blocks repeat presses (checkout) |
+| `Badge` | Tones: neutral, success, warning, danger, info, accent |
+| `Card` | Surface with border and soft shadow |
+| `Price` | Integer pence → `£8.95`; reduced price announced as "Was …, now …" |
+| `AllergenList` | The 14 UK allergens by their legal names; says "No allergens declared." rather than nothing |
+| `QuantityStepper` | Labelled −/+ buttons, limits, count announced to screen readers |
+| `LoadingState`, `EmptyState`, `ErrorState` | The shared looks for every screen's non-success states |
+| `BrandTheme` | Wraps an area in a brand's accent colour |
+
+## Storefront design (Days 6–7 preview)
+
+Mobile-first; two columns from 1024 px (menu + sticky basket).
+
+1. **Header**: location, fulfilment and timing, basket with item count.
+2. **Brand switcher**: all brands at the location, each in its own colour (pressed state shown).
+3. **Brand banner** in the brand's accent, then **categories** with product cards: name,
+   description, allergens, price, Add. Unavailable products show **Sold out** and can't be added.
+4. **Options dialog** (native modal: focus trapped, Escape closes): required choices
+   pre-selected, optional extras with limits, live price, quantity.
+5. **One basket across brands**, grouped by brand with its colour, quantities editable,
+   subtotal, checkout (Day 8).
+
+The preview uses a **synthetic sample menu** (`src/design/sample-menu.ts`), not real dishes or prices.
+
+## For Figma
+
+The trainee's Figma file should mirror these token names and components one-to-one, so design
+and code stay in step. Real brand logos, photos and menus need the manager's approval.
