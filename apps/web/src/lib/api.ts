@@ -32,6 +32,33 @@ export type Location = {
   brandIds: string[];
 };
 export type SignInData = { token: string; expiresAt: string; user: StaffUser };
+export type TaxRate = { id: string; name: string; rateBps: number; isActive: boolean };
+export type Product = {
+  id: string;
+  brandId: string;
+  categoryId: string;
+  name: string;
+  description: string;
+  pricePence: number;
+  taxRateId: string;
+  vatRateBps: number;
+  allergens: string[];
+  isAvailable: boolean;
+  sortOrder: number;
+  modifierGroupIds: string[];
+};
+export type Modifier = { id: string; name: string; priceDeltaPence: number; isAvailable: boolean; sortOrder: number };
+export type ModifierGroup = {
+  id: string;
+  brandId: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  sortOrder: number;
+  modifiers: Modifier[];
+};
+export type Category = { id: string; brandId: string; name: string; sortOrder: number };
+export type Menu = { brandId: string; categories: (Category & { products: Product[] })[]; modifierGroups: ModifierGroup[] };
 
 export type FieldIssue = { path: string; message: string };
 export type ApiFailure = { ok: false; status: number; code: string; message: string; details: FieldIssue[] };
