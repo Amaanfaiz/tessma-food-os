@@ -6,8 +6,8 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-16">
       <header className="flex flex-col gap-2">
-        <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
-          Phase 1 · Day 2
+        <p className="text-sm font-semibold uppercase tracking-wide text-primary-700">
+          Phase 1 · Day 3
         </p>
         <h1 className="text-3xl font-bold text-ink">Tessma Food OS</h1>
         <p className="text-ink-muted">

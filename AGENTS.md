@@ -31,6 +31,8 @@ FITSOL Engineering Academy trainee. Requirements: `docs/requirements/phase-1.md`
 - Money is integer pence. Orders store the price and product details at purchase time.
 - Validate on the server. Checkout must be idempotent (no duplicate orders or charges).
 - Every screen handles loading, empty, error and success states. Target WCAG 2.2 AA.
+- UI uses the tokens in `apps/web/src/app/globals.css` and components in `src/components/ui`
+  (`docs/design/design-system.md`). No raw hex colours in components; brand colours via `BrandTheme`.
 - Never disable safeguards, bypass permissions or run destructive commands to fix a dev problem.
 
 ## Workflow and approvals
