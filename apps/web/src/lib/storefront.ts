@@ -1,0 +1,74 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { apiRequest, type ApiResult } from "./api";
+import { STOREFRONT_TAG } from "./storefront-tag";
+
+/**
+ * Customer-facing reads. Public data only (no sign-in), so it is cached and shared by every
+ * visitor, then refreshed straight away when staff change a menu, brand or location
+ * (`updateTag(STOREFRONT_TAG)` in the staff actions) and at least every minute anyway.
+ *
+ * Which business this site belongs to is configuration (STOREFRONT_TENANT_SLUG), never input.
+ * Availability shown here is a convenience: ordering (Day 7) re-checks it on the server.
+ */
+const TENANT = () => process.env.STOREFRONT_TENANT_SLUG ?? "tessma-demo";
+
+export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string };
+export type StorefrontLocation = {
+  slug: string;
+  name: string;
+  addressLine1: string;
+  city: string;
+  postcode: string;
+  brands: StorefrontBrand[];
+};
+export type StorefrontInfo = { name: string; locations: StorefrontLocation[] };
+export type StorefrontOptionGroup = {
+  id: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  options: { id: string; name: string; priceDeltaPence: number }[];
+};
+export type StorefrontProduct = {
+  id: string;
+  name: string;
+  description: string;
+  pricePence: number;
+  allergens: string[];
+  isAvailable: boolean;
+  optionGroups: StorefrontOptionGroup[];
+};
+export type StorefrontMenu = {
+  brand: StorefrontBrand;
+  categories: { id: string; name: string; products: StorefrontProduct[] }[];
+};
+
+/** "Not found" is a normal answer and is cached; an unreachable or failing API throws, so it never is. */
+function orThrow<T>(result: ApiResult<T>): T | null {
+  if (result.ok) return result.data;
+  if (result.status === 404 || result.status === 400) return null;
+  throw new Error(`Storefront read failed: ${result.status} ${result.code}`);
+}
+
+export async function getStorefront(): Promise<StorefrontInfo | null> {
+  "use cache";
+  cacheTag(STOREFRONT_TAG);
+  cacheLife("minutes");
+  return orThrow(await apiRequest<StorefrontInfo>(`/v1/storefront/${TENANT()}`, { cacheable: true }));
+}
+
+export async function getStorefrontMenu(locationSlug: string, brandSlug: string): Promise<StorefrontMenu | null> {
+  "use cache";
+  cacheTag(STOREFRONT_TAG);
+  cacheLife("minutes");
+  const path = `/v1/storefront/${TENANT()}/locations/${encodeURIComponent(locationSlug)}/brands/${encodeURIComponent(brandSlug)}/menu`;
+  return orThrow(await apiRequest<StorefrontMenu>(path, { cacheable: true }));
+}
+
+/** A location from the shop's list, or null. */
+export async function getStorefrontLocation(locationSlug: string) {
+  const shop = await getStorefront();
+  const location = shop?.locations.find((l) => l.slug === locationSlug);
+  return shop && location ? { shop, location } : null;
+}

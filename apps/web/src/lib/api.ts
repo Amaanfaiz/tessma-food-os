@@ -66,9 +66,10 @@ export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT"; body?: unknown; token?: string };
+/** `cacheable`: leave caching to the caller's `"use cache"` scope (public storefront reads only). */
+type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT"; body?: unknown; token?: string; cacheable?: boolean };
 
-export async function apiRequest<T>(path: string, { method = "GET", body, token }: RequestOptions = {}): Promise<ApiResult<T>> {
+export async function apiRequest<T>(path: string, { method = "GET", body, token, cacheable = false }: RequestOptions = {}): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -78,7 +79,7 @@ export async function apiRequest<T>(path: string, { method = "GET", body, token 
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      cache: "no-store",
+      ...(cacheable ? {} : { cache: "no-store" as const }),
       signal: AbortSignal.timeout(5000),
     });
   } catch {

@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { STOREFRONT_TAG } from "@/lib/storefront-tag";
 import { redirect } from "next/navigation";
 import { apiRequest, type Brand, type Location, type SignInData } from "@/lib/api";
 import { formStateFromApi, textValues, type FormState } from "@/lib/forms";
@@ -50,6 +51,7 @@ export async function saveBrandAction(brandId: string | null, prev: FormState, f
       })
     : await apiRequest<Brand>("/v1/brands", { method: "POST", token, body: { companyId, ...fields } });
   if (!result.ok) return failed(result, { ...values, isActive: formData.get("isActive") === "on" ? "on" : "" }, prev);
+  updateTag(STOREFRONT_TAG);
   redirect("/staff/brands");
 }
 
@@ -68,6 +70,7 @@ export async function saveLocationAction(locationId: string | null, prev: FormSt
       })
     : await apiRequest<Location>("/v1/locations", { method: "POST", token, body: { companyId, ...fields } });
   if (!result.ok) return failed(result, { ...values, isActive: formData.get("isActive") === "on" ? "on" : "" }, prev);
+  updateTag(STOREFRONT_TAG);
   redirect(locationId ? "/staff/locations" : `/staff/locations/${result.data.id}`);
 }
 
@@ -81,6 +84,7 @@ export async function setLocationBrandsAction(locationId: string, prev: FormStat
     body: { brandIds },
   });
   if (!result.ok) return failed(result, {}, prev);
+  updateTag(STOREFRONT_TAG);
   refresh();
   return { status: "saved", message: "Brands at this location saved.", attempt: prev.attempt + 1 };
 }
