@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ButtonLink } from "@/components/staff/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { LoadingState } from "@/components/ui/states";
 import type { Brand, Location } from "@/lib/api";
@@ -24,10 +25,14 @@ async function Overview() {
         <h1 className="text-3xl font-bold text-ink">Hello, {me.user.name}</h1>
         <p className="mt-1 text-ink-muted">
           {me.user.role === "admin"
-            ? "As an admin you can manage brands and locations. Menus arrive on Day 5."
-            : "As kitchen staff you can see brands and locations. The kitchen display arrives on Day 9."}
+            ? "Follow orders, and manage brands, menus and locations."
+            : "Open the kitchen display to accept and prepare orders."}
         </p>
       </header>
+      <div className="flex flex-wrap gap-3">
+        <ButtonLink href="/staff/kitchen">Open kitchen display</ButtonLink>
+        <ButtonLink href="/staff/orders">See orders</ButtonLink>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="p-5">
           <p className="text-3xl font-bold text-ink">{activeBrands}</p>
