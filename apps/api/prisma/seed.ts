@@ -70,6 +70,12 @@ async function main() {
         postcode: 'WA14 0ZZ',
       },
     });
+    // Opening hours only if none are set, so changes made in the admin screens survive a re-seed.
+    if ((await tx.openingHours.count({ where: { tenantId, locationId } })) === 0) {
+      await tx.openingHours.createMany({
+        data: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ tenantId, locationId, weekday, opensMinute: 11 * 60, closesMinute: 22 * 60 })),
+      });
+    }
     for (const brand of BRANDS) {
       await tx.brand.upsert({
         where: { id: brand.id },

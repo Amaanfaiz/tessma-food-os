@@ -42,6 +42,8 @@ model Tenant {
   staffSessions    StaffSession[]
   auditEvents      AuditEvent[]
   taxRates         TaxRate[]
+  openingHours     OpeningHours[]
+  payments         Payment[]
 
   @@map("tenants")
 }
@@ -90,27 +92,51 @@ model Brand {
 
 /// A physical kitchen, restaurant or takeaway site.
 model Location {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  tenantId     String   @map("tenant_id") @db.Uuid
-  companyId    String   @map("company_id") @db.Uuid
-  slug         String   @db.VarChar(60)
-  name         String   @db.VarChar(120)
-  addressLine1 String   @map("address_line1") @db.VarChar(160)
-  city         String   @db.VarChar(80)
-  postcode     String   @db.VarChar(10)
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  tenantId              String   @map("tenant_id") @db.Uuid
+  companyId             String   @map("company_id") @db.Uuid
+  slug                  String   @db.VarChar(60)
+  name                  String   @db.VarChar(120)
+  addressLine1          String   @map("address_line1") @db.VarChar(160)
+  city                  String   @db.VarChar(80)
+  postcode              String   @db.VarChar(10)
   /// IANA time zone for opening hours and order times.
-  timeZone     String   @default("Europe/London") @map("time_zone") @db.VarChar(60)
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  timeZone              String   @default("Europe/London") @map("time_zone") @db.VarChar(60)
+  /// Collection rules (ADR 0005). Opening hours are in `opening_hours`; no hours = no orders.
+  collectionLeadMinutes Int      @default(20) @map("collection_lead_minutes")
+  collectionSlotMinutes Int      @default(15) @map("collection_slot_minutes")
+  /// 0 = today only, 1 = today and tomorrow, …
+  collectionDaysAhead   Int      @default(1) @map("collection_days_ahead")
+  isActive              Boolean  @default(true) @map("is_active")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
-  brands  BrandLocation[]
-  orders  Order[]
+  tenant       Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company      Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  brands       BrandLocation[]
+  orders       Order[]
+  openingHours OpeningHours[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, slug])
   @@map("locations")
+}
+
+/// When a location takes collection orders: at most one period per weekday, local wall-clock time.
+model OpeningHours {
+  id           String @id @default(uuid(7)) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  locationId   String @map("location_id") @db.Uuid
+  /// ISO weekday: 1 = Monday … 7 = Sunday.
+  weekday      Int
+  /// Minutes after local midnight.
+  opensMinute  Int    @map("opens_minute")
+  closesMinute Int    @map("closes_minute")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, locationId, weekday])
+  @@map("opening_hours")
 }
 
 /// Which brands trade from which location (a multi-brand kitchen has several).
@@ -287,18 +313,23 @@ model Order {
   locationId     String      @map("location_id") @db.Uuid
   status         OrderStatus @default(pending_payment)
   customerName   String      @map("customer_name") @db.VarChar(80)
-  customerEmail  String      @map("customer_email") @db.VarChar(254)
+  customerPhone  String      @map("customer_phone") @db.VarChar(20)
+  /// Start of the collection slot the customer chose.
+  collectionAt   DateTime    @map("collection_at") @db.Timestamptz(3)
   subtotalPence  Int         @map("subtotal_pence")
   vatPence       Int         @map("vat_pence")
   totalPence     Int         @map("total_pence")
   /// Sent by the client on checkout; a retry with the same key returns the same order.
   idempotencyKey String      @map("idempotency_key") @db.VarChar(80)
+  /// SHA-256 of what was ordered, to spot a key reused for a different checkout.
+  requestHash    String      @map("request_hash") @db.Char(64)
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   location Location           @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
   lines    OrderLine[]
   events   OrderStatusEvent[]
+  payment  Payment?
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
@@ -328,6 +359,34 @@ model OrderLine {
 
   @@index([tenantId, orderId])
   @@map("order_lines")
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+
+  @@map("payment_status")
+}
+
+/// The one payment of an order (unique order_id: an order can never be charged twice).
+/// Never holds card details: only the provider's reference.
+model Payment {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  orderId           String        @map("order_id") @db.Uuid
+  provider          String        @db.VarChar(40)
+  providerReference String?       @map("provider_reference") @db.VarChar(255)
+  status            PaymentStatus @default(pending)
+  amountPence       Int           @map("amount_pence")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order  Order  @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, orderId])
+  @@map("payments")
 }
 
 /// Audit trail of every status change (who/what changed it arrives with staff sign-in, Day 4).
