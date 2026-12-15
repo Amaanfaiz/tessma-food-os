@@ -1,8 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/api-error.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { priceBasket, type CatalogueProduct, type PricedBasket } from './basket-pricing.js';
 import type { BasketRequest } from './storefront.schemas.js';
+
+/** A priced basket plus what checkout stores but customers never see. */
+export interface BasketQuote {
+  locationId: string;
+  basket: PricedBasket;
+  /** Internal facts per product id. */
+  products: Map<string, { brandId: string; vatRateBps: number }>;
+}
 
 /**
  * Re-prices a customer's basket for one kitchen. Read-only: nothing is stored (the basket lives in
@@ -13,8 +22,18 @@ import type { BasketRequest } from './storefront.schemas.js';
 export class BasketService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async price(tenantSlug: string, locationSlug: string, { lines }: BasketRequest): Promise<PricedBasket> {
-    const location = await this.prisma.location.findFirst({
+  async price(tenantSlug: string, locationSlug: string, request: BasketRequest): Promise<PricedBasket> {
+    return (await this.quote(tenantSlug, locationSlug, request)).basket;
+  }
+
+  /** Checkout passes its transaction, so it stores exactly the prices it read there. */
+  async quote(
+    tenantSlug: string,
+    locationSlug: string,
+    { lines }: BasketRequest,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<BasketQuote> {
+    const location = await db.location.findFirst({
       where: { slug: locationSlug, isActive: true, tenant: { slug: tenantSlug } },
       select: { id: true, tenantId: true },
     });
@@ -22,7 +41,7 @@ export class BasketService {
 
     const productIds = [...new Set(lines.map((l) => l.productId))];
     const products = productIds.length
-      ? await this.prisma.product.findMany({
+      ? await db.product.findMany({
           where: {
             id: { in: productIds },
             tenantId: location.tenantId,
@@ -34,6 +53,7 @@ export class BasketService {
             pricePence: true,
             isAvailable: true,
             taxRate: { select: { rateBps: true } },
+            brandId: true,
             brand: { select: { slug: true, name: true } },
             modifierGroups: {
               select: {
@@ -66,6 +86,10 @@ export class BasketService {
         },
       ]),
     );
-    return priceBasket(lines, catalogue);
+    return {
+      locationId: location.id,
+      basket: priceBasket(lines, catalogue),
+      products: new Map(products.map((p) => [p.id, { brandId: p.brandId, vatRateBps: p.taxRate.rateBps }])),
+    };
   }
 }

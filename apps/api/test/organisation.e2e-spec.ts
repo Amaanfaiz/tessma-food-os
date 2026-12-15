@@ -116,6 +116,12 @@ describe('organisation endpoints, roles and tenant isolation (e2e)', () => {
       expect(paths).toEqual(['name', 'primaryColor', 'slug']);
     });
 
+    it('refuses brand addresses the website needs for its own pages', async () => {
+      for (const slug of ['basket', 'checkout', 'orders']) {
+        await as(adminA).post('/v1/brands', { ...newBrand(), slug }).expect(400);
+      }
+    });
+
     it('409 conflict for a slug already used in the tenant; another tenant may use it', async () => {
       const slug = a.brands[0].slug;
       const res = await as(adminA).post('/v1/brands', { ...newBrand(), slug }).expect(409);

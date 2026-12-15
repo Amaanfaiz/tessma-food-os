@@ -1,0 +1,224 @@
+import { createHash } from 'node:crypto';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { isOfferedSlot } from '../collection/collection-slots.js';
+import { CollectionService } from '../collection/collection.service.js';
+import { ApiError, prismaErrorCode } from '../common/api-error.js';
+import { Clock } from '../common/clock.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import type { OrderStatus } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { BasketService } from '../storefront/basket.service.js';
+import type { CheckoutRequest } from './checkout.schemas.js';
+import { PaymentProvider, type ChargeResult } from './payment-provider.js';
+
+/** What a customer sees of their order. Deliberately no name or phone: the link may be shared. */
+export interface CustomerOrder {
+  id: string;
+  /** Short code to say at the counter. */
+  reference: string;
+  status: OrderStatus;
+  location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
+  collectionAt: string;
+  lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
+  totalPence: number;
+  vatPence: number;
+}
+
+const orderSelect = {
+  id: true,
+  status: true,
+  collectionAt: true,
+  totalPence: true,
+  vatPence: true,
+  location: { select: { slug: true, name: true, addressLine1: true, city: true, postcode: true, timeZone: true } },
+  lines: {
+    orderBy: { id: 'asc' },
+    select: { productName: true, quantity: true, lineTotalPence: true, modifiers: true, brand: { select: { name: true } } },
+  },
+} as const satisfies Prisma.OrderSelect;
+
+const existingSelect = { id: true, status: true, requestHash: true, totalPence: true } as const;
+type Existing = { id: string; status: OrderStatus; requestHash: string; totalPence: number };
+
+/**
+ * Turns a basket into a paid order (ADR 0005). Safe to repeat: one idempotency key gives at most
+ * one order and one charge, whatever fails in between.
+ *   1. in one transaction: re-price, check the slot, store the order as `pending_payment`;
+ *   2. charge, using the order id as the provider's idempotency key;
+ *   3. `placed` if paid, `cancelled` if declined.
+ * If we stop between 1 and 3, the same request sent again carries on from where it was.
+ */
+@Injectable()
+export class CheckoutService {
+  private readonly logger = new Logger(CheckoutService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly baskets: BasketService,
+    private readonly collection: CollectionService,
+    private readonly payments: PaymentProvider,
+    private readonly clock: Clock,
+  ) {}
+
+  async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest): Promise<CustomerOrder> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { slug: tenantSlug }, select: { id: true } });
+    if (!tenant) throw ApiError.notFound('Kitchen');
+    const tenantId = tenant.id;
+    const requestHash = hashRequest(locationSlug, request);
+
+    const order =
+      (await this.findByKey(tenantId, request.idempotencyKey)) ??
+      (await this.createPending(tenantId, tenantSlug, locationSlug, request, requestHash));
+
+    if (order.status === 'pending_payment') {
+      if (order.requestHash !== requestHash) {
+        throw ApiError.conflict('An earlier attempt with different details hasn’t finished. Check your order and try again.');
+      }
+      await this.pay(tenantId, order, request.paymentToken);
+    } else if (order.status === 'cancelled') {
+      throw paymentFailed();
+    } else if (order.requestHash !== requestHash) {
+      // The customer never saw the first answer and has changed the basket since: tell them, don't guess.
+      throw new ApiError(HttpStatus.CONFLICT, 'already_ordered', 'Your earlier order did go through. Check it before ordering again.', [
+        { path: 'orderId', message: order.id },
+      ]);
+    }
+    return this.getOrder(tenantSlug, order.id);
+  }
+
+  /** Public: anyone holding the (unguessable) order id, in the right shop. */
+  async getOrder(tenantSlug: string, orderId: string): Promise<CustomerOrder> {
+    const order = await this.prisma.order.findFirst({ where: { id: orderId, tenant: { slug: tenantSlug } }, select: orderSelect });
+    if (!order) throw ApiError.notFound('Order');
+    return {
+      id: order.id,
+      reference: order.id.slice(-6).toUpperCase(),
+      status: order.status,
+      location: order.location,
+      collectionAt: order.collectionAt.toISOString(),
+      lines: order.lines.map((l) => ({
+        name: l.productName,
+        brandName: l.brand.name,
+        options: (l.modifiers as { name: string }[]).map((m) => m.name),
+        quantity: l.quantity,
+        lineTotalPence: l.lineTotalPence,
+      })),
+      totalPence: order.totalPence,
+      vatPence: order.vatPence,
+    };
+  }
+
+  private findByKey(tenantId: string, idempotencyKey: string): Promise<Existing | null> {
+    return this.prisma.order.findUnique({
+      where: { tenantId_idempotencyKey: { tenantId, idempotencyKey } },
+      select: existingSelect,
+    });
+  }
+
+  private async createPending(
+    tenantId: string,
+    tenantSlug: string,
+    locationSlug: string,
+    request: CheckoutRequest,
+    requestHash: string,
+  ): Promise<Existing> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const { locationId, basket, products } = await this.baskets.quote(tenantSlug, locationSlug, request, tx);
+        if (!basket.canCheckout || basket.subtotalPence !== request.expectedTotalPence) {
+          throw new ApiError(HttpStatus.CONFLICT, 'basket_changed', 'Something in your basket has changed. Check it before ordering.');
+        }
+        const collectionAt = new Date(request.collectionAt);
+        const rules = await this.collection.rulesFor(tx, tenantId, locationId);
+        if (!isOfferedSlot(rules, this.clock.now(), collectionAt)) {
+          throw new ApiError(HttpStatus.CONFLICT, 'slot_unavailable', 'That collection time is no longer available. Choose another.');
+        }
+
+        const order = await tx.order.create({
+          data: {
+            tenantId,
+            locationId,
+            customerName: request.customer.name,
+            customerPhone: request.customer.phone,
+            collectionAt,
+            subtotalPence: basket.subtotalPence,
+            vatPence: basket.vatPence,
+            totalPence: basket.subtotalPence,
+            idempotencyKey: request.idempotencyKey,
+            requestHash,
+          },
+          select: existingSelect,
+        });
+        await tx.orderLine.createMany({
+          data: basket.lines.map((line) => {
+            const product = products.get(line.productId);
+            if (!product) throw new Error(`Priced line without a product: ${line.productId}`);
+            return {
+              tenantId,
+              orderId: order.id,
+              brandId: product.brandId,
+              productId: line.productId,
+              productName: line.name,
+              unitPricePence: line.unitPricePence,
+              quantity: line.quantity,
+              vatRateBps: product.vatRateBps,
+              lineTotalPence: line.lineTotalPence,
+              modifiers: line.options.map(({ name, priceDeltaPence }) => ({ name, priceDeltaPence })),
+            };
+          }),
+        });
+        await tx.orderStatusEvent.create({ data: { tenantId, orderId: order.id, toStatus: 'pending_payment' } });
+        await tx.payment.create({
+          data: { tenantId, orderId: order.id, provider: this.payments.name, amountPence: order.totalPence },
+        });
+        return order;
+      });
+    } catch (error) {
+      // The same checkout arrived twice at once: the other request created the order. Join it.
+      const existing = prismaErrorCode(error) === 'P2002' ? await this.findByKey(tenantId, request.idempotencyKey) : null;
+      if (existing) return existing;
+      throw error;
+    }
+  }
+
+  private async pay(tenantId: string, order: Existing, paymentToken: string): Promise<void> {
+    let result: ChargeResult;
+    try {
+      result = await this.payments.charge({ idempotencyKey: order.id, amountPence: order.totalPence, paymentToken });
+    } catch (error) {
+      // Unknown outcome: leave the order pending, so a retry asks the provider again with the same key.
+      this.logger.error(`Payment provider failed for order ${order.id}`, error instanceof Error ? error.stack : undefined);
+      throw new ApiError(HttpStatus.BAD_GATEWAY, 'payment_unavailable', 'We couldn’t reach the payment service. Try again.');
+    }
+
+    const paid = result.status === 'succeeded';
+    const toStatus = paid ? 'placed' : 'cancelled';
+    await this.prisma.$transaction(async (tx) => {
+      // Only the first request to get here changes anything; a parallel retry finds nothing to update.
+      const { count } = await tx.order.updateMany({
+        where: { tenantId, id: order.id, status: 'pending_payment' },
+        data: { status: toStatus },
+      });
+      if (count === 0) return;
+      await tx.payment.update({
+        where: { tenantId_orderId: { tenantId, orderId: order.id } },
+        data: { status: result.status, providerReference: result.reference },
+      });
+      await tx.orderStatusEvent.create({
+        data: { tenantId, orderId: order.id, fromStatus: 'pending_payment', toStatus, note: paid ? 'Payment succeeded' : 'Payment failed' },
+      });
+    });
+    const { status } = await this.prisma.order.findFirstOrThrow({ where: { tenantId, id: order.id }, select: { status: true } });
+    if (status === 'cancelled') throw paymentFailed();
+  }
+}
+
+const paymentFailed = () =>
+  new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
+
+/** What was ordered, by whom and for when. Not the payment token: a retry may pay differently. */
+function hashRequest(locationSlug: string, { lines, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
+  const ordered = lines.map(({ productId, optionIds, quantity }) => [productId, optionIds, quantity]);
+  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence];
+  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
+}

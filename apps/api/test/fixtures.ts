@@ -62,6 +62,9 @@ export async function deleteTenant(prisma: PrismaService, tenantId: string): Pro
   await prisma.auditEvent.deleteMany({ where: { tenantId } });
   await prisma.staffSession.deleteMany({ where: { tenantId } });
   await prisma.staffUser.deleteMany({ where: { tenantId } });
+  await prisma.payment.deleteMany({ where: { tenantId } });
+  await prisma.order.deleteMany({ where: { tenantId } }); // lines and status events go with it
+  await prisma.openingHours.deleteMany({ where: { tenantId } });
   await prisma.productModifierGroup.deleteMany({ where: { tenantId } });
   await prisma.product.deleteMany({ where: { tenantId } });
   await prisma.modifier.deleteMany({ where: { tenantId } });

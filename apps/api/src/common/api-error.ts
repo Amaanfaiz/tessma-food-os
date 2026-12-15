@@ -9,6 +9,11 @@ export type ErrorCode =
   | 'forbidden'
   | 'not_found'
   | 'conflict'
+  | 'basket_changed'
+  | 'already_ordered'
+  | 'slot_unavailable'
+  | 'payment_failed'
+  | 'payment_unavailable'
   | 'internal_error';
 
 export interface FieldIssue {
