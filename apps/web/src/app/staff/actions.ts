@@ -3,10 +3,11 @@
 import { refresh, updateTag } from "next/cache";
 import { STOREFRONT_TAG } from "@/lib/storefront-tag";
 import { redirect } from "next/navigation";
-import { apiRequest, type Brand, type Location, type SignInData } from "@/lib/api";
+import { apiRequest, type Brand, type CollectionSettings, type Location, type SignInData } from "@/lib/api";
 import { formStateFromApi, textValues, type FormState } from "@/lib/forms";
 import { clearSessionCookie, getSessionToken, setSessionCookie, SIGN_IN_PATH } from "@/lib/session";
 import { failedState as failed, tokenOrSignIn } from "@/lib/staff-action";
+import { WEEKDAYS } from "@/lib/weekdays";
 
 /**
  * Server actions are public HTTP endpoints: each one checks the session itself, and the API
@@ -87,4 +88,34 @@ export async function setLocationBrandsAction(locationId: string, prev: FormStat
   updateTag(STOREFRONT_TAG);
   refresh();
   return { status: "saved", message: "Brands at this location saved.", attempt: prev.attempt + 1 };
+}
+
+const RULE_FIELDS = ["leadMinutes", "slotMinutes", "daysAhead"] as const;
+
+/** Opening hours and collection rules, saved together. Days without a tick are closed. */
+export async function saveCollectionSettingsAction(locationId: string, prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const values = textValues(formData, [...RULE_FIELDS, ...WEEKDAYS.flatMap(({ weekday: d }) => [`open-${d}`, `opens-${d}`, `closes-${d}`])]);
+  const open = WEEKDAYS.filter(({ weekday }) => values[`open-${weekday}`] === "on");
+  const whole = (text: string) => (/^\d{1,4}$/.test(text) ? Number(text) : null); // null → the API names the field
+  const result = await apiRequest<CollectionSettings>(`/v1/locations/${encodeURIComponent(locationId)}/collection-settings`, {
+    method: "PUT",
+    token,
+    body: {
+      ...Object.fromEntries(RULE_FIELDS.map((f) => [f, whole(values[f])])),
+      hours: open.map(({ weekday }) => ({ weekday, opens: values[`opens-${weekday}`], closes: values[`closes-${weekday}`] })),
+    },
+  });
+  if (!result.ok) {
+    const state = failed(result, values, prev);
+    // The API says hours.2.closes (third open day); the form calls it closes-<weekday>.
+    for (const { path, message } of result.details) {
+      const [, index, field] = /^hours\.(\d+)\.(opens|closes)$/.exec(path) ?? [];
+      const day = open[Number(index)];
+      if (field && day && state.fieldErrors) state.fieldErrors[`${field}-${day.weekday}`] ??= message;
+    }
+    return state;
+  }
+  refresh();
+  return { status: "saved", message: "Opening hours saved.", attempt: prev.attempt + 1 };
 }
