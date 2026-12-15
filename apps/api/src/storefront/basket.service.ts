@@ -10,7 +10,7 @@ export interface BasketQuote {
   locationId: string;
   basket: PricedBasket;
   /** Internal facts per product id. */
-  products: Map<string, { brandId: string; vatRateBps: number }>;
+  products: Map<string, { brandId: string; vatRateBps: number; stationId: string | null }>;
 }
 
 /**
@@ -55,6 +55,9 @@ export class BasketService {
             taxRate: { select: { rateBps: true } },
             brandId: true,
             brand: { select: { slug: true, name: true } },
+            category: {
+              select: { stations: { where: { locationId: location.id, station: { isActive: true } }, select: { stationId: true } } },
+            },
             modifierGroups: {
               select: {
                 group: {
@@ -89,7 +92,12 @@ export class BasketService {
     return {
       locationId: location.id,
       basket: priceBasket(lines, catalogue),
-      products: new Map(products.map((p) => [p.id, { brandId: p.brandId, vatRateBps: p.taxRate.rateBps }])),
+      products: new Map(
+        products.map((p) => [
+          p.id,
+          { brandId: p.brandId, vatRateBps: p.taxRate.rateBps, stationId: p.category.stations[0]?.stationId ?? null },
+        ]),
+      ),
     };
   }
 }

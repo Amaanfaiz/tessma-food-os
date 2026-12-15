@@ -43,6 +43,32 @@ const BRANDS = [
   { id: '00000000-0000-7000-8000-000000000304', slug: 'bch', name: 'BCH', description: 'Biryani and crispy chicken combos.', primaryColor: '#0a665a' },
 ];
 
+/** Example stations, until the manager confirms the real ones: which menu categories each one cooks. */
+const STATIONS: { name: string; cooks: [brandSlug: string, category: string][] }[] = [
+  { name: 'Grill', cooks: [['bunmob', 'Burgers']] },
+  { name: 'Fryer', cooks: [['bunmob', 'Sides'], ['chickwave', 'Chicken']] },
+  { name: 'Rice', cooks: [['biryanism', 'Biryani'], ['bch', 'Combos']] },
+  { name: 'Cold', cooks: [['biryanism', 'Sides'], ['bch', 'Drinks']] },
+];
+
+/** Only for a kitchen without stations, so changes made in the admin screens survive a re-seed. */
+async function seedStations(tenantId: string, locationId: string) {
+  if ((await prisma.station.count({ where: { tenantId, locationId } })) > 0) return;
+  await prisma.$transaction(async (tx) => {
+    for (const { name, cooks } of STATIONS) {
+      const station = await tx.station.create({ data: { tenantId, locationId, name } });
+      const categories = await tx.category.findMany({
+        where: { tenantId, OR: cooks.map(([slug, category]) => ({ name: category, brand: { slug } })) },
+        select: { id: true },
+      });
+      await tx.categoryStation.createMany({
+        data: categories.map((c) => ({ tenantId, locationId, stationId: station.id, categoryId: c.id })),
+      });
+    }
+  });
+  console.log(`Stations: ${STATIONS.length} example stations created.`);
+}
+
 async function main() {
   const { tenantId, companyId, locationId } = SEED;
   await prisma.$transaction(async (tx) => {
@@ -91,6 +117,7 @@ async function main() {
   });
   console.log(`Seeded tenant ${tenantId}: 1 company, 1 location, ${BRANDS.length} brands.`);
   await seedMenus(prisma, tenantId);
+  await seedStations(tenantId, locationId);
 
   for (const { passwordVar, ...staff } of STAFF) {
     const password = process.env[passwordVar];

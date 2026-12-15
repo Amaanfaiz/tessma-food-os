@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { isOfferedSlot } from '../collection/collection-slots.js';
 import { CollectionService } from '../collection/collection.service.js';
+import { orderReference } from '../common/order-reference.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -92,7 +93,7 @@ export class CheckoutService {
     if (!order) throw ApiError.notFound('Order');
     return {
       id: order.id,
-      reference: order.id.slice(-6).toUpperCase(),
+      reference: orderReference(order.id),
       status: order.status,
       location: order.location,
       collectionAt: order.collectionAt.toISOString(),
@@ -158,6 +159,7 @@ export class CheckoutService {
               orderId: order.id,
               brandId: product.brandId,
               productId: line.productId,
+              stationId: product.stationId, // null shows as "No station" in the kitchen, never hidden
               productName: line.name,
               unitPricePence: line.unitPricePence,
               quantity: line.quantity,
