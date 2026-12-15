@@ -44,3 +44,16 @@ export type PricedLine = {
   problem: { code: string; message: string } | null;
 };
 export type PricedBasket = { lines: PricedLine[]; itemCount: number; subtotalPence: number; vatPence: number; canCheckout: boolean };
+
+export type CollectionSlots = { timeZone: string; days: { date: string; slots: string[] }[] };
+export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
+export type CustomerOrder = {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
+  collectionAt: string;
+  lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
+  totalPence: number;
+  vatPence: number;
+};

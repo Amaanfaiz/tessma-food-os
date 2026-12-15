@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { priceBasketAction, type PriceResult } from "@/app/order/actions";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button } from "@/components/ui/Button";
 import { Price } from "@/components/ui/Price";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { itemKey, setQuantity, type BasketItem } from "@/lib/basket";
+import { itemKey, setQuantity } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
 import type { PricedLine } from "@/lib/storefront-types";
+import { usePricedBasket } from "@/lib/use-priced-basket";
 
 /**
  * The basket, priced by the server every time it changes. Lines the server can't sell (sold out,
@@ -18,22 +17,7 @@ import type { PricedLine } from "@/lib/storefront-types";
  */
 export function BasketView({ locationSlug, locationName }: { locationSlug: string; locationName: string }) {
   const [items, updateBasket] = useBasket(locationSlug);
-  const [priced, setPriced] = useState<{ forItems: BasketItem[]; result: PriceResult } | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [attempt, setAttempt] = useState(0);
-  const latest = useRef(0);
-
-  useEffect(() => {
-    if (items.length === 0) return;
-    const request = ++latest.current;
-    startTransition(async () => {
-      const result = await priceBasketAction(
-        locationSlug,
-        items.map(({ productId, optionIds, quantity }) => ({ productId, optionIds, quantity })),
-      );
-      if (request === latest.current) setPriced({ forItems: items, result }); // ignore out-of-date answers
-    });
-  }, [items, locationSlug, attempt]);
+  const { current, pending, retry } = usePricedBasket(locationSlug, items);
 
   const back = (
     <Link href={`/order/${locationSlug}`} className="inline-flex min-h-11 items-center self-start text-primary-700 underline">
@@ -51,7 +35,6 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
     );
   }
 
-  const current = priced?.forItems === items ? priced.result : null;
   const lines: (PricedLine | undefined)[] = current?.ok ? current.basket.lines : [];
   const brands = [...new Map(items.map((i) => [i.brandSlug, i])).values()];
 
@@ -110,7 +93,7 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
         <div className="flex flex-col gap-3">
           <ErrorState title={current.message}>Your basket is saved on this device.</ErrorState>
           <div>
-            <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+            <Button variant="secondary" onClick={retry}>
               Try again
             </Button>
           </div>
@@ -124,15 +107,16 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
           <p className="text-sm text-ink-muted">
             Includes VAT of <Price pence={current.basket.vatPence} className="font-normal" />. Collection only.
           </p>
-          {!current.basket.canCheckout && (
+          {current.basket.canCheckout ? (
+            <Link
+              href={`/order/${locationSlug}/checkout`}
+              className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary-600 px-6 text-lg font-semibold text-on-primary hover:bg-primary-700"
+            >
+              Go to checkout
+            </Link>
+          ) : (
             <p className="text-sm font-medium text-danger-700">Remove the items marked above to continue.</p>
           )}
-          <Button size="lg" fullWidth disabled aria-describedby="checkout-note">
-            Go to checkout
-          </Button>
-          <p id="checkout-note" className="text-sm text-ink-muted">
-            Checkout opens in the next update.
-          </p>
         </div>
       )}
     </div>

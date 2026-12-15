@@ -10,6 +10,9 @@ const slug = z
   .min(2, 'Use at least 2 characters.')
   .max(60, 'Use 60 characters or fewer.')
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lower-case letters, numbers and single hyphens.');
+/** /order/<kitchen>/<brand> shares its place with these pages, so no brand may take their names. */
+const RESERVED_BRAND_SLUGS = ['basket', 'checkout', 'orders'];
+const brandSlug = slug.refine((s) => !RESERVED_BRAND_SLUGS.includes(s), 'This word is used by the website. Choose another.');
 const colour = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #b3261e.')
@@ -33,7 +36,7 @@ const atLeastOneField = (value: object) => Object.values(value).some((v) => v !=
 export const createBrandSchema = z.object({
   companyId: uuid,
   name,
-  slug,
+  slug: brandSlug,
   description: z.string().trim().max(500, 'Use 500 characters or fewer.').default(''),
   primaryColor: colour,
 });

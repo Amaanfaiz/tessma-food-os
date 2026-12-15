@@ -21,7 +21,7 @@ export type {
   StorefrontOptionGroup,
   StorefrontProduct,
 } from "./storefront-types";
-import type { StorefrontInfo, StorefrontMenu } from "./storefront-types";
+import type { CollectionSlots, CustomerOrder, StorefrontInfo, StorefrontMenu } from "./storefront-types";
 
 /** "Not found" is a normal answer and is cached; an unreachable or failing API throws, so it never is. */
 function orThrow<T>(result: ApiResult<T>): T | null {
@@ -50,4 +50,14 @@ export async function getStorefrontLocation(locationSlug: string) {
   const shop = await getStorefront();
   const location = shop?.locations.find((l) => l.slug === locationSlug);
   return shop && location ? { shop, location } : null;
+}
+
+/** Never cached: the times on offer change by the minute. */
+export async function getCollectionSlots(locationSlug: string): Promise<CollectionSlots | null> {
+  return orThrow(await apiRequest<CollectionSlots>(`/v1/storefront/${TENANT()}/locations/${encodeURIComponent(locationSlug)}/collection-slots`));
+}
+
+/** Never cached: the status changes, and it belongs to one customer. */
+export async function getCustomerOrder(orderId: string): Promise<CustomerOrder | null> {
+  return orThrow(await apiRequest<CustomerOrder>(`/v1/storefront/${TENANT()}/orders/${encodeURIComponent(orderId)}`));
 }

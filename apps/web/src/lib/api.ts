@@ -31,6 +31,13 @@ export type Location = {
   isActive: boolean;
   brandIds: string[];
 };
+/** Opening hours and slot rules of a location. A weekday that is missing is closed. */
+export type CollectionSettings = {
+  leadMinutes: number;
+  slotMinutes: number;
+  daysAhead: number;
+  hours: { weekday: number; opens: string; closes: string }[];
+};
 export type SignInData = { token: string; expiresAt: string; user: StaffUser };
 export type TaxRate = { id: string; name: string; rateBps: number; isActive: boolean };
 export type Product = {

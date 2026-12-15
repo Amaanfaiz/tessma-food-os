@@ -6,9 +6,11 @@ Source of truth: `apps/api/prisma/schema.prisma`. Blueprint reference: §5 (hier
 Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product ── ProductModifierGroup ── ModifierGroup ── Modifier
         │           │          │                └─ TaxRate (per tenant)
         │           │          └─ BrandLocation ─┐
-        │           └─ Location ─────────────────┘
+        │           └─ Location ─┬───────────────┘
+        │                        └─ OpeningHours (per weekday)
         ├─ Order (at a Location) ─┬─ OrderLine (per Brand, per Product, prices copied)
-        │                         └─ OrderStatusEvent (audit trail)
+        │                         ├─ OrderStatusEvent (audit trail)
+        │                         └─ Payment (one per order)
         └─ StaffUser ─┬─ StaffSession
                       └─ AuditEvent (actor)
 ```
@@ -18,14 +20,16 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `tenants` | A business using the platform. The isolation boundary. |
 | `companies` | A legal entity of the tenant (tax and bank details later). |
 | `brands` | A customer-facing food brand. Several can share one kitchen. |
-| `locations` | A physical kitchen or restaurant, with its time zone. |
+| `locations` | A physical kitchen or restaurant, with its time zone and collection rules (preparation time, slot length, days ahead). |
+| `opening_hours` | When a location takes orders: at most one period per weekday, in local minutes. |
 | `brand_locations` | Which brands trade from which location. |
 | `tax_rates` | The VAT rates the business uses ("Standard rate" 2000 = 20%). Products point at one. |
 | `categories`, `products` | A brand's menu. Price in pence, a tax rate, confirmed allergens, available on/off. |
 | `modifier_groups`, `modifiers`, `product_modifier_groups` | Option groups such as size and extras, with min/max choices and extra cost in pence. |
-| `orders` | One customer order at one location, with totals and an idempotency key. |
+| `orders` | One customer order at one location, with a name, phone, collection time, totals and an idempotency key. |
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. |
 | `order_status_events` | Every status change of an order, for the audit trail. |
+| `payments` | The payment of an order: provider, its reference, amount, status. Never card details. |
 | `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag. |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |
 | `audit_events` | Who changed what and when: action, record, new values. Append-only. |
@@ -51,4 +55,4 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 
 ## Not yet modelled
 
-Kitchen stations (Day 9), payments (Day 8), customers and consent (Phase 2). They will be added as new migrations.
+Kitchen stations (Day 9), customers and consent (Phase 2). They will be added as new migrations.

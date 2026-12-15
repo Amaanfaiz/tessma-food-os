@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // The dev server would print every action's arguments, including checkout names and phone numbers.
+  logging: { serverFunctions: false },
   turbopack: {
     rules: {
       "*.css": {
