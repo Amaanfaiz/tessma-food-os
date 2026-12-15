@@ -3,9 +3,11 @@ import { Suspense } from "react";
 import { CollectionSettingsForm } from "@/components/staff/CollectionSettingsForm";
 import { LocationBrandsForm, LocationForm } from "@/components/staff/LocationForm";
 import { PageHeader } from "@/components/staff/PageHeader";
+import { StationsForm } from "@/components/staff/StationsForm";
 import { Badge } from "@/components/ui/Badge";
 import { LoadingState } from "@/components/ui/states";
 import type { Brand, CollectionSettings, Location } from "@/lib/api";
+import type { StationSetup } from "@/lib/order-types";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 import { WEEKDAYS } from "@/lib/weekdays";
 
@@ -20,15 +22,17 @@ export default function LocationPage({ params }: PageProps<"/staff/locations/[lo
 async function LocationDetail({ params }: { params: Promise<{ locationId: string }> }) {
   const { locationId } = await params;
   const { me } = await requireStaff();
-  const [result, brands, collection] = await Promise.all([
+  const [result, brands, collection, stations] = await Promise.all([
     staffGet<Location>(`/v1/locations/${encodeURIComponent(locationId)}`),
     staffGet<Brand[]>("/v1/brands"),
     staffGet<CollectionSettings>(`/v1/locations/${encodeURIComponent(locationId)}/collection-settings`),
+    staffGet<StationSetup>(`/v1/locations/${encodeURIComponent(locationId)}/stations`),
   ]);
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const location = unwrap(result);
   const allBrands = unwrap(brands);
   const settings = unwrap(collection);
+  const setup = unwrap(stations);
   const isAdmin = me.user.role === "admin";
   return (
     <>
@@ -54,6 +58,12 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
               Opening hours and collection
             </h2>
             <CollectionSettingsForm locationId={location.id} settings={settings} />
+          </section>
+          <section aria-labelledby="stations-heading" className="flex flex-col gap-4">
+            <h2 id="stations-heading" className="text-xl font-bold text-ink">
+              Kitchen stations
+            </h2>
+            <StationsForm locationId={location.id} setup={setup} />
           </section>
         </div>
       ) : (

@@ -1,0 +1,228 @@
+import { Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthContext } from '../auth/auth.types.js';
+import { ApiError } from '../common/api-error.js';
+import { Clock } from '../common/clock.js';
+import { orderReference } from '../common/order-reference.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import type { OrderStatus, PrepStatus } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { ORDER_VIEWS, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange } from './orders.schemas.js';
+
+const lineSelect = {
+  id: true,
+  productName: true,
+  quantity: true,
+  modifiers: true,
+  prepStatus: true,
+  unitPricePence: true,
+  lineTotalPence: true,
+  brand: { select: { name: true } },
+  station: { select: { id: true, name: true, isActive: true } },
+} as const satisfies Prisma.OrderLineSelect;
+const kitchenSelect = {
+  id: true,
+  status: true,
+  collectionAt: true,
+  lines: { select: lineSelect, orderBy: { id: 'asc' } },
+} as const satisfies Prisma.OrderSelect;
+
+const toLine = (l: Prisma.OrderLineGetPayload<{ select: typeof lineSelect }>) => ({
+  id: l.id,
+  name: l.productName,
+  brandName: l.brand.name,
+  options: (l.modifiers as { name: string }[]).map((m) => m.name),
+  quantity: l.quantity,
+  stationId: l.station?.isActive ? l.station.id : null,
+  prepStatus: l.prepStatus,
+});
+const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect }>): KitchenOrder => ({
+  id: o.id,
+  reference: orderReference(o.id),
+  status: o.status,
+  collectionAt: o.collectionAt.toISOString(),
+  lines: o.lines.map(toLine),
+});
+
+/** Position in the normal life of an order. A step already passed is not an error (double tap, two screens). */
+const PROGRESS: OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'completed'];
+const PREP: PrepStatus[] = ['waiting', 'preparing', 'ready'];
+
+/**
+ * Staff view of orders and the kitchen's steps (ADR 0006):
+ *   placed → accepted (whole order) → preparing (first dish started) → ready (last dish ready) → completed.
+ * Every step locks the order row first, so stations working at the same time can't miss each other.
+ */
+@Injectable()
+export class OrdersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly clock: Clock,
+  ) {}
+
+  async list(tenantId: string, { view, locationId, cursor, limit }: ListOrders): Promise<{ orders: OrderSummary[]; nextCursor: string | null }> {
+    const rows = await this.prisma.order.findMany({
+      where: { tenantId, status: { in: [...ORDER_VIEWS[view]] }, ...(locationId ? { locationId } : {}) },
+      // Open: what is due first. The rest: newest first.
+      orderBy: view === 'open' ? [{ collectionAt: 'asc' }, { id: 'asc' }] : [{ id: 'desc' }],
+      ...(cursor ? { cursor: { tenantId_id: { tenantId, id: cursor } }, skip: 1 } : {}),
+      take: limit + 1,
+      select: {
+        id: true,
+        status: true,
+        customerName: true,
+        totalPence: true,
+        collectionAt: true,
+        createdAt: true,
+        location: { select: { name: true, timeZone: true } },
+        lines: { select: { quantity: true, brand: { select: { name: true } } }, orderBy: { id: 'asc' } },
+      },
+    });
+    const page = rows.slice(0, limit);
+    return {
+      orders: page.map((o) => ({
+        id: o.id,
+        reference: orderReference(o.id),
+        status: o.status,
+        locationName: o.location.name,
+        timeZone: o.location.timeZone,
+        customerName: o.customerName,
+        brandNames: [...new Set(o.lines.map((l) => l.brand.name))],
+        itemCount: o.lines.reduce((n, l) => n + l.quantity, 0),
+        totalPence: o.totalPence,
+        collectionAt: o.collectionAt.toISOString(),
+        createdAt: o.createdAt.toISOString(),
+      })),
+      nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    };
+  }
+
+  async detail(tenantId: string, orderId: string): Promise<OrderDetail> {
+    const o = await this.prisma.order.findFirst({
+      where: { tenantId, id: orderId },
+      select: {
+        ...kitchenSelect,
+        customerName: true,
+        customerPhone: true,
+        totalPence: true,
+        vatPence: true,
+        createdAt: true,
+        location: { select: { name: true, timeZone: true } },
+        payment: { select: { status: true } },
+        events: { select: { toStatus: true, createdAt: true, actor: { select: { name: true } } }, orderBy: { id: 'asc' } },
+      },
+    });
+    if (!o) throw ApiError.notFound('Order');
+    return {
+      ...toKitchenOrder(o),
+      locationName: o.location.name,
+      timeZone: o.location.timeZone,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      totalPence: o.totalPence,
+      vatPence: o.vatPence,
+      createdAt: o.createdAt.toISOString(),
+      paymentStatus: o.payment?.status ?? null,
+      lines: o.lines.map((l) => ({
+        ...toLine(l),
+        stationName: l.station?.name ?? null,
+        unitPricePence: l.unitPricePence,
+        lineTotalPence: l.lineTotalPence,
+      })),
+      history: o.events.map((e) => ({ status: e.toStatus, at: e.createdAt.toISOString(), by: e.actor?.name ?? null })),
+    };
+  }
+
+  /** Everything a kitchen screen needs in one call, so it can ask again and again (AC-06). */
+  async board(tenantId: string, locationId: string): Promise<KitchenBoard> {
+    const location = await this.prisma.location.findFirst({
+      where: { tenantId, id: locationId },
+      select: {
+        id: true,
+        name: true,
+        timeZone: true,
+        stations: { where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } },
+      },
+    });
+    if (!location) throw ApiError.notFound('Location');
+    const orders = await this.prisma.order.findMany({
+      where: { tenantId, locationId, status: { in: [...ORDER_VIEWS.open] } },
+      orderBy: [{ collectionAt: 'asc' }, { id: 'asc' }],
+      select: kitchenSelect,
+    });
+    const { stations, ...rest } = location;
+    return { now: this.clock.now().toISOString(), location: rest, stations, orders: orders.map(toKitchenOrder) };
+  }
+
+  accept(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
+    return this.step(auth, orderId, 'placed', 'accepted', 'Only a new order can be accepted.');
+  }
+
+  complete(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
+    return this.step(auth, orderId, 'ready', 'completed', 'The order isn’t ready yet.');
+  }
+
+  /** A station starts or finishes some of an order's dishes; the order's own status follows. */
+  async prep(auth: AuthContext, orderId: string, { lineIds, to }: PrepChange): Promise<KitchenOrder> {
+    return this.change(auth, orderId, async (tx, status) => {
+      const { tenantId } = auth;
+      const lines = await tx.orderLine.findMany({ where: { tenantId, orderId }, select: { id: true, prepStatus: true } });
+      const wanted = new Set(lineIds);
+      if ([...wanted].some((id) => !lines.some((l) => l.id === id))) throw ApiError.notFound('Dish');
+      const behind = lines.filter((l) => wanted.has(l.id) && PREP.indexOf(l.prepStatus) < PREP.indexOf(to));
+      if (behind.length === 0) return;
+      if (status !== 'accepted' && status !== 'preparing') {
+        throw ApiError.conflict(status === 'placed' ? 'Accept the order first.' : 'This order can’t be prepared any more.');
+      }
+      await tx.orderLine.updateMany({ where: { tenantId, orderId, id: { in: behind.map((l) => l.id) } }, data: { prepStatus: to } });
+      await this.audit.record(
+        {
+          tenantId,
+          actorUserId: auth.userId,
+          action: `order.dishes_${to}`,
+          entityType: 'order',
+          entityId: orderId,
+          changes: { lineIds: behind.map((l) => l.id) },
+        },
+        tx,
+      );
+      const changed = new Set(behind.map((l) => l.id));
+      const allReady = lines.every((l) => (changed.has(l.id) ? to : l.prepStatus) === 'ready');
+      const next = allReady ? 'ready' : 'preparing';
+      if (next !== status) await this.setStatus(tx, auth, orderId, status, next);
+    });
+  }
+
+  private step(auth: AuthContext, orderId: string, from: OrderStatus, to: OrderStatus, refusal: string): Promise<KitchenOrder> {
+    return this.change(auth, orderId, async (tx, status) => {
+      if (PROGRESS.indexOf(status) >= PROGRESS.indexOf(to)) return; // already done
+      if (status !== from) throw ApiError.conflict(refusal);
+      await this.setStatus(tx, auth, orderId, from, to);
+      await this.audit.record(
+        { tenantId: auth.tenantId, actorUserId: auth.userId, action: `order.${to}`, entityType: 'order', entityId: orderId },
+        tx,
+      );
+    });
+  }
+
+  private change(
+    { tenantId }: AuthContext,
+    orderId: string,
+    work: (tx: Prisma.TransactionClient, status: OrderStatus) => Promise<void>,
+  ): Promise<KitchenOrder> {
+    return this.prisma.$transaction(async (tx) => {
+      // Without this lock, two stations finishing at once would each see the other's dish unfinished.
+      await tx.$queryRaw`SELECT 1 FROM orders WHERE tenant_id = ${tenantId}::uuid AND id = ${orderId}::uuid FOR UPDATE`;
+      const order = await tx.order.findFirst({ where: { tenantId, id: orderId }, select: { status: true } });
+      if (!order) throw ApiError.notFound('Order');
+      await work(tx, order.status);
+      return toKitchenOrder(await tx.order.findFirstOrThrow({ where: { tenantId, id: orderId }, select: kitchenSelect }));
+    });
+  }
+
+  private async setStatus(tx: Prisma.TransactionClient, { tenantId, userId }: AuthContext, orderId: string, from: OrderStatus, to: OrderStatus) {
+    await tx.order.update({ where: { tenantId_id: { tenantId, id: orderId } }, data: { status: to } });
+    await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: from, toStatus: to, actorUserId: userId } });
+  }
+}

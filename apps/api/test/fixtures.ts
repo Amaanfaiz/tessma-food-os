@@ -60,10 +60,11 @@ export async function signIn(app: INestApplication<App>, staff: TestStaff): Prom
 /** Removes everything a test tenant owns, children first. */
 export async function deleteTenant(prisma: PrismaService, tenantId: string): Promise<void> {
   await prisma.auditEvent.deleteMany({ where: { tenantId } });
-  await prisma.staffSession.deleteMany({ where: { tenantId } });
-  await prisma.staffUser.deleteMany({ where: { tenantId } });
   await prisma.payment.deleteMany({ where: { tenantId } });
   await prisma.order.deleteMany({ where: { tenantId } }); // lines and status events go with it
+  await prisma.station.deleteMany({ where: { tenantId } }); // category routes go with it
+  await prisma.staffSession.deleteMany({ where: { tenantId } });
+  await prisma.staffUser.deleteMany({ where: { tenantId } });
   await prisma.openingHours.deleteMany({ where: { tenantId } });
   await prisma.productModifierGroup.deleteMany({ where: { tenantId } });
   await prisma.product.deleteMany({ where: { tenantId } });

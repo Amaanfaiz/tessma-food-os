@@ -6,6 +6,8 @@ import { cx } from "@/components/ui/cx";
 
 const LINKS = [
   { href: "/staff", label: "Overview" },
+  { href: "/staff/orders", label: "Orders" },
+  { href: "/staff/kitchen", label: "Kitchen" },
   { href: "/staff/brands", label: "Brands" },
   { href: "/staff/locations", label: "Locations" },
 ] as const;
@@ -19,7 +21,7 @@ export function StaffNav() {
 export function StaffNavLinks({ pathname }: { pathname?: string }) {
   return (
     <nav aria-label="Staff">
-      <ul className="flex gap-1">
+      <ul className="flex flex-wrap gap-1">
         {LINKS.map(({ href, label }) => {
           const current = pathname !== undefined && (href === "/staff" ? pathname === href : pathname.startsWith(href));
           return (

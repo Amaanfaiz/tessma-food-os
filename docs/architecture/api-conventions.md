@@ -16,7 +16,7 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
 - **Secure by default**: a global guard rejects any request without a live session (`401
   unauthenticated`). Only routes marked `@Public()` skip it (health, sign-in, the storefront).
 - **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Reading organisation
-  data: any role. Changing it: admin.
+  data: any role. Changing it: admin. Moving an order along: any role (ADR 0006).
 - **The tenant comes from the session**, never from the request: use `@TenantId()` and filter
   every query by it. A record belonging to another tenant is answered exactly like a missing one
   (`404 not_found`), so other businesses' ids can't be probed.
@@ -87,6 +87,17 @@ customer: { name, phone }, collectionAt, lines, expectedTotalPence, paymentToken
 also on a repeat); `GET /v1/storefront/:tenantSlug/orders/:orderId` (no name or phone).
 Staff: `GET /v1/locations/:locationId/collection-settings` (any role), `PUT` (admin) with
 `{ leadMinutes, slotMinutes, daysAhead, hours: [{ weekday, opens, closes }] }`; weekday 1 = Monday.
+
+## Stations, orders and the kitchen display (Day 9, [ADR 0006](../decisions/0006-stations-and-kitchen-display.md))
+- Stations: `GET /v1/locations/:locationId/stations` (with the menu categories and who cooks them);
+  admin-only `POST /v1/locations/:locationId/stations`, `PATCH /v1/stations/:stationId`,
+  `PUT /v1/locations/:locationId/station-routes` with `{ routes: [{ categoryId, stationId }] }`.
+- Orders: `GET /v1/orders?view=open|closed|unpaid&locationId=&cursor=&limit=` → `{ orders, nextCursor }`
+  (open: soonest collection first; the others: newest first), `GET /v1/orders/:orderId`.
+- Kitchen: `GET /v1/locations/:locationId/kitchen-board` (no personal data);
+  `POST /v1/orders/:orderId/accept`, `.../prep` with `{ lineIds, to: "preparing" | "ready" }`,
+  `.../complete`. They answer 200 with the order, also when the step was already done; a step that
+  isn't allowed yet is a 409 `conflict`.
 
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown

@@ -1,0 +1,57 @@
+import type { OrderStatus } from "./storefront-types";
+
+/** Staff views of orders, as the API returns them (no server-only code: the kitchen screen uses these too). */
+export type PrepStatus = "waiting" | "preparing" | "ready";
+export type KitchenLine = {
+  id: string;
+  name: string;
+  brandName: string;
+  options: string[];
+  quantity: number;
+  stationId: string | null;
+  prepStatus: PrepStatus;
+};
+export type KitchenOrder = { id: string; reference: string; status: OrderStatus; collectionAt: string; lines: KitchenLine[] };
+export type KitchenBoard = {
+  now: string;
+  location: { id: string; name: string; timeZone: string };
+  stations: { id: string; name: string }[];
+  orders: KitchenOrder[];
+};
+export type OrderSummary = {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  locationName: string;
+  timeZone: string;
+  customerName: string;
+  brandNames: string[];
+  itemCount: number;
+  totalPence: number;
+  collectionAt: string;
+  createdAt: string;
+};
+export type OrderPage = { orders: OrderSummary[]; nextCursor: string | null };
+export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount"> & {
+  customerPhone: string;
+  vatPence: number;
+  paymentStatus: "pending" | "succeeded" | "failed" | null;
+  lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
+  history: { status: OrderStatus; at: string; by: string | null }[];
+};
+export type StationSetup = {
+  stations: { id: string; name: string; isActive: boolean }[];
+  categories: { id: string; name: string; brandName: string; stationId: string | null }[];
+};
+
+type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+/** How staff see each status. (Customers get their own wording on the order page.) */
+export const STATUS_LABEL: Record<OrderStatus, { label: string; tone: Tone }> = {
+  pending_payment: { label: "Payment not finished", tone: "warning" },
+  placed: { label: "New", tone: "info" },
+  accepted: { label: "Accepted", tone: "neutral" },
+  preparing: { label: "Preparing", tone: "warning" },
+  ready: { label: "Ready", tone: "success" },
+  completed: { label: "Collected", tone: "neutral" },
+  cancelled: { label: "Cancelled", tone: "danger" },
+};

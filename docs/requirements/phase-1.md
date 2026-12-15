@@ -69,3 +69,6 @@ integrations. These follow in later phases (§44).
 4. Identity provider for staff sign-in (spec: OIDC-compatible) or a simple local login for Phase 1?
    **Interim (Day 4):** local accounts with server-side sessions, built so an OIDC provider can
    replace them ([ADR 0003](../decisions/0003-staff-sign-in.md)). To confirm with the manager.
+5. The real kitchen stations, which dishes each one cooks, and the steps of an order.
+   **Interim (Day 9):** four example stations that admins can edit, and accepted → preparing → ready →
+   collected ([ADR 0006](../decisions/0006-stations-and-kitchen-display.md)).

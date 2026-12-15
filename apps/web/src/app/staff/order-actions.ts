@@ -1,0 +1,68 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { apiRequest } from "@/lib/api";
+import type { FormState } from "@/lib/forms";
+import type { KitchenOrder } from "@/lib/order-types";
+import { failedState, tokenOrSignIn } from "@/lib/staff-action";
+
+export type OrderStep = { step: "accept" } | { step: "complete" } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
+export type OrderStepResult = { ok: true; order: KitchenOrder } | { ok: false; message: string };
+
+/** Moves an order along. Any signed-in role may; the API checks the order's state and tenant (ADR 0006). */
+export async function orderStepAction(orderId: string, change: OrderStep): Promise<OrderStepResult> {
+  const token = await tokenOrSignIn();
+  if (change.step !== "accept" && change.step !== "complete" && change.step !== "prep") return { ok: false, message: "Unknown step." };
+  const result = await apiRequest<KitchenOrder>(`/v1/orders/${encodeURIComponent(orderId)}/${change.step}`, {
+    method: "POST",
+    token,
+    body: change.step === "prep" ? { lineIds: change.lineIds, to: change.to } : undefined,
+  });
+  if (result.ok) return { ok: true, order: result.data };
+  if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
+  return { ok: false, message: result.status === 0 ? "No connection. Try again: repeating a step is safe." : result.message };
+}
+
+const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
+
+export async function addStationAction(locationId: string, prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const values = { name: text(formData, "name") };
+  const result = await apiRequest(`/v1/locations/${encodeURIComponent(locationId)}/stations`, { method: "POST", token, body: values });
+  if (!result.ok) return stationFailure(failedState(result, values, prev));
+  refresh();
+  return { status: "saved", message: `Station “${values.name}” added.`, attempt: prev.attempt + 1 };
+}
+
+/** Saves a station's name, or switches it on or off with the `active` button. */
+export async function updateStationAction(stationId: string, prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const active = formData.get("active");
+  const values = { name: text(formData, "name") };
+  const result = await apiRequest(`/v1/stations/${encodeURIComponent(stationId)}`, {
+    method: "PATCH",
+    token,
+    body: active === null ? values : { isActive: active === "on" },
+  });
+  if (!result.ok) return stationFailure(failedState(result, values, prev));
+  refresh();
+  return { status: "saved", message: "Saved.", attempt: prev.attempt + 1 };
+}
+
+/** Which station cooks each category: one select per category, empty = none. */
+export async function saveStationRoutesAction(locationId: string, prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const routes = [...formData.entries()]
+    .filter(([name, stationId]) => name.startsWith("category-") && stationId !== "")
+    .map(([name, stationId]) => ({ categoryId: name.slice("category-".length), stationId: String(stationId) }));
+  const result = await apiRequest(`/v1/locations/${encodeURIComponent(locationId)}/station-routes`, { method: "PUT", token, body: { routes } });
+  if (!result.ok) return failedState(result, {}, prev);
+  refresh();
+  return { status: "saved", message: "Saved. New orders use this.", attempt: prev.attempt + 1 };
+}
+
+/** The shared helper files an "already used" answer under `slug`; stations only have a name. */
+function stationFailure(state: FormState): FormState {
+  const { slug, ...rest } = state.fieldErrors ?? {};
+  return slug ? { ...state, fieldErrors: { ...rest, name: slug } } : state;
+}

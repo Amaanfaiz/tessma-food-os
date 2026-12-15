@@ -1,0 +1,178 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { orderStepAction, type OrderStep } from "@/app/staff/order-actions";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import { slotDay, slotTime } from "@/lib/collection-text";
+import { ALL, NO_STATION, stationTabs, tickets, type Ticket } from "@/lib/kitchen-view";
+import { STATUS_LABEL, type KitchenBoard, type PrepStatus } from "@/lib/order-types";
+import { useKitchenBoard } from "@/lib/use-kitchen-board";
+
+const PREP_LABEL: Record<PrepStatus, string> = { waiting: "Waiting", preparing: "Cooking", ready: "Ready" };
+
+/** The screen on the kitchen wall: one station's dishes, or all of them. Big targets, no personal data. */
+export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; station: string }) {
+  const { board, offline, signedOut, replace } = useKitchenBoard(initial);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { location, now } = board;
+  const tabs = stationTabs(board);
+  const view = tickets(board.orders, station);
+  const empty = view.fresh.length + view.cooking.length + view.ready.length === 0;
+  const unassigned = tabs.find((t) => t.key === NO_STATION);
+
+  async function step(orderId: string, change: OrderStep) {
+    setBusy(orderId);
+    setProblem(null);
+    try {
+      const result = await orderStepAction(orderId, change);
+      if (result.ok) replace(result.order);
+      else setProblem(result.message);
+    } catch {
+      setProblem("No connection. Try again: repeating a step is safe.");
+    }
+    setBusy(null);
+  }
+
+  const section = (title: string, list: Ticket[]) =>
+    list.length > 0 && (
+      <section aria-label={title} className="flex flex-col gap-3">
+        <h2 className="text-xl font-bold text-ink">
+          {title} ({list.length})
+        </h2>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((ticket) => (
+            <li key={ticket.order.id}>
+              <TicketCard
+                ticket={ticket}
+                now={now}
+                timeZone={location.timeZone}
+                busy={busy === ticket.order.id}
+                disabled={busy !== null || signedOut}
+                onStep={(change) => step(ticket.order.id, change)}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <nav aria-label="Stations">
+        <ul className="flex flex-wrap gap-2">
+          {tabs.map((t) => (
+            <li key={t.key}>
+              <Link
+                href={t.key === ALL ? `/staff/kitchen/${location.id}` : `/staff/kitchen/${location.id}?station=${t.key}`}
+                aria-current={t.key === station ? "page" : undefined}
+                className={cx(
+                  "inline-flex min-h-12 items-center gap-2 rounded-md border px-4 text-lg font-semibold",
+                  t.key === station ? "border-primary-600 bg-primary-600 text-on-primary" : "border-border-strong bg-surface text-ink hover:bg-canvas",
+                )}
+              >
+                {t.name} <span className="tabular-nums">({t.count})</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <p role="status" className="sr-only">
+        {view.fresh.length === 0 ? "No new orders" : `${view.fresh.length} new ${view.fresh.length === 1 ? "order" : "orders"}`}
+      </p>
+      {/* Stays in view while scrolling: staff must notice that the orders are no longer fresh. */}
+      <div className="sticky top-2 z-10 flex flex-col gap-2 empty:hidden">
+        {signedOut ? (
+          <ErrorState title="You’ve been signed out">
+            These orders are no longer updating.{" "}
+            <Link href="/staff/sign-in" className="font-semibold underline">
+              Sign in again
+            </Link>
+          </ErrorState>
+        ) : (
+          offline && <ErrorState title="No connection">Showing orders from {slotTime(now, location.timeZone)}. Trying again…</ErrorState>
+        )}
+        {problem && <ErrorState title={problem} />}
+      </div>
+      {unassigned && station !== ALL && station !== NO_STATION && (
+        <p className="rounded-md bg-warning-50 px-4 py-3 font-semibold text-warning-800">
+          Some dishes have no station.{" "}
+          <Link href={`/staff/kitchen/${location.id}?station=${NO_STATION}`} className="underline">
+            See them
+          </Link>
+        </p>
+      )}
+
+      {empty && <EmptyState title="Nothing to cook right now">New orders appear here by themselves.</EmptyState>}
+      {section("New", view.fresh)}
+      {section("Cooking", view.cooking)}
+      {section("Ready to collect", view.ready)}
+    </div>
+  );
+}
+
+function TicketCard({
+  ticket: { order, lines },
+  now,
+  timeZone,
+  busy,
+  disabled,
+  onStep,
+}: {
+  ticket: Ticket;
+  now: string;
+  timeZone: string;
+  busy: boolean;
+  disabled: boolean;
+  onStep: (change: OrderStep) => void;
+}) {
+  const day = slotDay(order.collectionAt, timeZone);
+  const late = order.collectionAt < now && order.status !== "ready"; // both ISO UTC, so text order is time order
+  const ids = (...states: PrepStatus[]) => lines.filter((l) => states.includes(l.prepStatus)).map((l) => l.id);
+  const button = (label: string, change: OrderStep, variant: "primary" | "secondary" = "primary") => (
+    <Button size="lg" fullWidth variant={variant} loading={busy} loadingLabel="Saving…" disabled={disabled} aria-label={`${label}: order ${order.reference}`} onClick={() => onStep(change)}>
+      {label}
+    </Button>
+  );
+  return (
+    <article aria-label={`Order ${order.reference}`} className={cx("flex h-full flex-col gap-3 rounded-lg border-2 bg-surface p-4", late ? "border-danger-600" : "border-border")}>
+      <header className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-2xl font-bold tracking-wider text-ink">{order.reference}</p>
+          <p className="text-lg font-semibold text-ink">
+            {slotTime(order.collectionAt, timeZone)}
+            {day !== slotDay(now, timeZone) && <span className="font-normal"> {day}</span>}
+          </p>
+        </div>
+        {late ? <Badge tone="danger">Late</Badge> : <Badge tone={STATUS_LABEL[order.status].tone}>{STATUS_LABEL[order.status].label}</Badge>}
+      </header>
+      <ul className="flex flex-1 flex-col gap-2">
+        {lines.map((line) => (
+          <li key={line.id} className="flex justify-between gap-3 border-t border-border pt-2">
+            <div>
+              <p className={cx("text-lg font-semibold text-ink", line.prepStatus === "ready" && "line-through")}>
+                {line.quantity} × {line.name}
+              </p>
+              {line.options.length > 0 && <p className="font-medium text-ink">{line.options.join(", ")}</p>}
+              <p className="text-sm text-ink-muted">{line.brandName}</p>
+            </div>
+            <span className="text-sm text-ink-muted">{PREP_LABEL[line.prepStatus]}</span>
+          </li>
+        ))}
+      </ul>
+      {order.status === "placed" && button("Accept", { step: "accept" })}
+      {(order.status === "accepted" || order.status === "preparing") && (
+        <div className="flex flex-col gap-2">
+          {ids("waiting").length > 0 && button("Start", { step: "prep", lineIds: ids("waiting"), to: "preparing" }, "secondary")}
+          {ids("waiting", "preparing").length > 0 && button("Ready", { step: "prep", lineIds: ids("waiting", "preparing"), to: "ready" })}
+        </div>
+      )}
+      {order.status === "ready" && button("Collected", { step: "complete" })}
+    </article>
+  );
+}

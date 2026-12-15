@@ -1,0 +1,38 @@
+# 0006: Kitchen stations, order steps and a display that keeps asking for updates
+
+Date: 15 Dec 2026 (Day 9). Status: accepted for Phase 1. The example stations and the order steps
+are still to be confirmed by the manager.
+
+## Context
+FOS-020 and FOS-032/033 ask for an order list with history and a kitchen display where each dish
+goes to the right station (AC-02) and shows within two seconds (AC-06).
+
+## Decision
+- **Stations are data**: each location has its own, edited by admins. The seed creates four examples
+  (Grill, Fryer, Rice, Cold).
+- **Routing is by menu category** per location ("BUNMOB: Burgers → Grill"), so a new dish is routed
+  without extra work. Each order line stores its station when the order is placed; later routing
+  changes affect new orders only.
+- **No dish is ever hidden.** A dish without a station, or whose station is switched off, shows under
+  "No station", and every station's screen points to it.
+- **Steps**: `placed → accepted → preparing → ready → completed`. A person accepts the whole order and
+  hands it over. In between, stations move their own dishes (`waiting → preparing → ready`) and the
+  order follows: preparing at the first dish started, ready at the last dish ready.
+- **Safe to repeat**: each step locks the order row, and a step already done answers 200 without
+  changing anything. Double taps, two screens and two stations finishing together are all safe.
+- **Any signed-in role may move orders along.** This is the exception to "writes are admin only":
+  it is the kitchen's job. Each change records who did it, in the order's history and the audit log.
+- **Asking, not pushing**: the display asks for the whole board one second after the last answer, so
+  a new order shows after at most that second plus one request. (A two-second pause was measured first
+  and was too slow: 3.6 seconds. With one second, eight orders took 0.2 to 1.1 seconds.) It is simple,
+  recovers by itself, and is enough for a few screens. If the connection drops, the last orders stay on
+  screen with a warning.
+- **Privacy**: the board has no customer name or phone, because it hangs on a wall. Staff see both on
+  the order's own page.
+
+## Known limits
+- **No cancelling or refusing an order**: the customer has paid, so it needs refunds, which need a real
+  payment provider. No undo of a wrong tap either.
+- Staff aren't tied to a location: any member of staff can open any kitchen of their business.
+- The display makes no sound. Staff have to look at it.
+- With many screens, or a need for faster updates, the board should be pushed (server-sent events).

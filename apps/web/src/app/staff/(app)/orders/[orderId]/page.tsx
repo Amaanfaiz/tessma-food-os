@@ -1,0 +1,98 @@
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { PageHeader } from "@/components/staff/PageHeader";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { Price } from "@/components/ui/Price";
+import { LoadingState } from "@/components/ui/states";
+import { slotDay, slotTime } from "@/lib/collection-text";
+import { STATUS_LABEL, type OrderDetail } from "@/lib/order-types";
+import { staffGet, unwrap } from "@/lib/session";
+
+const PAYMENT = { pending: "Not finished", succeeded: "Paid (simulated)", failed: "Declined" } as const;
+
+export default function StaffOrderPage({ params }: PageProps<"/staff/orders/[orderId]">) {
+  return (
+    <Suspense fallback={<LoadingState label="Loading order…" rows={4} />}>
+      <Order params={params} />
+    </Suspense>
+  );
+}
+
+async function Order({ params }: { params: Promise<{ orderId: string }> }) {
+  const { orderId } = await params;
+  const result = await staffGet<OrderDetail>(`/v1/orders/${encodeURIComponent(orderId)}`);
+  if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
+  const order = unwrap(result);
+  const when = (iso: string) => `${slotTime(iso, order.timeZone)}, ${slotDay(iso, order.timeZone)}`;
+  const facts = [
+    ["Collect", when(order.collectionAt)],
+    ["Kitchen", order.locationName],
+    ["Customer", order.customerName],
+    ["Phone", order.customerPhone],
+    ["Payment", order.paymentStatus ? PAYMENT[order.paymentStatus] : "None"],
+  ];
+  return (
+    <>
+      <PageHeader title={`Order ${order.reference}`} back={{ href: "/staff/orders", label: "Orders" }}>
+        <Badge tone={STATUS_LABEL[order.status].tone}>{STATUS_LABEL[order.status].label}</Badge>
+      </PageHeader>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <h2 className="sr-only">Details</h2>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-ink">
+            {facts.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-ink-muted">{label}</dt>
+                <dd className="font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <Card className="flex flex-col gap-3">
+          <h2 className="text-xl font-bold text-ink">History</h2>
+          <ol className="flex flex-col gap-2 text-ink">
+            {order.history.map((h, i) => (
+              <li key={i} className="flex justify-between gap-4">
+                <span>
+                  <span className="font-medium">{STATUS_LABEL[h.status].label}</span>
+                  <span className="text-ink-muted"> · {h.by ?? "Checkout"}</span>
+                </span>
+                <span className="text-right text-sm text-ink-muted">{when(h.at)}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+      <section aria-labelledby="dishes-heading" className="flex flex-col gap-3">
+        <h2 id="dishes-heading" className="text-xl font-bold text-ink">
+          Dishes
+        </h2>
+        <ul className="flex flex-col gap-2">
+          {order.lines.map((line) => (
+            <li key={line.id}>
+              <Card className="flex justify-between gap-4">
+                <div className="text-ink">
+                  <p className="font-semibold">
+                    {line.quantity} × {line.name}
+                  </p>
+                  {line.options.length > 0 && <p>{line.options.join(", ")}</p>}
+                  <p className="text-sm text-ink-muted">
+                    {line.brandName} · {line.stationName ?? "No station"}
+                  </p>
+                </div>
+                <Price pence={line.lineTotalPence} />
+              </Card>
+            </li>
+          ))}
+        </ul>
+        <p className="flex justify-between text-lg font-semibold text-ink">
+          Total <Price pence={order.totalPence} />
+        </p>
+        <p className="text-sm text-ink-muted">
+          Includes VAT of <Price pence={order.vatPence} />.
+        </p>
+      </section>
+    </>
+  );
+}

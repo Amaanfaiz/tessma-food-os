@@ -1,0 +1,271 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { vi } from 'vitest';
+import { Clock } from '../src/common/clock.js';
+import type { PrismaService } from '../src/prisma/prisma.service.js';
+import { createTestApp } from './app.js';
+import { createStaff, createTenant, deleteTenant, signIn } from './fixtures.js';
+
+type Tenant = Awaited<ReturnType<typeof createTenant>>;
+
+describe('stations, order management and kitchen display (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let a: Tenant;
+  let b: Tenant;
+  let admin: string;
+  let kitchen: string;
+  let adminB: string;
+  const ids: Record<string, string> = {};
+
+  const as = (token: string | null) => {
+    const call = (method: 'get' | 'post' | 'put' | 'patch', path: string, body?: object) => {
+      const req = request(app.getHttpServer())[method](path);
+      if (token) req.set('Authorization', `Bearer ${token}`);
+      return body ? req.send(body) : req;
+    };
+    return {
+      get: (path: string) => call('get', path),
+      post: (path: string, body?: object) => call('post', path, body),
+      put: (path: string, body: object) => call('put', path, body),
+      patch: (path: string, body: object) => call('patch', path, body),
+    };
+  };
+  const at = (t: Tenant, rest: string) => `/v1/locations/${t.location.id}/${rest}`;
+  const board = async () => (await as(kitchen).get(at(a, 'kitchen-board')).expect(200)).body.data;
+
+  /** Places a paid order through the real checkout: burger (grill), wings (fryer), water (no station). */
+  async function placeOrder(products = ['burger', 'wings'], collectionAt = '2026-12-15T13:00:00.000Z', paymentToken = 'test_approve') {
+    const prices: Record<string, number> = { burger: 895, wings: 650, water: 120 };
+    const res = await request(app.getHttpServer())
+      .post(`/v1/storefront/${a.tenant.slug}/locations/main/orders`)
+      .send({
+        idempotencyKey: randomUUID(),
+        customer: { name: 'Test Customer', phone: '07700 900123' },
+        collectionAt,
+        lines: products.map((p) => ({ productId: ids[p], optionIds: [], quantity: 1 })),
+        expectedTotalPence: products.reduce((sum, p) => sum + prices[p], 0),
+        paymentToken,
+      });
+    if (paymentToken === 'test_approve' && res.status !== 200) throw new Error(JSON.stringify(res.body));
+    const order = await prisma.order.findFirstOrThrow({
+      where: { tenantId: a.tenant.id },
+      orderBy: { id: 'desc' },
+      include: { lines: { include: { product: true } } },
+    });
+    const line = (p: string) => order.lines.find((l) => l.productId === ids[p])!.id;
+    return { id: order.id, line, path: (step: string) => `/v1/orders/${order.id}/${step}` };
+  }
+  const statusOf = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id } })).status;
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date('2026-12-15T12:00:00Z'));
+    a = await createTenant(prisma, 'kds', ['Kds Burgers', 'Kds Wings']);
+    b = await createTenant(prisma, 'kdsother', ['Kds Other']);
+    admin = await signIn(app, await createStaff(prisma, a.tenant.id, 'admin'));
+    kitchen = await signIn(app, await createStaff(prisma, a.tenant.id, 'kitchen'));
+    adminB = await signIn(app, await createStaff(prisma, b.tenant.id, 'admin'));
+    const tenantId = a.tenant.id;
+    await prisma.openingHours.create({ data: { tenantId, locationId: a.location.id, weekday: 2, opensMinute: 660, closesMinute: 1320 } });
+    const rate = await prisma.taxRate.create({ data: { tenantId, name: 'Standard', rateBps: 2000 } });
+    for (const [key, brandIndex, pricePence] of [['burger', 0, 895], ['wings', 1, 650], ['water', 1, 120]] as const) {
+      const brandId = a.brands[brandIndex].id;
+      const category = await prisma.category.create({ data: { tenantId, brandId, name: `${key} category` } });
+      const product = await prisma.product.create({
+        data: { tenantId, brandId, categoryId: category.id, taxRateId: rate.id, name: key, pricePence, allergens: [] },
+      });
+      ids[key] = product.id;
+      ids[`${key}Category`] = category.id;
+    }
+    const other = await prisma.category.create({ data: { tenantId: b.tenant.id, brandId: b.brands[0].id, name: 'Other' } });
+    ids.otherCategory = other.id;
+  });
+
+  afterAll(async () => {
+    for (const t of [a, b]) if (t) await deleteTenant(prisma, t.tenant.id);
+    await app.close();
+  });
+
+  describe('stations', () => {
+    it('admins add them; kitchen staff 403, signed out 401, another tenant 404, duplicates 409', async () => {
+      await as(null).post(at(a, 'stations'), { name: 'Grill' }).expect(401);
+      await as(kitchen).post(at(a, 'stations'), { name: 'Grill' }).expect(403);
+      await as(adminB).post(at(a, 'stations'), { name: 'Grill' }).expect(404);
+      ids.grill = (await as(admin).post(at(a, 'stations'), { name: 'Grill' }).expect(201)).body.data.id;
+      ids.fryer = (await as(admin).post(at(a, 'stations'), { name: 'Fryer' }).expect(201)).body.data.id;
+      ids.otherStation = (await as(adminB).post(at(b, 'stations'), { name: 'Grill' }).expect(201)).body.data.id;
+      expect((await as(admin).post(at(a, 'stations'), { name: 'Grill' }).expect(409)).body.error.code).toBe('conflict');
+      await as(admin).post(at(a, 'stations'), { name: ' ' }).expect(400);
+    });
+
+    it('admins route categories to them; kitchen 403, nothing of another tenant is accepted', async () => {
+      const routes = [
+        { categoryId: ids.burgerCategory, stationId: ids.grill },
+        { categoryId: ids.wingsCategory, stationId: ids.fryer },
+      ];
+      const path = at(a, 'station-routes');
+      await as(kitchen).put(path, { routes }).expect(403);
+      await as(adminB).put(path, { routes }).expect(404);
+      await as(admin).put(path, { routes: [{ categoryId: ids.burgerCategory, stationId: ids.otherStation }] }).expect(404);
+      await as(admin).put(path, { routes: [{ categoryId: ids.otherCategory, stationId: ids.grill }] }).expect(404);
+      await as(admin).put(path, { routes: [routes[0], routes[0]] }).expect(400);
+      await as(admin).put(path, { routes }).expect(200);
+
+      const setup = (await as(kitchen).get(at(a, 'stations')).expect(200)).body.data;
+      expect(setup.stations.map((s: { name: string }) => s.name)).toEqual(['Fryer', 'Grill']);
+      const byCategory = Object.fromEntries(setup.categories.map((c: { id: string; stationId: string | null }) => [c.id, c.stationId]));
+      expect(byCategory).toEqual({ [ids.burgerCategory]: ids.grill, [ids.wingsCategory]: ids.fryer, [ids.waterCategory]: null });
+      await as(adminB).get(at(a, 'stations')).expect(404);
+      const audited = await prisma.auditEvent.findMany({ where: { tenantId: a.tenant.id, action: { in: ['station.created', 'location.station_routes_set'] } } });
+      expect(audited).toHaveLength(3);
+    });
+
+    it('the database refuses sending a category to another kitchen’s station', async () => {
+      await expect(
+        prisma.categoryStation.create({
+          data: { tenantId: a.tenant.id, categoryId: ids.waterCategory, locationId: a.location.id, stationId: ids.otherStation },
+        }),
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('kitchen', () => {
+    it('AC-02, AC-06: a paid order shows at once, each dish at its station; nothing personal on the board', async () => {
+      const order = await placeOrder(['burger', 'wings', 'water']);
+      const data = await board();
+      const shown = data.orders.find((o: { id: string }) => o.id === order.id);
+      expect(shown).toMatchObject({ status: 'placed', reference: order.id.slice(-6).toUpperCase(), collectionAt: '2026-12-15T13:00:00.000Z' });
+      const stations = Object.fromEntries(shown.lines.map((l: { name: string; stationId: string | null }) => [l.name, l.stationId]));
+      expect(stations).toEqual({ burger: ids.grill, wings: ids.fryer, water: null });
+      expect(data.now).toBe('2026-12-15T12:00:00.000Z');
+      expect(JSON.stringify(data)).not.toMatch(/Test Customer|07700/);
+    });
+
+    it('a declined order never reaches the kitchen', async () => {
+      const order = await placeOrder(['burger'], undefined, 'test_decline');
+      expect(await statusOf(order.id)).toBe('cancelled');
+      expect((await board()).orders.some((o: { id: string }) => o.id === order.id)).toBe(false);
+      await as(kitchen).post(order.path('accept')).expect(409);
+    });
+
+    it('kitchen staff take an order from placed to completed, with who did it', async () => {
+      const order = await placeOrder();
+      await as(kitchen).post(order.path('prep'), { lineIds: [order.line('burger')], to: 'preparing' }).expect(409); // accept first
+      await as(kitchen).post(order.path('accept')).expect(200);
+      await as(kitchen).post(order.path('complete')).expect(409); // not ready
+      const steps: [string, 'preparing' | 'ready', string][] = [
+        ['burger', 'preparing', 'preparing'],
+        ['burger', 'ready', 'preparing'], // the wings aren't done
+        ['wings', 'ready', 'ready'],
+      ];
+      for (const [dish, to, status] of steps) {
+        const res = await as(kitchen).post(order.path('prep'), { lineIds: [order.line(dish)], to }).expect(200);
+        expect(res.body.data.status).toBe(status);
+      }
+      await as(kitchen).post(order.path('complete')).expect(200);
+      expect((await board()).orders.some((o: { id: string }) => o.id === order.id)).toBe(false);
+
+      const detail = (await as(kitchen).get(`/v1/orders/${order.id}`).expect(200)).body.data;
+      expect(detail.history.map((h: { status: string; by: string | null }) => [h.status, h.by])).toEqual([
+        ['pending_payment', null],
+        ['placed', null],
+        ['accepted', 'Test kitchen'],
+        ['preparing', 'Test kitchen'],
+        ['ready', 'Test kitchen'],
+        ['completed', 'Test kitchen'],
+      ]);
+      expect(detail).toMatchObject({ customerPhone: expect.any(String), paymentStatus: 'succeeded', totalPence: 1545 });
+      expect(await prisma.auditEvent.count({ where: { entityId: order.id } })).toBe(5);
+    });
+
+    it('repeating a step changes nothing: double taps and two screens are safe', async () => {
+      const order = await placeOrder(['burger']);
+      const accepts = await Promise.all(Array.from({ length: 5 }, () => as(kitchen).post(order.path('accept'))));
+      expect(accepts.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+      const ready = { lineIds: [order.line('burger')], to: 'ready' };
+      await as(kitchen).post(order.path('prep'), ready).expect(200);
+      await as(kitchen).post(order.path('prep'), { ...ready, to: 'preparing' }).expect(200); // late tap never goes back
+      expect(await statusOf(order.id)).toBe('ready');
+      expect(await prisma.orderStatusEvent.count({ where: { orderId: order.id } })).toBe(4);
+    });
+
+    it('two stations finishing at the same moment always make the order ready', async () => {
+      for (let i = 0; i < 8; i++) {
+        const order = await placeOrder();
+        await as(kitchen).post(order.path('accept')).expect(200);
+        await Promise.all(['burger', 'wings'].map((d) => as(kitchen).post(order.path('prep'), { lineIds: [order.line(d)], to: 'ready' }).expect(200)));
+        expect(await statusOf(order.id)).toBe('ready');
+      }
+    });
+
+    it('switching a station off never hides its dishes', async () => {
+      const order = await placeOrder(['burger']);
+      await as(kitchen).patch(`/v1/stations/${ids.grill}`, { isActive: false }).expect(403);
+      await as(adminB).patch(`/v1/stations/${ids.grill}`, { isActive: false }).expect(404);
+      await as(admin).patch(`/v1/stations/${ids.grill}`, { isActive: false }).expect(200);
+      const later = await placeOrder(['burger']);
+      const data = await board();
+      expect(data.stations.map((s: { name: string }) => s.name)).toEqual(['Fryer']);
+      for (const { id } of [order, later]) {
+        expect(data.orders.find((o: { id: string }) => o.id === id).lines[0].stationId).toBeNull();
+      }
+      await as(admin).patch(`/v1/stations/${ids.grill}`, { isActive: true }).expect(200);
+    });
+
+    it('refuses bad input and dishes of another order', async () => {
+      const order = await placeOrder(['burger']);
+      const other = await placeOrder(['wings']);
+      await as(kitchen).post(order.path('accept')).expect(200);
+      await as(kitchen).post(order.path('prep'), { lineIds: [other.line('wings')], to: 'ready' }).expect(404);
+      await as(kitchen).post(order.path('prep'), { lineIds: [], to: 'ready' }).expect(400);
+      await as(kitchen).post(order.path('prep'), { lineIds: [order.line('burger')], to: 'waiting' }).expect(400);
+    });
+  });
+
+  describe('order list', () => {
+    it('open orders come soonest first, in pages', async () => {
+      const soon = await placeOrder(['burger'], '2026-12-15T12:30:00.000Z');
+      const first = (await as(kitchen).get('/v1/orders?limit=2').expect(200)).body.data;
+      expect(first.orders[0]).toMatchObject({ id: soon.id, customerName: 'Test Customer', brandNames: ['Kds Burgers'], itemCount: 1 });
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: { orders: { id: string }[]; nextCursor: string | null } = (
+          await as(kitchen).get(`/v1/orders?limit=2${cursor ? `&cursor=${cursor}` : ''}`).expect(200)
+        ).body.data;
+        seen.push(...page.orders.map((o) => o.id));
+        cursor = page.nextCursor;
+      } while (cursor);
+      const open = await prisma.order.count({ where: { tenantId: a.tenant.id, status: { in: ['placed', 'accepted', 'preparing', 'ready'] } } });
+      expect(new Set(seen).size).toBe(open);
+      expect(seen).toHaveLength(open);
+    });
+
+    it('closed orders are separate, and unknown filters are refused', async () => {
+      const { orders } = (await as(admin).get('/v1/orders?view=closed').expect(200)).body.data;
+      expect(new Set(orders.map((o: { status: string }) => o.status))).toEqual(new Set(['completed', 'cancelled']));
+      await as(admin).get('/v1/orders?view=everything').expect(400);
+    });
+  });
+
+  it('AC-07: another tenant sees and changes nothing; signed out 401', async () => {
+    const order = await placeOrder(['burger']);
+    const detail = `/v1/orders/${order.id}`;
+    for (const path of [detail, at(a, 'kitchen-board')]) {
+      await as(adminB).get(path).expect(404);
+      await as(null).get(path).expect(401);
+    }
+    for (const step of ['accept', 'complete']) {
+      await as(adminB).post(order.path(step)).expect(404);
+      await as(null).post(order.path(step)).expect(401);
+    }
+    await as(adminB).post(order.path('prep'), { lineIds: [order.line('burger')], to: 'ready' }).expect(404);
+    await as(null).get('/v1/orders').expect(401);
+    expect((await as(adminB).get('/v1/orders').expect(200)).body.data.orders).toEqual([]);
+    expect((await as(adminB).get(`/v1/orders?locationId=${a.location.id}`).expect(200)).body.data.orders).toEqual([]);
+    expect(await statusOf(order.id)).toBe('placed');
+  });
+});
