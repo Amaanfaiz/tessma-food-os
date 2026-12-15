@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import type { OrderStatus, PaymentStatus, PrepStatus } from '../generated/prisma/enums.js';
+import { uuid } from '../organisation/organisation.schemas.js';
+
+/** open = the kitchen still has work; closed = collected or cancelled; unpaid = payment never finished. */
+export const ORDER_VIEWS = {
+  open: ['placed', 'accepted', 'preparing', 'ready'],
+  closed: ['completed', 'cancelled'],
+  unpaid: ['pending_payment'],
+} as const satisfies Record<string, OrderStatus[]>;
+
+export const listOrdersSchema = z.strictObject({
+  view: z.enum(['open', 'closed', 'unpaid']).default('open'),
+  locationId: uuid.optional(),
+  /** The `nextCursor` of the previous page. */
+  cursor: uuid.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const prepSchema = z.strictObject({
+  lineIds: z.array(uuid).min(1, 'Choose at least one dish.').max(50),
+  to: z.enum(['preparing', 'ready']),
+});
+export type ListOrders = z.infer<typeof listOrdersSchema>;
+export type PrepChange = z.infer<typeof prepSchema>;
+
+export interface OrderSummary {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  locationName: string;
+  timeZone: string;
+  customerName: string;
+  brandNames: string[];
+  itemCount: number;
+  totalPence: number;
+  collectionAt: string;
+  createdAt: string;
+}
+export interface KitchenLine {
+  id: string;
+  name: string;
+  brandName: string;
+  options: string[];
+  quantity: number;
+  /** Null: no station was set up for it, or its station is switched off. Someone must still cook it. */
+  stationId: string | null;
+  prepStatus: PrepStatus;
+}
+/** For a screen on the kitchen wall: no customer name or phone. */
+export interface KitchenOrder {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  collectionAt: string;
+  lines: KitchenLine[];
+}
+export interface KitchenBoard {
+  /** The server's time, so a kitchen tablet with a wrong clock still shows the right orders as late. */
+  now: string;
+  location: { id: string; name: string; timeZone: string };
+  stations: { id: string; name: string }[];
+  orders: KitchenOrder[];
+}
+export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCount'> {
+  customerPhone: string;
+  vatPence: number;
+  paymentStatus: PaymentStatus | null;
+  lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
+  /** Oldest first. `by` is null for the system (checkout). */
+  history: { status: OrderStatus; at: string; by: string | null }[];
+}
