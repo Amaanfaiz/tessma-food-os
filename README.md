@@ -3,7 +3,7 @@
 A multi-brand food ordering and kitchen platform. Customers order from several brands in one
 basket; the order flows to central order management and the kitchen display.
 
-**Status: Phase 1 prototype, Day 8 of 10.** See [the plan](docs/plan.md) and
+**Status: Phase 1 prototype, Day 9 of 10.** See [the plan](docs/plan.md) and
 [the Phase 1 requirements](docs/requirements/phase-1.md).
 
 > Built by a trainee in the FITSOL Engineering Academy. All data is synthetic. Brand names are
@@ -33,7 +33,7 @@ npm run dev:web        # http://localhost:3000 (in a second terminal)
 ```
 
 Staff area: http://localhost:3000/staff. Sign in as `admin@tessma.example.test` (manages brands
-and locations) or `kitchen@tessma.example.test` (read-only), with the passwords you put in `.env`.
+and locations) or `kitchen@tessma.example.test` (moves orders along, reads the rest), with the passwords you put in `.env`.
 Each brand's menu (products, prices, VAT, allergens, sold out, option groups): Brands → a brand → Menu.
 
 Customer site (no sign-in): http://localhost:3000/order → a kitchen → a brand's menu. Which business
@@ -42,6 +42,10 @@ as staff save a change. Add dishes from several brands (with options) to one bas
 kitchen; the basket page shows the server's prices and VAT (ADR 0004).
 Checkout asks for a name, a phone number and a collection time, then runs a **simulated payment**
 you can approve or decline: no card, no money (ADR 0005). Opening hours: Staff → Locations → a kitchen.
+
+Kitchen display: Staff → Kitchen. New orders appear within about two seconds. Choose a station to see only its
+dishes; the address can be bookmarked on that station's screen. All orders with their history: Staff →
+Orders. Stations and who cooks what: Staff → Locations → a kitchen (ADR 0006).
 Design system: http://localhost:3000/design · storefront design: http://localhost:3000/design/storefront
 
 ## Checks

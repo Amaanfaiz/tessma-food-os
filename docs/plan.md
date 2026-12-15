@@ -9,6 +9,6 @@
 | 5 | Menu catalogue and administration interface | Done (PR #5) |
 | 6 | Customer website and multi-brand browsing | Done (PR #6) |
 | 7 | Shopping basket and product customisation | Done (PR #7) |
-| 8 | Checkout and test payment integration | In review |
-| 9 | Central order management and kitchen display | |
+| 8 | Checkout and test payment integration | Done (PR #8) |
+| 9 | Central order management and kitchen display | In review |
 | 10 | End-to-end demonstration, testing and backlog refinement | |
