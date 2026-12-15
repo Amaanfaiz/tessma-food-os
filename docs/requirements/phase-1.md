@@ -62,6 +62,8 @@ integrations. These follow in later phases (§44).
 ## Open questions for the manager
 
 1. Payment provider for test mode (the spec suggests Stripe): needs an account. **Approval needed.**
+   **Interim (Day 8):** a simulated payment with no card fields
+   ([ADR 0005](../decisions/0005-checkout-slots-and-simulated-payment.md)).
 2. Hosting for a preview link (the daily report asks for one, §50). **Approval needed.**
 3. Real brand logos and menus: until supplied, synthetic placeholders are used.
 4. Identity provider for staff sign-in (spec: OIDC-compatible) or a simple local login for Phase 1?

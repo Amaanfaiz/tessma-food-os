@@ -8,7 +8,7 @@
 | 4 | Organisation, brand and location management; staff sign-in and roles | Done (PR #4) |
 | 5 | Menu catalogue and administration interface | Done (PR #5) |
 | 6 | Customer website and multi-brand browsing | Done (PR #6) |
-| 7 | Shopping basket and product customisation | In review |
-| 8 | Checkout and test payment integration | |
+| 7 | Shopping basket and product customisation | Done (PR #7) |
+| 8 | Checkout and test payment integration | In review |
 | 9 | Central order management and kitchen display | |
 | 10 | End-to-end demonstration, testing and backlog refinement | |

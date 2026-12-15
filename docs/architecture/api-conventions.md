@@ -14,7 +14,7 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
   Send the token on every other request: `Authorization: Bearer <token>`. `POST /v1/auth/sign-out`
   ends it; `GET /v1/auth/me` returns the user and their organisation.
 - **Secure by default**: a global guard rejects any request without a live session (`401
-  unauthenticated`). Only routes marked `@Public()` skip it (health, sign-in).
+  unauthenticated`). Only routes marked `@Public()` skip it (health, sign-in, the storefront).
 - **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Reading organisation
   data: any role. Changing it: admin.
 - **The tenant comes from the session**, never from the request: use `@TenantId()` and filter
@@ -43,8 +43,13 @@ Always this shape, whatever went wrong:
 | 401 | `invalid_credentials` | Sign-in failed (same answer for a wrong password and an unknown email) |
 | 403 | `forbidden` | Signed in, but the role may not do this |
 | 404 | `not_found` | Unknown route, or a record that doesn't exist **for this tenant** |
-| 409 | `conflict` | A unique value is already used (e.g. a brand slug); later: checkout conflicts |
+| 409 | `conflict` | A unique value is already used (e.g. a brand slug), or a checkout key is in use for different details |
+| 409 | `basket_changed` | Checkout: the total or an item changed since the customer saw it |
+| 409 | `slot_unavailable` | Checkout: the collection time is no longer offered |
+| 409 | `already_ordered` | Checkout: this key already placed a different order (`details` has its `orderId`) |
+| 402 | `payment_failed` | Checkout: the payment was declined; nothing was ordered |
 | 429 | `too_many_attempts` | 5 failed sign-ins for one email in 15 minutes |
+| 502 | `payment_unavailable` | Checkout: the provider didn't answer; retry with the same key |
 | 500 | `internal_error` | Anything unexpected. Logged on the server; no internals in the response |
 
 Clients switch on `code`, never on `message` (messages may be reworded).
@@ -74,10 +79,19 @@ options and empty categories left out).
 `problem` when it can't be sold), the total, the VAT inside it and `canCheckout`. Read-only,
 answers 200 (ADR 0004).
 
+## Checkout and collection (Day 8, [ADR 0005](../decisions/0005-checkout-slots-and-simulated-payment.md))
+Public: `GET /v1/storefront/:tenantSlug/locations/:locationSlug/collection-slots` (slots as UTC times,
+with the location's time zone);
+`POST /v1/storefront/:tenantSlug/locations/:locationSlug/orders` with `{ idempotencyKey,
+customer: { name, phone }, collectionAt, lines, expectedTotalPence, paymentToken }` → the order (200,
+also on a repeat); `GET /v1/storefront/:tenantSlug/orders/:orderId` (no name or phone).
+Staff: `GET /v1/locations/:locationId/collection-settings` (any role), `PUT` (admin) with
+`{ leadMinutes, slotMinutes, daysAhead, hours: [{ weekday, opens, closes }] }`; weekday 1 = Monday.
+
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown
   field is a 400), `PUT` replaces a set (200), `DELETE` removes (204). Records with history are
   deactivated (`isActive: false`) rather than deleted.
 - Every write records an entry in `audit_events` (who, what, which record, the new values) in the
   same transaction.
-- Checkout requires an `Idempotency-Key` header; a retry returns the original result.
+- Checkout requires an `idempotencyKey` (UUID) in the body; a retry returns the original order.
