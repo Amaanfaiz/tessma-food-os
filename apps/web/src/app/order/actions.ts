@@ -2,7 +2,7 @@
 
 import { apiRequest } from "@/lib/api";
 import { TENANT } from "@/lib/storefront";
-import type { BasketLineInput, PricedBasket } from "@/lib/storefront-types";
+import type { BasketLineInput, CustomerOrder, PricedBasket } from "@/lib/storefront-types";
 
 export type PriceResult = { ok: true; basket: PricedBasket } | { ok: false; message: string };
 
@@ -24,4 +24,41 @@ export async function priceBasketAction(locationSlug: string, lines: BasketLineI
   if (result.ok) return { ok: true, basket: result.data };
   if (result.status === 400) return { ok: false, message: "Something in your basket isn’t valid any more. Remove it and add it again." };
   return { ok: false, message: "We couldn’t check prices just now." };
+}
+
+export type CheckoutInput = {
+  idempotencyKey: string;
+  name: string;
+  phone: string;
+  collectionAt: string;
+  paymentToken: string;
+  expectedTotalPence: number;
+  lines: BasketLineInput[];
+};
+export type CheckoutResult =
+  | { ok: true; orderId: string }
+  | { ok: false; code: string; message: string; fieldErrors: Record<string, string>; orderId?: string };
+
+/** Places and pays for an order. Safe to repeat with the same key (ADR 0005); the API checks everything. */
+export async function placeOrderAction(locationSlug: string, input: CheckoutInput): Promise<CheckoutResult> {
+  if (typeof locationSlug !== "string" || !/^[a-z0-9-]{1,60}$/.test(locationSlug) || typeof input !== "object" || input === null) {
+    return { ok: false, code: "validation_failed", message: "This order can’t be placed.", fieldErrors: {} };
+  }
+  const { idempotencyKey, name, phone, collectionAt, paymentToken, expectedTotalPence, lines } = input;
+  const result = await apiRequest<CustomerOrder>(`/v1/storefront/${TENANT()}/locations/${locationSlug}/orders`, {
+    method: "POST",
+    body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines },
+  });
+  if (result.ok) return { ok: true, orderId: result.data.id };
+
+  const fieldErrors: Record<string, string> = {};
+  for (const { path, message } of result.details) fieldErrors[path.split(".").pop() ?? path] ??= message;
+  const { orderId, ...fields } = fieldErrors;
+  const message =
+    result.code === "validation_failed"
+      ? "Check the highlighted fields."
+      : result.status === 0 || result.status >= 500
+        ? "We couldn’t confirm your order. Try again: you won’t be charged twice."
+        : result.message;
+  return { ok: false, code: result.code, message, fieldErrors: fields, orderId };
 }

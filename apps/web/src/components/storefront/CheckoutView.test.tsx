@@ -1,0 +1,59 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CheckoutView } from "./CheckoutView";
+
+const { placeOrder, priceBasket, replace } = vi.hoisted(() => ({ placeOrder: vi.fn(), priceBasket: vi.fn(), replace: vi.fn() }));
+vi.mock("@/app/order/actions", () => ({ placeOrderAction: placeOrder, priceBasketAction: priceBasket }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh: vi.fn() }) }));
+
+const PRODUCT = "00000000-0000-7000-8000-000000000001";
+const BASKET = "tessma.basket.v1.demo";
+const SLOTS = { timeZone: "Europe/London", days: [{ date: "2026-12-15", slots: ["2026-12-15T16:00:00.000Z"] }] };
+const show = (slots = SLOTS) => render(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={slots} />);
+const submit = async () => userEvent.click(await screen.findByRole("button", { name: /Place order/ }));
+const keysSent = () => placeOrder.mock.calls.map(([, input]) => input.idempotencyKey);
+
+describe("CheckoutView", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      BASKET,
+      JSON.stringify([
+        { productId: PRODUCT, optionIds: [], optionNames: [], quantity: 1, name: "Fries", brandSlug: "b", brandName: "B", brandColor: "#000000", estimatePence: 295 },
+      ]),
+    );
+    const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
+    priceBasket.mockResolvedValue({ ok: true, basket: { lines: [line], subtotalPence: 295, vatPence: 49, canCheckout: true } });
+  });
+
+  it("says so when the kitchen has no collection times", () => {
+    show({ timeZone: "Europe/London", days: [] });
+    expect(screen.getByText(/isn’t taking orders right now/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Place order/ })).toBeNull();
+  });
+
+  it("repeats the same key after a lost connection, then clears the basket (AC-04)", async () => {
+    placeOrder.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({ ok: true, orderId: "o1" });
+    show();
+    await submit();
+    expect(await screen.findByText(/you won’t be charged twice/)).toBeTruthy();
+    expect(window.localStorage.getItem(BASKET)).not.toBeNull();
+    await submit();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/order/demo/orders/o1"));
+    expect(keysSent()[1]).toBe(keysSent()[0]);
+    expect(window.localStorage.getItem(BASKET)).toBeNull();
+  });
+
+  it("starts a new checkout after a declined payment and keeps the basket (AC-03)", async () => {
+    placeOrder.mockResolvedValue({ ok: false, code: "payment_failed", message: "The payment didn’t go through.", fieldErrors: {} });
+    show();
+    await submit();
+    expect(await screen.findByText("The payment didn’t go through.")).toBeTruthy();
+    expect(window.localStorage.getItem(BASKET)).not.toBeNull();
+    await submit();
+    await waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(2));
+    expect(keysSent()[1]).not.toBe(keysSent()[0]);
+  });
+});
