@@ -19,16 +19,20 @@
 |---|---|---|
 | `health` | 1 | Liveness check (`GET /health`) |
 | `prisma` | 2 | The shared database client |
-| `tenancy` | 2 | Resolving the current tenant (`TenantGuard`, `@TenantId()`) |
+| `auth` | 4 | Staff sign-in, sessions, roles, and the tenant of each request |
+| `audit` | 4 | Who changed what |
 | `organisation` | 2, 4 | Companies, brands, locations |
-| `catalogue` | 5 | Categories, products, modifiers, allergens |
-| `ordering` | 7–8 | Basket validation, checkout, idempotency, payments (test mode) |
-| `kitchen` | 9 | Order queue, stations, status changes |
-| `identity` | 4 | Staff sign-in and roles (replaces the tenant header) |
+| `menu` | 5 | Categories, products, option groups, allergens, tax rates |
+| `storefront` | 6, 7 | Public menus and basket pricing |
+| `collection` | 8 | Opening hours and collection slots |
+| `checkout` | 8 | Placing and paying for an order, idempotency |
+| `stations` | 9 | Kitchen stations and who cooks what |
+| `orders` | 9 | Order list, kitchen board, order steps |
 
 ## Request lifecycle
 
-1. **Guard**: `TenantGuard` reads the tenant and rejects the request if it is missing or unknown.
+1. **Guard**: `AuthGuard` checks the session token and the role (401, 403), and takes the tenant from the
+   session. `@Public()` routes skip it; the storefront finds its tenant by the shop's address.
 2. **Pipe**: Zod schemas declared on `@Param`/`@Query`/`@Body` validate input → 400 on failure.
 3. **Controller**: translates HTTP to a service call and wraps the result in `{ data }`.
 4. **Service**: applies business rules; every query includes `tenantId`.
