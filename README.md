@@ -3,8 +3,9 @@
 A multi-brand food ordering and kitchen platform. Customers order from several brands in one
 basket; the order flows to central order management and the kitchen display.
 
-**Status: Phase 1 prototype, Day 9 of 10.** See [the plan](docs/plan.md) and
-[the Phase 1 requirements](docs/requirements/phase-1.md).
+**Status: Phase 1 prototype, Day 10 of 10.** See [the demo script](docs/demo.md),
+[the acceptance report](docs/requirements/phase-1-acceptance.md), [the backlog](docs/backlog.md),
+[the plan](docs/plan.md) and [the Phase 1 requirements](docs/requirements/phase-1.md).
 
 > Built by a trainee in the FITSOL Engineering Academy. All data is synthetic. Brand names are
 > placeholders for the first multi-brand kitchen; nothing here is a live service.
