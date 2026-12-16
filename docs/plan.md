@@ -11,6 +11,6 @@
 | 7 | Shopping basket and product customisation | Done (PR #7) |
 | 8 | Checkout and test payment integration | Done (PR #8) |
 | 9 | Central order management and kitchen display | Done (PR #9) |
-| 10 | End-to-end demonstration, testing and backlog refinement | In review |
+| 10 | End-to-end demonstration, testing and backlog refinement | Done (PR #10) |
 
 Results: [acceptance report](requirements/phase-1-acceptance.md), [demo script](demo.md), [backlog](backlog.md).

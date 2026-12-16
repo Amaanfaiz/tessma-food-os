@@ -1,0 +1,70 @@
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OrderStatus } from "@/lib/storefront-types";
+import { STATUS_REFRESH_MS } from "@/lib/use-order-status";
+import { OrderStatusHeader } from "./OrderStatusHeader";
+
+const fetchMock = vi.fn<typeof fetch>();
+const answer = (status: OrderStatus) => Response.json({ status });
+const wait = () => act(() => vi.advanceTimersByTimeAsync(STATUS_REFRESH_MS + 50));
+const show = (initial: OrderStatus) => render(<OrderStatusHeader locationSlug="town" orderId="order-1" initial={initial} />);
+const title = () => screen.getByRole("heading").textContent;
+const hide = (hidden: boolean) => {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+  return act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+};
+
+describe("OrderStatusHeader", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("shows a new status by itself, where screen readers announce it", async () => {
+    fetchMock.mockResolvedValueOnce(answer("ready"));
+    show("preparing");
+    expect(title()).toBe("Being prepared");
+    await wait();
+    expect(title()).toBe("Ready to collect");
+    expect(screen.getByRole("status").textContent).toContain("Ready to collect");
+    expect(fetchMock.mock.calls[0][0]).toBe("/order/town/orders/order-1/status");
+  });
+
+  it("stops asking once the order is collected", async () => {
+    fetchMock.mockResolvedValueOnce(answer("completed"));
+    show("ready");
+    await wait();
+    expect(title()).toBe("Collected");
+    await wait();
+    await wait();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the last status when the connection drops, says so, then recovers", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(answer("ready"));
+    show("accepted");
+    await wait();
+    expect(title()).toBe("Order accepted");
+    expect(screen.getByRole("alert").textContent).toContain("can’t check for updates");
+    await wait();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(title()).toBe("Ready to collect");
+  });
+
+  it("rests while the page is out of sight and asks at once when it is seen again", async () => {
+    fetchMock.mockResolvedValue(answer("ready"));
+    show("preparing");
+    await hide(true);
+    await wait();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await hide(false);
+    expect(title()).toBe("Ready to collect");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

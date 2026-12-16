@@ -26,7 +26,7 @@ Put the two windows side by side.
 | 6 | A | Choose **Approve the payment**, place the order | "Watch the kitchen." The order appears within about two seconds |
 | 7 | B | **Accept**. Open **Grill**: only the burger. **Start**, **Ready** | "Each station sees only its own dishes." |
 | 8 | B | Open **Rice**: **Ready**. Open **All**: the order is under "Ready to collect" | "The order is ready when its last dish is." |
-| 9 | A | Reload the order page: "Ready to collect" | "The customer says this code at the counter." |
+| 9 | A | Wait about five seconds: the page changes to "Ready to collect" by itself | "The customer says this code at the counter." |
 | 10 | B | **Collected**. Open **Orders → Collected and cancelled** → the order | "Who did what, and when." |
 | 11 | B | Brands → BUNMOB → Menu: mark Skin-on Fries sold out. A: open BUNMOB | "It's off sale straight away." Then make it available again |
 
