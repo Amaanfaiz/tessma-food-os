@@ -7,7 +7,7 @@ import { orderReference } from '../common/order-reference.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus, PrepStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ORDER_VIEWS, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange } from './orders.schemas.js';
+import { ORDER_VIEWS, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
   id: true,
@@ -47,6 +47,9 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
 /** Position in the normal life of an order. A step already passed is not an error (double tap, two screens). */
 const PROGRESS: OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'completed'];
 const PREP: PrepStatus[] = ['waiting', 'preparing', 'ready'];
+
+/** A handed-over order can come back for this long. Later it is history, not a wrong tap. */
+export const UNDO_COLLECTED_MINUTES = 15;
 
 /**
  * Staff view of orders and the kitchen's steps (ADR 0006):
@@ -110,7 +113,7 @@ export class OrdersService {
         createdAt: true,
         location: { select: { name: true, timeZone: true } },
         payment: { select: { status: true } },
-        events: { select: { toStatus: true, createdAt: true, actor: { select: { name: true } } }, orderBy: { id: 'asc' } },
+        events: { select: { fromStatus: true, toStatus: true, createdAt: true, actor: { select: { name: true } } }, orderBy: { id: 'asc' } },
       },
     });
     if (!o) throw ApiError.notFound('Order');
@@ -130,7 +133,12 @@ export class OrdersService {
         unitPricePence: l.unitPricePence,
         lineTotalPence: l.lineTotalPence,
       })),
-      history: o.events.map((e) => ({ status: e.toStatus, at: e.createdAt.toISOString(), by: e.actor?.name ?? null })),
+      history: o.events.map((e) => ({
+        status: e.toStatus,
+        at: e.createdAt.toISOString(),
+        by: e.actor?.name ?? null,
+        undone: e.fromStatus !== null && PROGRESS.includes(e.toStatus) && PROGRESS.indexOf(e.toStatus) < PROGRESS.indexOf(e.fromStatus),
+      })),
     };
   }
 
@@ -191,6 +199,43 @@ export class OrdersService {
       const allReady = lines.every((l) => (changed.has(l.id) ? to : l.prepStatus) === 'ready');
       const next = allReady ? 'ready' : 'preparing';
       if (next !== status) await this.setStatus(tx, auth, orderId, status, next);
+    });
+  }
+
+  /** Takes back one wrong tap. Already taken back answers 200; moved on since then is a 409. */
+  undo(auth: AuthContext, orderId: string, undo: Undo): Promise<KitchenOrder> {
+    const { tenantId, userId: actorUserId } = auth;
+    return this.change(auth, orderId, async (tx, status) => {
+      const movedOn = () => ApiError.conflict('This order has moved on, so that can’t be undone any more.');
+      const record = (changes?: Prisma.InputJsonObject) =>
+        this.audit.record({ tenantId, actorUserId, action: `order.undo_${undo.step}`, entityType: 'order', entityId: orderId, changes }, tx);
+
+      if (undo.step !== 'prep') {
+        const [from, to]: OrderStatus[] = undo.step === 'accept' ? ['accepted', 'placed'] : ['completed', 'ready'];
+        if (status === to) return;
+        if (status !== from) throw movedOn();
+        if (undo.step === 'complete') {
+          const since = new Date(this.clock.now().getTime() - UNDO_COLLECTED_MINUTES * 60_000);
+          const recent = await tx.orderStatusEvent.count({ where: { tenantId, orderId, toStatus: 'completed', createdAt: { gte: since } } });
+          if (recent === 0) throw ApiError.conflict(`Collected more than ${UNDO_COLLECTED_MINUTES} minutes ago, so it can’t be undone.`);
+        }
+        await this.setStatus(tx, auth, orderId, from, to);
+        return record();
+      }
+
+      const lines = await tx.orderLine.findMany({ where: { tenantId, orderId }, select: { id: true, prepStatus: true } });
+      const now = new Map(lines.map((l) => [l.id, l.prepStatus]));
+      if (undo.lines.some((l) => !now.has(l.id))) throw ApiError.notFound('Dish');
+      const back = undo.lines.filter((l) => now.get(l.id) !== l.to);
+      if (back.length === 0) return;
+      if (back.some((l) => now.get(l.id) !== undo.from) || !['accepted', 'preparing', 'ready'].includes(status)) throw movedOn();
+      for (const { id, to } of back) {
+        await tx.orderLine.update({ where: { id, tenantId, orderId }, data: { prepStatus: to } });
+        now.set(id, to);
+      }
+      const next = [...now.values()].every((s) => s === 'waiting') ? 'accepted' : 'preparing';
+      if (next !== status) await this.setStatus(tx, auth, orderId, status, next);
+      return record({ from: undo.from, lines: back });
     });
   }
 

@@ -6,12 +6,14 @@ import { uuid } from '../organisation/organisation.schemas.js';
 import {
   listOrdersSchema,
   prepSchema,
+  undoSchema,
   type KitchenBoard,
   type KitchenOrder,
   type ListOrders,
   type OrderDetail,
   type OrderSummary,
   type PrepChange,
+  type Undo,
 } from './orders.schemas.js';
 import { OrdersService } from './orders.service.js';
 
@@ -63,5 +65,15 @@ export class OrdersController {
   @Post('orders/:orderId/complete')
   async complete(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {
     return { data: await this.orders.complete(auth, orderId) };
+  }
+
+  @HttpCode(200)
+  @Post('orders/:orderId/undo')
+  async undo(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: undoSchema }) body: Undo,
+  ): Promise<{ data: KitchenOrder }> {
+    return { data: await this.orders.undo(auth, orderId, body) };
   }
 }

@@ -20,8 +20,28 @@ export const prepSchema = z.strictObject({
   lineIds: z.array(uuid).min(1, 'Choose at least one dish.').max(50),
   to: z.enum(['preparing', 'ready']),
 });
+/**
+ * Takes back one tap. It names the tap instead of meaning "the last step", so pressing Undo twice, or
+ * after a colleague moved on, can't take back anything else.
+ */
+export const undoSchema = z.discriminatedUnion('step', [
+  z.strictObject({ step: z.literal('accept') }),
+  z.strictObject({ step: z.literal('complete') }),
+  z.strictObject({
+    step: z.literal('prep'),
+    /** What the tap had set. */
+    from: z.enum(['preparing', 'ready']),
+    /** What each dish was before it. */
+    lines: z
+      .array(z.strictObject({ id: uuid, to: z.enum(['waiting', 'preparing']) }))
+      .min(1, 'Choose at least one dish.')
+      .max(50)
+      .refine((lines) => new Set(lines.map((l) => l.id)).size === lines.length, 'List each dish once.'),
+  }).refine((u) => u.lines.every((l) => l.to !== u.from), { message: 'A dish can only go back.', path: ['lines'] }),
+]);
 export type ListOrders = z.infer<typeof listOrdersSchema>;
 export type PrepChange = z.infer<typeof prepSchema>;
+export type Undo = z.infer<typeof undoSchema>;
 
 export interface OrderSummary {
   id: string;
@@ -66,6 +86,6 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   vatPence: number;
   paymentStatus: PaymentStatus | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
-  /** Oldest first. `by` is null for the system (checkout). */
-  history: { status: OrderStatus; at: string; by: string | null }[];
+  /** Oldest first. `by` is null for the system (checkout). `undone`: the order went back to this status. */
+  history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];
 }
