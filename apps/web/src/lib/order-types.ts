@@ -12,6 +12,11 @@ export type KitchenLine = {
   prepStatus: PrepStatus;
 };
 export type KitchenOrder = { id: string; reference: string; status: OrderStatus; collectionAt: string; lines: KitchenLine[] };
+/** Takes back one tap. It names the tap, so pressing it twice can't take back anything else. */
+export type Undo =
+  | { step: "accept" }
+  | { step: "complete" }
+  | { step: "prep"; from: "preparing" | "ready"; lines: { id: string; to: "waiting" | "preparing" }[] };
 export type KitchenBoard = {
   now: string;
   location: { id: string; name: string; timeZone: string };
@@ -37,7 +42,7 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount"> & {
   vatPence: number;
   paymentStatus: "pending" | "succeeded" | "failed" | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
-  history: { status: OrderStatus; at: string; by: string | null }[];
+  history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];
 };
 export type StationSetup = {
   stations: { id: string; name: string; isActive: boolean }[];

@@ -2,15 +2,26 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { orderStepAction, type OrderStep } from "@/app/staff/order-actions";
+import { orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
-import { ALL, NO_STATION, stationTabs, tickets, type Ticket } from "@/lib/kitchen-view";
-import { STATUS_LABEL, type KitchenBoard, type PrepStatus } from "@/lib/order-types";
+import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
+import { STATUS_LABEL, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
 import { useKitchenBoard } from "@/lib/use-kitchen-board";
+
+type LastTap = { orderId: string; text: string; undo: Undo };
+/** What a tap did, and how to take it back. */
+function lastTap(order: KitchenOrder, change: OrderStep): LastTap {
+  const did = change.step === "accept" ? "accepted" : change.step === "complete" ? "collected" : change.to === "ready" ? "ready" : "started";
+  return {
+    orderId: order.id,
+    text: `Order ${order.reference}: ${did}`,
+    undo: change.step === "prep" ? undoPrep(order, change.lineIds, change.to) : { step: change.step },
+  };
+}
 
 const PREP_LABEL: Record<PrepStatus, string> = { waiting: "Waiting", preparing: "Cooking", ready: "Ready" };
 
@@ -19,23 +30,29 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
   const { board, offline, signedOut, replace } = useKitchenBoard(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [last, setLast] = useState<LastTap | null>(null);
   const { location, now } = board;
   const tabs = stationTabs(board);
   const view = tickets(board.orders, station);
   const empty = view.fresh.length + view.cooking.length + view.ready.length === 0;
   const unassigned = tabs.find((t) => t.key === NO_STATION);
 
-  async function step(orderId: string, change: OrderStep) {
+  async function send(orderId: string, ask: () => Promise<OrderStepResult>): Promise<OrderStepResult> {
     setBusy(orderId);
     setProblem(null);
-    try {
-      const result = await orderStepAction(orderId, change);
-      if (result.ok) replace(result.order);
-      else setProblem(result.message);
-    } catch {
-      setProblem("No connection. Try again: repeating a step is safe.");
-    }
+    const result = await ask().catch(() => ({ ok: false as const, message: "No connection. Try again: repeating a step is safe." }));
+    if (result.ok) replace(result.order);
+    else setProblem(result.message);
     setBusy(null);
+    return result;
+  }
+  async function step(order: KitchenOrder, change: OrderStep) {
+    const result = await send(order.id, () => orderStepAction(order.id, change));
+    if (result.ok) setLast(lastTap(order, change));
+  }
+  async function takeBack({ orderId, undo }: LastTap) {
+    const result = await send(orderId, () => undoStepAction(orderId, undo));
+    if (result.ok || result.refused) setLast(null); // after a lost connection it stays, to try again
   }
 
   const section = (title: string, list: Ticket[]) =>
@@ -53,7 +70,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
                 timeZone={location.timeZone}
                 busy={busy === ticket.order.id}
                 disabled={busy !== null || signedOut}
-                onStep={(change) => step(ticket.order.id, change)}
+                onStep={(change) => step(ticket.order, change)}
               />
             </li>
           ))}
@@ -112,6 +129,18 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
       {section("New", view.fresh)}
       {section("Cooking", view.cooking)}
       {section("Ready to collect", view.ready)}
+
+      {/* At the bottom, so it never moves the orders under someone's finger. Always there, so changes are announced. */}
+      <div role="status" className="sticky bottom-2 z-10">
+        {last && !signedOut && (
+          <div className="flex items-center justify-between gap-3 rounded-md border border-border-strong bg-surface py-2 pl-4 pr-2 shadow-raised">
+            <p className="text-lg font-semibold text-ink">{last.text}</p>
+            <Button size="lg" variant="secondary" loading={busy === last.orderId} loadingLabel="Saving…" disabled={busy !== null} aria-label={`Undo. ${last.text}`} onClick={() => takeBack(last)}>
+              Undo
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

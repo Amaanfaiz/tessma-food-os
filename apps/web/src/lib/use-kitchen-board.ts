@@ -47,13 +47,15 @@ export function useKitchenBoard(initial: KitchenBoard) {
     };
   }, [locationId, signedOut]);
 
-  /** Shows the result of a tap at once, without waiting for the next refresh. */
+  /** Shows the result of a tap at once, without waiting for the next refresh. An undone "Collected" comes back. */
   const replace = useCallback((order: KitchenOrder) => {
     changes.current += 1;
-    setBoard((b) => ({
-      ...b,
-      orders: order.status === "completed" ? b.orders.filter((o) => o.id !== order.id) : b.orders.map((o) => (o.id === order.id ? order : o)),
-    }));
+    setBoard((b) => {
+      const others = b.orders.filter((o) => o.id !== order.id);
+      // Same order as the API: what is due first. Both values sort as text.
+      const key = (o: KitchenOrder) => `${o.collectionAt} ${o.id}`;
+      return { ...b, orders: order.status === "completed" ? others : [...others, order].sort((x, y) => (key(x) < key(y) ? -1 : 1)) };
+    });
   }, []);
 
   return { board, offline, signedOut, replace };

@@ -98,6 +98,9 @@ Staff: `GET /v1/locations/:locationId/collection-settings` (any role), `PUT` (ad
   `POST /v1/orders/:orderId/accept`, `.../prep` with `{ lineIds, to: "preparing" | "ready" }`,
   `.../complete`. They answer 200 with the order, also when the step was already done; a step that
   isn't allowed yet is a 409 `conflict`.
+- Undo: `POST /v1/orders/:orderId/undo` with `{ step: "accept" }`, `{ step: "complete" }` or
+  `{ step: "prep", from: "preparing" | "ready", lines: [{ id, to: "waiting" | "preparing" }] }`. Already
+  undone → 200; the order has moved on → 409. In an order's `history`, `undone: true` marks a step back.
 
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown

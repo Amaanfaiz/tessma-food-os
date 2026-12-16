@@ -215,6 +215,114 @@ describe('stations, order management and kitchen display (e2e)', () => {
       await as(admin).patch(`/v1/stations/${ids.grill}`, { isActive: true }).expect(200);
     });
 
+    describe('undo', () => {
+      const prep = (to: string, ...lineIds: string[]) => ({ lineIds, to });
+      const back = (from: string, ...lines: { id: string; to: string }[]) => ({ step: 'prep', from, lines });
+      const undo = (order: { path: (s: string) => string }, body: object, status = 200) =>
+        as(kitchen).post(order.path('undo'), body).expect(status);
+
+      it('takes back each kind of tap, and the history says so', async () => {
+        const order = await placeOrder();
+        const [burger, wings] = [order.line('burger'), order.line('wings')];
+        await as(kitchen).post(order.path('accept')).expect(200);
+        expect((await undo(order, { step: 'accept' })).body.data.status).toBe('placed');
+        await as(kitchen).post(order.path('accept')).expect(200);
+
+        await as(kitchen).post(order.path('prep'), prep('preparing', burger)).expect(200);
+        expect((await undo(order, back('preparing', { id: burger, to: 'waiting' }))).body.data.status).toBe('accepted');
+
+        // One tap made both ready from different states: each goes back to its own.
+        await as(kitchen).post(order.path('prep'), prep('preparing', burger)).expect(200);
+        await as(kitchen).post(order.path('prep'), prep('ready', burger, wings)).expect(200);
+        const res = await undo(order, back('ready', { id: burger, to: 'preparing' }, { id: wings, to: 'waiting' }));
+        expect(res.body.data.status).toBe('preparing');
+        expect(Object.fromEntries(res.body.data.lines.map((l: { name: string; prepStatus: string }) => [l.name, l.prepStatus]))).toEqual({
+          burger: 'preparing',
+          wings: 'waiting',
+        });
+
+        await as(kitchen).post(order.path('prep'), prep('ready', burger, wings)).expect(200);
+        await as(kitchen).post(order.path('complete')).expect(200);
+        expect((await undo(order, { step: 'complete' })).body.data.status).toBe('ready');
+        expect((await board()).orders.some((o: { id: string }) => o.id === order.id)).toBe(true);
+
+        const { history } = (await as(kitchen).get(`/v1/orders/${order.id}`).expect(200)).body.data;
+        expect(history.filter((h: { undone: boolean }) => h.undone).map((h: { status: string; by: string }) => [h.status, h.by])).toEqual([
+          ['placed', 'Test kitchen'],
+          ['accepted', 'Test kitchen'],
+          ['preparing', 'Test kitchen'],
+          ['ready', 'Test kitchen'],
+        ]);
+        expect(await prisma.auditEvent.count({ where: { entityId: order.id, action: { startsWith: 'order.undo_' } } })).toBe(4);
+      });
+
+      it('pressed several times at once, it takes back one step only', async () => {
+        const order = await placeOrder(['burger']);
+        const id = order.line('burger');
+        await as(kitchen).post(order.path('accept')).expect(200);
+        await as(kitchen).post(order.path('prep'), prep('preparing', id)).expect(200);
+        await as(kitchen).post(order.path('prep'), prep('ready', id)).expect(200);
+        await Promise.all(Array.from({ length: 5 }, () => undo(order, back('ready', { id, to: 'preparing' }))));
+        expect(await statusOf(order.id)).toBe('preparing');
+        expect(await prisma.auditEvent.count({ where: { entityId: order.id, action: 'order.undo_prep' } })).toBe(1);
+      });
+
+      it("never takes back another station's work, or a step the order has passed", async () => {
+        const order = await placeOrder();
+        const [burger, wings] = [order.line('burger'), order.line('wings')];
+        await as(kitchen).post(order.path('accept')).expect(200);
+        await as(kitchen).post(order.path('prep'), prep('preparing', burger)).expect(200);
+        await undo(order, { step: 'accept' }, 409); // cooking has started
+        await as(kitchen).post(order.path('prep'), prep('ready', burger)).expect(200);
+        await undo(order, back('preparing', { id: burger, to: 'waiting' }), 409); // it is ready by now
+        await as(kitchen).post(order.path('prep'), prep('ready', wings)).expect(200);
+        await undo(order, back('ready', { id: wings, to: 'waiting' }));
+        const { lines } = (await as(kitchen).get(`/v1/orders/${order.id}`).expect(200)).body.data;
+        expect(lines.find((l: { id: string }) => l.id === burger).prepStatus).toBe('ready');
+
+        await as(kitchen).post(order.path('prep'), prep('ready', wings)).expect(200);
+        await as(kitchen).post(order.path('complete')).expect(200);
+        await undo(order, back('ready', { id: wings, to: 'waiting' }), 409); // handed over
+        expect(await statusOf(order.id)).toBe('completed');
+      });
+
+      it('an order handed over long ago stays handed over', async () => {
+        const order = await placeOrder(['burger']);
+        await as(kitchen).post(order.path('accept')).expect(200);
+        await as(kitchen).post(order.path('prep'), prep('ready', order.line('burger'))).expect(200);
+        await as(kitchen).post(order.path('complete')).expect(200);
+        const collected = (createdAt: string) =>
+          prisma.orderStatusEvent.updateMany({ where: { orderId: order.id, toStatus: 'completed' }, data: { createdAt: new Date(createdAt) } });
+        await collected('2026-12-15T11:44:00Z'); // 16 minutes before the test's "now"
+        await undo(order, { step: 'complete' }, 409);
+        await collected('2026-12-15T11:46:00Z');
+        await undo(order, { step: 'complete' });
+      });
+
+      it('refuses bad input, other orders’ dishes, other tenants and signed-out callers', async () => {
+        const order = await placeOrder(['burger']);
+        const other = await placeOrder(['wings']);
+        const id = order.line('burger');
+        await as(kitchen).post(order.path('accept')).expect(200);
+        for (const body of [
+          {},
+          { step: 'place' },
+          back('ready'),
+          back('preparing', { id, to: 'preparing' }),
+          back('ready', { id, to: 'ready' }),
+          back('ready', { id, to: 'waiting' }, { id, to: 'preparing' }),
+        ]) {
+          await undo(order, body, 400);
+        }
+        await undo(order, back('ready', { id: other.line('wings'), to: 'waiting' }), 404);
+        await as(adminB).post(order.path('undo'), { step: 'accept' }).expect(404);
+        await as(null).post(order.path('undo'), { step: 'accept' }).expect(401);
+        expect(await statusOf(order.id)).toBe('accepted');
+        // A declined order was never in the kitchen.
+        await undo(await placeOrder(['burger'], undefined, 'test_decline'), { step: 'accept' }, 409);
+      });
+    });
+
     it('refuses bad input and dishes of another order', async () => {
       const order = await placeOrder(['burger']);
       const other = await placeOrder(['wings']);

@@ -20,6 +20,11 @@ goes to the right station (AC-02) and shows within two seconds (AC-06).
   order follows: preparing at the first dish started, ready at the last dish ready.
 - **Safe to repeat**: each step locks the order row, and a step already done answers 200 without
   changing anything. Double taps, two screens and two stations finishing together are all safe.
+- **A wrong tap can be undone** (added 16 Dec 2026). The display offers Undo for the last tap made on
+  that screen. The request names the tap and what each dish was before it, not "the last step", so
+  pressing it twice takes back one step only, and one station can't undo another's work. If the order
+  has moved on, it is refused (409). "Collected" can be undone for 15 minutes. The history keeps both
+  the step and the undo.
 - **Any signed-in role may move orders along.** This is the exception to "writes are admin only":
   it is the kitchen's job. Each change records who did it, in the order's history and the audit log.
 - **Asking, not pushing**: the display asks for the whole board one second after the last answer, so
@@ -32,7 +37,9 @@ goes to the right station (AC-02) and shows within two seconds (AC-06).
 
 ## Known limits
 - **No cancelling or refusing an order**: the customer has paid, so it needs refunds, which need a real
-  payment provider. No undo of a wrong tap either.
+  payment provider.
 - Staff aren't tied to a location: any member of staff can open any kitchen of their business.
+- Only the last tap on a screen can be undone, and reloading the screen forgets it. The customer may
+  already have seen "Ready to collect"; their page corrects itself.
 - The display makes no sound. Staff have to look at it.
 - With many screens, or a need for faster updates, the board should be pushed (server-sent events).

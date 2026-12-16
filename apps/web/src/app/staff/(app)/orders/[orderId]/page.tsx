@@ -55,7 +55,10 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
             {order.history.map((h, i) => (
               <li key={i} className="flex justify-between gap-4">
                 <span>
-                  <span className="font-medium">{STATUS_LABEL[h.status].label}</span>
+                  <span className="font-medium">
+                    {h.undone && "Undone: back to "}
+                    {STATUS_LABEL[h.status].label}
+                  </span>
                   <span className="text-ink-muted"> · {h.by ?? "Checkout"}</span>
                 </span>
                 <span className="text-right text-sm text-ink-muted">{when(h.at)}</span>

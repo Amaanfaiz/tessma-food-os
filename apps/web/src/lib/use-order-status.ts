@@ -6,16 +6,18 @@ import type { OrderStatus } from "./storefront-types";
 /** Slower than the kitchen's one second: many customers may wait at once, and minutes matter here, not seconds. */
 export const STATUS_REFRESH_MS = 5000;
 
-const FINAL: OrderStatus[] = ["completed", "cancelled"];
+/** The kitchen can still take back a wrong "Collected", so the page keeps looking, but less often. */
+export const COLLECTED_REFRESH_MS = 30_000;
 
 /**
- * Keeps one order's status up to date. It stops once nothing can change any more, and rests while the
- * page is out of sight (a phone in a pocket), asking again as soon as the customer looks.
+ * Keeps one order's status up to date. It slows down once the order is collected, stops if it
+ * is cancelled, and rests while the page is out of sight (a phone in a pocket), asking again as soon as the customer looks.
  */
 export function useOrderStatus(locationSlug: string, orderId: string, initial: OrderStatus) {
   const [status, setStatus] = useState(initial);
   const [offline, setOffline] = useState(false);
-  const finished = FINAL.includes(status);
+  const finished = status === "cancelled";
+  const pause = status === "completed" ? COLLECTED_REFRESH_MS : STATUS_REFRESH_MS;
 
   useEffect(() => {
     if (finished) return;
@@ -38,16 +40,16 @@ export function useOrderStatus(locationSlug: string, orderId: string, initial: O
         if (!stopped) setOffline(true);
       }
       asking = false;
-      if (!stopped) timer = setTimeout(ask, STATUS_REFRESH_MS); // after the answer, so slow ones never pile up
+      if (!stopped) timer = setTimeout(ask, pause); // after the answer, so slow ones never pile up
     };
-    timer = setTimeout(ask, STATUS_REFRESH_MS);
+    timer = setTimeout(ask, pause);
     document.addEventListener("visibilitychange", ask);
     return () => {
       stopped = true;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", ask);
     };
-  }, [locationSlug, orderId, finished]);
+  }, [locationSlug, orderId, finished, pause]);
 
-  return { status, offline, finished };
+  return { status, offline, finished: finished || status === "completed" };
 }

@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderStatus } from "@/lib/storefront-types";
-import { STATUS_REFRESH_MS } from "@/lib/use-order-status";
+import { COLLECTED_REFRESH_MS, STATUS_REFRESH_MS } from "@/lib/use-order-status";
 import { OrderStatusHeader } from "./OrderStatusHeader";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -36,13 +36,23 @@ describe("OrderStatusHeader", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/order/town/orders/order-1/status");
   });
 
-  it("stops asking once the order is collected", async () => {
-    fetchMock.mockResolvedValueOnce(answer("completed"));
+  it("asks less often once collected, and notices when the kitchen takes that back", async () => {
+    fetchMock.mockResolvedValueOnce(answer("completed")).mockResolvedValueOnce(answer("ready"));
     show("ready");
     await wait();
     expect(title()).toBe("Collected");
+    expect(screen.queryByText("This page updates by itself.")).toBeNull();
     await wait();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(COLLECTED_REFRESH_MS));
+    expect(title()).toBe("Ready to collect");
+  });
+
+  it("stops asking once the order is cancelled", async () => {
+    fetchMock.mockResolvedValueOnce(answer("cancelled"));
+    show("pending_payment");
     await wait();
+    await act(() => vi.advanceTimersByTimeAsync(COLLECTED_REFRESH_MS * 3));
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
