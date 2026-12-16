@@ -18,7 +18,6 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 ## Should come soon
 | # | Item | Why |
 |---|---|---|
-| 11 | Undo a wrong tap on the kitchen display | A wrong "Ready" can't be taken back |
 | 12 | Sound for new orders | Staff have to look at the screen |
 | 13 | Limit the orders per collection time | A busy slot can be overbooked |
 | 14 | Automated browser test of the whole journey | API and screens are only checked together by hand |
