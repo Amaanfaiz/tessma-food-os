@@ -1,4 +1,4 @@
-import type { KitchenBoard, KitchenLine, KitchenOrder } from "./order-types";
+import type { KitchenBoard, KitchenLine, KitchenOrder, Undo } from "./order-types";
 
 /** What one kitchen screen shows: a station's id, every dish, or the dishes nobody has been given. */
 export const ALL = "all";
@@ -32,4 +32,12 @@ export function stationTabs(board: KitchenBoard): StationTab[] {
   const tabs = [{ key: ALL, name: "All" }, ...board.stations.map((s) => ({ key: s.id, name: s.name }))].map((t) => ({ ...t, count: count(t.key) }));
   const lost = count(NO_STATION);
   return lost > 0 ? [...tabs, { key: NO_STATION, name: "No station", count: lost }] : tabs;
+}
+
+/** How to take back a "Start" or "Ready" tap: each dish returns to what it was in `before`, the order as it was tapped. */
+export function undoPrep(before: KitchenOrder, lineIds: string[], from: "preparing" | "ready"): Undo {
+  const lines = before.lines.flatMap(({ id, prepStatus }) =>
+    lineIds.includes(id) && prepStatus !== "ready" && prepStatus !== from ? [{ id, to: prepStatus }] : [],
+  );
+  return { step: "prep", from, lines };
 }

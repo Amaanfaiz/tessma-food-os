@@ -3,24 +3,30 @@
 import { refresh } from "next/cache";
 import { apiRequest } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
-import type { KitchenOrder } from "@/lib/order-types";
+import type { KitchenOrder, Undo } from "@/lib/order-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
 export type OrderStep = { step: "accept" } | { step: "complete" } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
-export type OrderStepResult = { ok: true; order: KitchenOrder } | { ok: false; message: string };
+/** `refused`: the order has moved on, so asking again won't help. */
+export type OrderStepResult = { ok: true; order: KitchenOrder } | { ok: false; message: string; refused?: boolean };
 
 /** Moves an order along. Any signed-in role may; the API checks the order's state and tenant (ADR 0006). */
 export async function orderStepAction(orderId: string, change: OrderStep): Promise<OrderStepResult> {
   const token = await tokenOrSignIn();
   if (change.step !== "accept" && change.step !== "complete" && change.step !== "prep") return { ok: false, message: "Unknown step." };
-  const result = await apiRequest<KitchenOrder>(`/v1/orders/${encodeURIComponent(orderId)}/${change.step}`, {
-    method: "POST",
-    token,
-    body: change.step === "prep" ? { lineIds: change.lineIds, to: change.to } : undefined,
-  });
+  return send(token, orderId, change.step, change.step === "prep" ? { lineIds: change.lineIds, to: change.to } : undefined);
+}
+
+/** Takes back a wrong tap. The API refuses if the order has moved on since. */
+export async function undoStepAction(orderId: string, undo: Undo): Promise<OrderStepResult> {
+  return send(await tokenOrSignIn(), orderId, "undo", undo);
+}
+
+async function send(token: string, orderId: string, path: string, body?: object): Promise<OrderStepResult> {
+  const result = await apiRequest<KitchenOrder>(`/v1/orders/${encodeURIComponent(orderId)}/${path}`, { method: "POST", token, body });
   if (result.ok) return { ok: true, order: result.data };
   if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
-  return { ok: false, message: result.status === 0 ? "No connection. Try again: repeating a step is safe." : result.message };
+  return { ok: false, message: result.status === 0 ? "No connection. Try again: repeating a step is safe." : result.message, refused: result.status === 409 };
 }
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
