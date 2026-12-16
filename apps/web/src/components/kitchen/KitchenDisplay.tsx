@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -9,6 +9,7 @@ import { cx } from "@/components/ui/cx";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
+import { ringNewOrder, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
 import { STATUS_LABEL, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
 import { useKitchenBoard } from "@/lib/use-kitchen-board";
 
@@ -31,11 +32,20 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [last, setLast] = useState<LastTap | null>(null);
+  const sound = useKitchenSound();
   const { location, now } = board;
   const tabs = stationTabs(board);
   const view = tickets(board.orders, station);
   const empty = view.fresh.length + view.cooking.length + view.ready.length === 0;
   const unassigned = tabs.find((t) => t.key === NO_STATION);
+
+  // Rings for orders this screen hasn't had before, if there is something in them for this station.
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = new Set([...(before ?? []), ...board.orders.map((o) => o.id)]);
+    if (before && tickets(board.orders, station).fresh.some((t) => !before.has(t.order.id))) ringNewOrder();
+  }, [board, station]);
 
   async function send(orderId: string, ask: () => Promise<OrderStepResult>): Promise<OrderStepResult> {
     setBusy(orderId);
@@ -80,6 +90,15 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
 
   return (
     <div className="flex flex-col gap-6">
+      {/* One row of fixed height: the message going away must not move the orders under someone's finger. */}
+      <div className="flex min-h-12 items-center justify-between gap-3">
+        <p className={cx("text-ink", sound === "blocked" ? "text-sm font-semibold" : "sr-only")} role="status">
+          {sound === "blocked" && "Sound paused. Tap anywhere."}
+        </p>
+        <Button size="lg" variant="secondary" className="ml-auto shrink-0" onClick={() => setKitchenSound(sound !== "on")}>
+          {sound === "on" ? "Sound: on" : sound === "off" ? "Sound: off" : "Start the sound"}
+        </Button>
+      </div>
       <nav aria-label="Stations">
         <ul className="flex flex-wrap gap-2">
           {tabs.map((t) => (

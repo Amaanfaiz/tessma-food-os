@@ -32,6 +32,9 @@ goes to the right station (AC-02) and shows within two seconds (AC-06).
   and was too slow: 3.6 seconds. With one second, eight orders took 0.2 to 1.1 seconds.) It is simple,
   recovers by itself, and is enough for a few screens. If the connection drops, the last orders stay on
   screen with a warning.
+- **A chime for new orders** (added 16 Dec 2026), off until someone turns it on. Each station's screen
+  rings only for its own dishes. The browser makes the sound itself, so there is no sound file. Browsers
+  block sound until someone taps the page, so after a reload the display says the sound is paused.
 - **Privacy**: the board has no customer name or phone, because it hangs on a wall. Staff see both on
   the order's own page.
 
@@ -41,5 +44,5 @@ goes to the right station (AC-02) and shows within two seconds (AC-06).
 - Staff aren't tied to a location: any member of staff can open any kitchen of their business.
 - Only the last tap on a screen can be undone, and reloading the screen forgets it. The customer may
   already have seen "Ready to collect"; their page corrects itself.
-- The display makes no sound. Staff have to look at it.
+- The chime plays once per order. It doesn't repeat until someone accepts.
 - With many screens, or a need for faster updates, the board should be pushed (server-sent events).

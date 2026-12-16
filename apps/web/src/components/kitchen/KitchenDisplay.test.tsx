@@ -115,6 +115,90 @@ describe("KitchenDisplay", () => {
     });
   });
 
+  describe("new-order sound", () => {
+    const notes = vi.fn();
+    const param = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+    class FakeAudio {
+      state = "suspended";
+      currentTime = 0;
+      destination = {};
+      onstatechange: (() => void) | null = null;
+      async resume() {
+        this.state = "running";
+      }
+      createGain = () => ({ gain: param, connect: (to: unknown) => to });
+      createOscillator = () => ({ frequency: { value: 0 }, connect: (to: unknown) => to, start: notes, stop: vi.fn() });
+    }
+    const CHIME = 4; // notes in one chime
+    let KitchenDisplay: typeof import("./KitchenDisplay").KitchenDisplay;
+    const tap = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+    const grill = { lines: [{ ...order("X").lines[0], id: "g1", stationId: "grill" }] };
+
+    beforeEach(async () => {
+      vi.stubGlobal("AudioContext", FakeAudio);
+      localStorage.clear();
+      notes.mockReset();
+      vi.resetModules(); // each test is a freshly loaded page: no sound allowed yet
+      ({ KitchenDisplay } = await import("./KitchenDisplay"));
+    });
+
+    it("is off until someone turns it on, which plays it once", async () => {
+      fetchMock.mockResolvedValue(answer(board(order("AAA111"))));
+      render(<KitchenDisplay initial={board()} station="all" />);
+      await refresh();
+      expect(screen.getByText("AAA111")).toBeTruthy();
+      expect(notes).not.toHaveBeenCalled();
+      await tap("Sound: off");
+      expect(notes).toHaveBeenCalledTimes(CHIME);
+      await tap("Sound: on");
+      expect(screen.getByRole("button", { name: "Sound: off" })).toBeTruthy();
+      expect(notes).toHaveBeenCalledTimes(CHIME);
+    });
+
+    it("rings once per new order, and not for orders that were already there", async () => {
+      fetchMock.mockImplementation(async () => answer(board(order("AAA111"))));
+      render(<KitchenDisplay initial={board(order("AAA111"))} station="all" />);
+      await tap("Sound: off");
+      notes.mockReset();
+      await refresh();
+      expect(notes).not.toHaveBeenCalled();
+      fetchMock.mockImplementation(async () => answer(board(order("AAA111"), order("BBB222"))));
+      await refresh();
+      await refresh();
+      expect(notes).toHaveBeenCalledTimes(CHIME);
+    });
+
+    it("a station's screen rings only for its own dishes", async () => {
+      render(<KitchenDisplay initial={board()} station="fryer" />);
+      await tap("Sound: off");
+      notes.mockReset();
+      fetchMock.mockImplementation(async () => answer(board(order("AAA111", grill))));
+      await refresh();
+      expect(notes).not.toHaveBeenCalled();
+      fetchMock.mockImplementation(async () => answer(board(order("AAA111", grill), order("BBB222"))));
+      await refresh();
+      expect(notes).toHaveBeenCalledTimes(CHIME);
+    });
+
+    it("after a reload it says the sound is paused until the first tap", async () => {
+      localStorage.setItem("tessma.kitchen-sound.v1", "on");
+      fetchMock.mockImplementation(async () => answer(board()));
+      render(<KitchenDisplay initial={board()} station="all" />);
+      expect(screen.getByText(/Sound paused/)).toBeTruthy();
+      await act(async () => void fireEvent.click(document.body));
+      expect(screen.queryByText(/Sound paused/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Sound: on" })).toBeTruthy();
+    });
+
+    it("goes back to off on a device that can't play sound", async () => {
+      vi.stubGlobal("AudioContext", undefined);
+      render(<KitchenDisplay initial={board()} station="all" />);
+      await tap("Sound: off");
+      expect(screen.getByRole("button", { name: "Sound: off" })).toBeTruthy();
+      expect(screen.queryByText(/Sound paused/)).toBeNull();
+    });
+  });
+
   it("marks late orders, but not ones that are ready", () => {
     const past = { collectionAt: "2026-12-15T11:30:00.000Z" };
     render(<KitchenDisplay initial={board(order("AAA111", past), order("BBB222", { ...past, status: "ready" }), order("CCC333"))} station="all" />);
