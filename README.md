@@ -52,5 +52,10 @@ Design system: http://localhost:3000/design · storefront design: http://localho
 ## Checks
 
 ```bash
-npm run check   # lint, typecheck, unit + e2e tests (needs db:up), build (same as CI)
+npm run check   # lint, typecheck, unit + e2e tests (needs db:up), build, browser test (same as CI)
 ```
+
+The browser test (`npm run test:browser`, after `npm run build`) clicks through [the demo](docs/demo.md) in
+the Google Chrome installed on your computer. It starts its own servers on ports 3100 and 4100 with the test
+database, so your development data isn't touched. If it fails, `npx playwright show-trace <trace.zip>`
+replays it step by step (the output names the file). Stop `npm run dev:web` before a build.

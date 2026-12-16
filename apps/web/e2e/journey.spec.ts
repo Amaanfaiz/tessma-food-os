@@ -1,0 +1,150 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+/**
+ * The demo (docs/demo.md) in a real browser: a customer and the kitchen, each in their own window.
+ * Prices and dishes are the synthetic seed data. Rules and edge cases are tested in the API and
+ * component tests; this one proves that the screens and the API work together.
+ */
+const password = (name: string) => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is set by playwright.config.ts.`);
+  return value;
+};
+
+/** Visible text only: Next.js keeps the pages before this one in the document, hidden. */
+const text = (page: Page, value: string | RegExp) => page.getByText(value).filter({ visible: true });
+
+/** A separate window with its own cookies and basket. */
+async function openWindow(browser: Browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  return { page, problems };
+}
+
+async function signIn(page: Page, email: string, secret: string) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(secret);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+test("a customer orders from two brands and the kitchen cooks it", async ({ browser }) => {
+  const { page: staff, problems: staffProblems } = await openWindow(browser);
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  const stations = staff.getByRole("navigation", { name: "Stations" });
+  const basket = customer.getByRole("link", { name: /View basket/ });
+  let reference = "";
+  const ticket = () => staff.getByRole("article", { name: `Order ${reference}` });
+
+  await test.step("staff sign in and open the kitchen", async () => {
+    await staff.goto("/staff/kitchen"); // signed out: sent to the sign-in page
+    await expect(staff.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+    await signIn(staff, "admin@tessma.example.test", "not-the-right-password");
+    await expect(text(staff, "Email or password is incorrect.")).toBeVisible();
+    await signIn(staff, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await expect(staff.getByRole("heading", { name: /^Hello/ })).toBeVisible();
+    await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+    await expect(text(staff, "Nothing to cook right now")).toBeVisible();
+  });
+
+  await test.step("the customer fills one basket from two brands", async () => {
+    await customer.goto("/order");
+    await customer.getByRole("link", { name: /Altrincham/ }).click();
+    await customer.getByRole("link", { name: /BUNMOB/ }).click();
+    await customer.getByRole("button", { name: "Add Classic Smash Burger" }).click();
+    const options = customer.getByRole("dialog");
+    await expect(options.getByText(/Contains:.*Milk/)).toBeVisible();
+    await options.getByLabel(/Bacon/).check();
+    await options.getByRole("button", { name: /^Add 1/ }).click();
+    await expect(basket).toContainText("1 item");
+    await customer.getByRole("link", { name: "BIRYANISM" }).click();
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
+    await options.getByRole("button", { name: /^Add 1/ }).click();
+    await expect(basket).toContainText("2 items");
+    await basket.click();
+    await expect(text(customer, "£19.40")).toBeVisible();
+    await customer.getByRole("link", { name: "Go to checkout" }).click();
+  });
+
+  const placeOrder = customer.getByRole("button", { name: /^Place order/ });
+  await test.step("a declined payment orders nothing and keeps the basket", async () => {
+    await customer.getByLabel("Name").fill("Demo Customer");
+    await customer.getByLabel("Phone number").fill("07700 900123");
+    await customer.getByLabel("Decline the payment").check();
+    await placeOrder.click();
+    await expect(text(customer, /The payment didn’t go through/)).toBeVisible();
+    await expect(text(customer, "1 × Chicken Dum Biryani")).toBeVisible();
+    await expect(text(staff, "Nothing to cook right now")).toBeVisible();
+  });
+
+  await test.step("an approved payment reaches the kitchen by itself", async () => {
+    await customer.getByLabel("Approve the payment").check();
+    await placeOrder.click();
+    await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
+    await expect(ticket()).toContainText("Classic Smash Burger");
+    await expect(ticket()).toContainText("Bacon");
+    await expect(ticket()).toContainText("Chicken Dum Biryani");
+    await expect(text(staff, "Demo Customer")).toHaveCount(0); // no names on the wall
+  });
+
+  await test.step("each station cooks its own dish, and a wrong tap is undone", async () => {
+    await ticket().getByRole("button", { name: /^Accept/ }).click();
+    await expect(customer.getByRole("heading", { name: "Order accepted" })).toBeVisible();
+
+    await stations.getByRole("link", { name: /^Grill/ }).click();
+    await expect(ticket()).not.toContainText("Chicken Dum Biryani");
+    await ticket().getByRole("button", { name: /^Start/ }).click();
+    await ticket().getByRole("button", { name: /^Ready/ }).click();
+    await expect(ticket()).toHaveCount(0); // nothing left for the grill
+    await expect(customer.getByRole("heading", { name: "Being prepared" })).toBeVisible();
+
+    await stations.getByRole("link", { name: /^Rice/ }).click();
+    await expect(ticket()).not.toContainText("Classic Smash Burger");
+    await ticket().getByRole("button", { name: /^Ready/ }).click();
+    await expect(ticket()).toHaveCount(0);
+    await staff.getByRole("button", { name: /^Undo/ }).click();
+    await ticket().getByRole("button", { name: /^Ready/ }).click();
+    await expect(ticket()).toHaveCount(0);
+  });
+
+  await test.step("the customer sees it is ready without reloading, and collects it", async () => {
+    await expect(customer.getByRole("heading", { name: "Ready to collect" })).toBeVisible();
+    await stations.getByRole("link", { name: /^All/ }).click();
+    await ticket().getByRole("button", { name: /^Collected/ }).click();
+    await expect(ticket()).toHaveCount(0);
+    await expect(customer.getByRole("heading", { name: "Collected" })).toBeVisible();
+
+    await staff.getByRole("link", { name: "Orders", exact: true }).click();
+    await staff.getByRole("link", { name: "Collected and cancelled" }).click();
+    await staff.getByRole("link", { name: reference }).click();
+    await expect(text(staff, "Undone: back to Preparing")).toBeVisible();
+    await expect(text(staff, "Demo Customer")).toBeVisible();
+  });
+
+  await test.step("a dish marked sold out can't be ordered", async () => {
+    await staff.getByRole("link", { name: "Brands", exact: true }).click();
+    await staff.getByRole("link", { name: /BUNMOB/ }).first().click();
+    await staff.getByRole("link", { name: /menu/i }).first().click();
+    await staff.getByRole("button", { name: "Mark Skin-on Fries sold out" }).click();
+    await expect(staff.getByRole("button", { name: "Make Skin-on Fries available" })).toBeVisible();
+    await customer.goto("/order/altrincham/bunmob");
+    await expect(customer.getByRole("button", { name: "Add Loaded Fries" })).toBeVisible();
+    await expect(customer.getByRole("button", { name: "Add Skin-on Fries" })).toHaveCount(0);
+  });
+
+  expect([...staffProblems, ...customerProblems]).toEqual([]);
+});
+
+test("kitchen staff can run the kitchen but not change the menu", async ({ page }) => {
+  await page.goto("/staff/sign-in");
+  await signIn(page, "kitchen@tessma.example.test", password("BROWSER_TEST_KITCHEN_PASSWORD"));
+  await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
+  await page.getByRole("link", { name: "Kitchen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Altrincham Kitchen" })).toBeVisible();
+  await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
+  await expect(page.getByRole("heading", { name: /BUNMOB/ })).toBeVisible();
+  await expect(text(page, "Classic Smash Burger")).toBeVisible();
+  await expect(page.getByRole("button", { name: /sold out/ })).toHaveCount(0);
+});

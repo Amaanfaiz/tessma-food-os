@@ -19,6 +19,7 @@ FITSOL Engineering Academy trainee. Requirements: `docs/requirements/phase-1.md`
 - `npm run db:migrate` (`prisma migrate dev`), `npm run db:seed`: schema changes and synthetic data
 - `npm run dev:api` (http://localhost:4000, docs at /docs) and `npm run dev:web` (http://localhost:3000)
 - `npm run lint` / `npm run typecheck` / `npm test` / `npm run build`
+- `npm run test:browser`: the demo in real Chrome, on the built apps and the test database (`apps/web/e2e`)
 - `npm run check`: all of the above. Run it before saying a change is done and report the real output.
 
 ## Rules
