@@ -2,25 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { OrderStatusHeader } from "@/components/storefront/OrderStatusHeader";
 import { Card } from "@/components/ui/Card";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { getCustomerOrder } from "@/lib/storefront";
-import type { OrderStatus } from "@/lib/storefront-types";
 
 // The address is the only key to this page: keep it out of search engines and other sites' logs.
 export const metadata: Metadata = { title: "Your order", robots: { index: false }, referrer: "no-referrer" };
-
-const STATUS: Record<OrderStatus, { title: string; text: string }> = {
-  pending_payment: { title: "Waiting for payment", text: "We haven’t confirmed the payment yet." },
-  placed: { title: "Order placed", text: "The kitchen has your order." },
-  accepted: { title: "Order accepted", text: "The kitchen has accepted your order." },
-  preparing: { title: "Being prepared", text: "The kitchen is cooking your order." },
-  ready: { title: "Ready to collect", text: "Your order is ready." },
-  completed: { title: "Collected", text: "Enjoy your meal." },
-  cancelled: { title: "Order cancelled", text: "This order won’t be cooked." },
-};
 
 export default function OrderPage({ params }: PageProps<"/order/[locationSlug]/orders/[orderId]">) {
   return (
@@ -35,13 +25,9 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
   const order = await getCustomerOrder(orderId);
   if (!order || order.location.slug !== locationSlug) notFound();
   const { location } = order;
-  const status = STATUS[order.status];
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold text-ink">{status.title}</h1>
-        <p className="text-ink-muted">{status.text}</p>
-      </header>
+      <OrderStatusHeader key={order.id} locationSlug={location.slug} orderId={order.id} initial={order.status} />
       <Card className="flex flex-col gap-4">
         <div>
           <p className="text-sm text-ink-muted">Say this code when you collect</p>
