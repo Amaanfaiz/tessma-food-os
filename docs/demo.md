@@ -13,7 +13,8 @@ station. All data is made up and no money moves.
    development, and this also proves that everything works.
 6. Close other heavy programs: they slow the demo down a lot.
 
-Put the two windows side by side.
+Put the two windows side by side. In the kitchen, press **Sound: off** once to turn the chime on, and
+check that your computer's volume is up.
 
 ## The demo
 | # | Window | Do | Say |
@@ -23,7 +24,7 @@ Put the two windows side by side.
 | 3 | A | Choose BIRYANISM, add a Chicken Dum Biryani, open the basket | "Two brands, one basket. The server works out every price and the VAT." |
 | 4 | A | Checkout: name `Demo Customer`, phone `07700 900123` (reserved for fiction), pick a time | "Times follow the kitchen's opening hours." |
 | 5 | A | Choose **Decline the payment**, place the order | "Nothing was ordered, and the basket is still there. The kitchen saw nothing." |
-| 6 | A | Choose **Approve the payment**, place the order | "Watch the kitchen." The order appears within about two seconds |
+| 6 | A | Choose **Approve the payment**, place the order | "Watch the kitchen, and listen." The order appears within about two seconds, with a chime |
 | 7 | B | **Accept**. Open **Grill**: only the burger. **Start**, **Ready** | "Each station sees only its own dishes." |
 | 8 | B | Open **Rice**: **Ready**. Then **Undo**, and **Ready** again. Open **All**: the order is under "Ready to collect" | "A wrong tap can be taken back. The order is ready when its last dish is." |
 | 9 | A | Wait about five seconds: the page changes to "Ready to collect" by itself | "The customer says this code at the counter." |
