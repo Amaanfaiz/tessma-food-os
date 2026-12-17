@@ -22,6 +22,8 @@ automated tests named here pass in `npm run check` (CI runs the same steps), wit
   component tests beside their components in `apps/web/src/components`.
 - `journey.e2e-spec.ts` is the whole story in one test: an admin sets up an empty kitchen, a customer
   orders from two brands, the kitchen cooks it and hands it over.
+- Added 16 Dec: `apps/web/e2e/journey.spec.ts` clicks through the demo in real Chrome, with the customer and
+  the kitchen in separate windows. It runs in `npm run check` and CI.
 - **Note on AC-06**: measured with eight orders, one screen, everything on one computer. A real
   network adds its own delay, so measure again once the app is hosted.
 
@@ -31,8 +33,7 @@ an approved one, the kitchen's steps, the customer's page after a reload, and a 
 menu. On Day 9 also: losing the connection, and a phone-sized kitchen display.
 
 ## Not covered
-- No automated test drives a real browser. API and component tests cover each side; the two together
-  were checked by hand.
+- The browser test runs in Chrome only, at one window size. Other browsers and real phones aren't tested.
 - No load test, no security test by someone else, no accessibility test with a screen reader or by
   people with disabilities. Screens are built to WCAG 2.2 AA, but that isn't verified independently.
 - No real payment provider, hosting, real menus or real customers.
