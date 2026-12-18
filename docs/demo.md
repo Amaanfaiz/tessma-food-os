@@ -16,6 +16,24 @@ station. All data is made up and no money moves.
 Put the two windows side by side. In the kitchen, press **Sound: off** once to turn the chime on, and
 check that your computer's volume is up.
 
+## Sharing a temporary link
+For a demo your manager watches from their own computer. The link works only while your computer is on
+and everything below is running. Only the web app is shared: the API and the database stay private.
+
+1. In `.env`, set `PREVIEW_PASSWORD` to a new random value (at least 16 characters). This command makes one:
+   `node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"`. Also make sure
+   `SEED_ADMIN_PASSWORD` is long and random; after changing it, run `npm run db:seed`.
+2. Run `npm run build`, then in two terminals `npm run start:api` and `npm run start:web`. These are the
+   fast production versions, and they don't restart when a file changes.
+3. Check http://localhost:3000: the browser asks for a password (any user name, then `PREVIEW_PASSWORD`).
+4. Run `cloudflared tunnel --url http://localhost:3000`. It prints an `https://….trycloudflare.com` address.
+5. Send your manager the address, and the password **in a different message or app**.
+6. Afterwards: press Ctrl+C in the tunnel's terminal (the link stops working), stop both servers, and
+   empty `PREVIEW_PASSWORD` in `.env` again.
+
+Know the limits: the address changes every time, Cloudflare's quick tunnels are meant for testing, and
+anyone with the link and the password can place (simulated) orders. Never share real data this way.
+
 ## The demo
 | # | Window | Do | Say |
 |---|---|---|---|

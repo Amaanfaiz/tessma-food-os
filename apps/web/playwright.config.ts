@@ -38,7 +38,7 @@ export default defineConfig({
     {
       command: "npm run start -- --port 3100",
       url: `${WEB}/staff/sign-in`,
-      env: { API_URL: API, STOREFRONT_TENANT_SLUG: "tessma-demo" },
+      env: { API_URL: API, STOREFRONT_TENANT_SLUG: "tessma-demo", PREVIEW_PASSWORD: "" }, // no preview password here
       timeout: 60_000,
       reuseExistingServer: false,
     },

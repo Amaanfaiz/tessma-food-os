@@ -59,3 +59,6 @@ The browser test (`npm run test:browser`, after `npm run build`) clicks through 
 the Google Chrome installed on your computer. It starts its own servers on ports 3100 and 4100 with the test
 database, so your development data isn't touched. If it fails, `npx playwright show-trace <trace.zip>`
 replays it step by step (the output names the file). Stop `npm run dev:web` before a build.
+
+To show the app on a temporary public link, protected by `PREVIEW_PASSWORD`, see "Sharing a temporary
+link" in [the demo script](docs/demo.md).
