@@ -85,6 +85,14 @@ export function CollectionSettingsForm({ locationId, settings }: { locationId: s
         defaultValue={v?.daysAhead ?? settings.daysAhead}
         error={e.daysAhead}
       />
+      <TextField
+        label="Most orders per collection time"
+        name="maxOrders"
+        inputMode="numeric"
+        hint="Customers can’t choose a time once it’s full. Leave empty for no limit."
+        defaultValue={v?.maxOrders ?? settings.maxOrders ?? ""}
+        error={e.maxOrders}
+      />
       <div>
         <Button type="submit" loading={pending} loadingLabel="Saving…">
           Save opening hours

@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { isOfferedSlot } from '../collection/collection-slots.js';
 import { CollectionService } from '../collection/collection.service.js';
 import { orderReference } from '../common/order-reference.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
-import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -58,7 +56,6 @@ export class CheckoutService {
     private readonly baskets: BasketService,
     private readonly collection: CollectionService,
     private readonly payments: PaymentProvider,
-    private readonly clock: Clock,
   ) {}
 
   async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest): Promise<CustomerOrder> {
@@ -109,8 +106,8 @@ export class CheckoutService {
     };
   }
 
-  private findByKey(tenantId: string, idempotencyKey: string): Promise<Existing | null> {
-    return this.prisma.order.findUnique({
+  private findByKey(tenantId: string, idempotencyKey: string, db: Prisma.TransactionClient = this.prisma): Promise<Existing | null> {
+    return db.order.findUnique({
       where: { tenantId_idempotencyKey: { tenantId, idempotencyKey } },
       select: existingSelect,
     });
@@ -130,8 +127,12 @@ export class CheckoutService {
           throw new ApiError(HttpStatus.CONFLICT, 'basket_changed', 'Something in your basket has changed. Check it before ordering.');
         }
         const collectionAt = new Date(request.collectionAt);
-        const rules = await this.collection.rulesFor(tx, tenantId, locationId);
-        if (!isOfferedSlot(rules, this.clock.now(), collectionAt)) {
+        // One order at a time per kitchen from here, so the count below can't be out of date.
+        await this.collection.lock(tx, tenantId, locationId);
+        // The same checkout may have finished while we waited. It has its place already: join it.
+        const twin = await this.findByKey(tenantId, request.idempotencyKey, tx);
+        if (twin) return twin;
+        if (!(await this.collection.isFree(tx, tenantId, locationId, collectionAt))) {
           throw new ApiError(HttpStatus.CONFLICT, 'slot_unavailable', 'That collection time is no longer available. Choose another.');
         }
 

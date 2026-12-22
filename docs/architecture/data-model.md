@@ -21,7 +21,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `tenants` | A business using the platform. The isolation boundary. |
 | `companies` | A legal entity of the tenant (tax and bank details later). |
 | `brands` | A customer-facing food brand. Several can share one kitchen. |
-| `locations` | A physical kitchen or restaurant, with its time zone and collection rules (preparation time, slot length, days ahead). |
+| `locations` | A physical kitchen or restaurant, with its time zone and collection rules (preparation time, slot length, days ahead, and the most orders per collection time: null = no limit, [ADR 0007](../decisions/0007-orders-per-collection-time.md)). |
 | `opening_hours` | When a location takes orders: at most one period per weekday, in local minutes. |
 | `stations` | A work area in one kitchen with its own screen (e.g. Grill), on/off. |
 | `category_stations` | Which station cooks a menu category at a location (at most one). |

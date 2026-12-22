@@ -35,6 +35,7 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
   const stations = staff.getByRole("navigation", { name: "Stations" });
   const basket = customer.getByRole("link", { name: /View basket/ });
   let reference = "";
+  let collectionTime = "";
   const ticket = () => staff.getByRole("article", { name: `Order ${reference}` });
 
   await test.step("staff sign in and open the kitchen", async () => {
@@ -80,6 +81,10 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
 
   await test.step("an approved payment reaches the kitchen by itself", async () => {
     await customer.getByLabel("Approve the payment").check();
+    // The last time on offer, so it can't pass while this test runs.
+    const times = customer.getByLabel(/^Collect from/);
+    collectionTime = (await times.locator("option").last().getAttribute("value")) ?? "";
+    await times.selectOption(collectionTime);
     await placeOrder.click();
     await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
     reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
@@ -132,6 +137,29 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await customer.goto("/order/altrincham/bunmob");
     await expect(customer.getByRole("button", { name: "Add Loaded Fries" })).toBeVisible();
     await expect(customer.getByRole("button", { name: "Add Skin-on Fries" })).toHaveCount(0);
+  });
+
+  await test.step("a full collection time can't be chosen any more", async () => {
+    await customer.getByRole("button", { name: "Add Loaded Fries" }).click();
+    await basket.click();
+    await customer.getByRole("link", { name: "Go to checkout" }).click();
+    const time = customer.getByLabel(/^Collect from/).locator(`option[value="${collectionTime}"]`);
+    await expect(time).toHaveCount(1);
+
+    await staff.getByRole("link", { name: "Locations", exact: true }).click();
+    await staff.getByRole("link", { name: /Altrincham/ }).first().click();
+    const limit = staff.getByLabel("Most orders per collection time");
+    await limit.fill("lots");
+    await staff.getByRole("button", { name: "Save opening hours" }).click();
+    await expect(text(staff, "Enter 1 to 500.")).toBeVisible();
+    await limit.fill("1");
+    await staff.getByRole("button", { name: "Save opening hours" }).click();
+    await expect(text(staff, "Opening hours saved.")).toBeVisible();
+    await expect(limit).toHaveValue("1");
+
+    await customer.reload();
+    await expect(placeOrder).toBeVisible();
+    await expect(time).toHaveCount(0);
   });
 
   expect([...staffProblems, ...customerProblems]).toEqual([]);
