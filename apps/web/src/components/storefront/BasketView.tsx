@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { BrandTheme } from "@/components/ui/BrandTheme";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/Icon";
 import { Price } from "@/components/ui/Price";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { itemKey, setQuantity } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
+import { BackLink } from "./BackLink";
+import { EmptyCard } from "./EmptyCard";
 import type { PricedLine } from "@/lib/storefront-types";
 import { usePricedBasket } from "@/lib/use-priced-basket";
 
@@ -19,18 +23,20 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
   const [items, updateBasket] = useBasket(locationSlug);
   const { current, pending, retry } = usePricedBasket(locationSlug, items);
 
-  const back = (
-    <Link href={`/order/${locationSlug}`} className="inline-flex min-h-11 items-center self-start text-primary-700 underline">
-      Back to {locationName}
-    </Link>
+  const header = (
+    <header>
+      <BackLink href={`/order/${locationSlug}`}>{locationName}</BackLink>
+      <h1 className="mt-2 text-3xl font-bold text-ink">Your basket</h1>
+    </header>
   );
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-col gap-4">
-        {back}
-        <h1 className="text-3xl font-bold text-ink">Your basket</h1>
-        <EmptyState title="Your basket is empty">Add dishes from any brand at this kitchen. They’re cooked and collected together.</EmptyState>
+      <div className="flex max-w-xl flex-col gap-6">
+        {header}
+        <EmptyCard icon="bag" title="Your basket is empty">
+          Add dishes from any brand at this kitchen. They’re cooked and collected together.
+        </EmptyCard>
       </div>
     );
   }
@@ -39,35 +45,37 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
   const brands = [...new Map(items.map((i) => [i.brandSlug, i])).values()];
 
   return (
-    <div className="flex flex-col gap-6">
-      {back}
-      <h1 className="text-3xl font-bold text-ink">Your basket</h1>
-      <p role="status" className="text-sm text-ink-muted">
+    <div className="flex max-w-xl flex-col gap-6">
+      {header}
+      <p role="status" className="sr-only">
         {pending ? "Checking prices…" : ""}
       </p>
 
       {brands.map((b) => (
         <BrandTheme key={b.brandSlug} color={b.brandColor}>
-          <section aria-labelledby={`basket-${b.brandSlug}`} className="flex flex-col gap-3 border-l-4 border-accent pl-3">
-            <h2 id={`basket-${b.brandSlug}`} className="text-xl font-bold text-ink">
+          <section aria-labelledby={`basket-${b.brandSlug}`} className="overflow-hidden rounded-lg border border-border bg-surface shadow-card">
+            <h2 id={`basket-${b.brandSlug}`} className="bg-accent px-4 py-2 text-lg font-semibold text-on-accent">
               {b.brandName}
             </h2>
-            <ul className="flex flex-col gap-4">
+            <ul className="divide-y divide-border">
               {items.map((item, index) => {
                 if (item.brandSlug !== b.brandSlug) return null;
                 const line = lines[index];
                 const key = itemKey(item);
                 return (
-                  <li key={key} className="flex flex-col gap-2">
+                  <li key={key} className="flex flex-col gap-3 p-4">
                     <div className="flex justify-between gap-3">
                       <div>
-                        <p className="font-semibold text-ink">{item.name}</p>
+                        <h3 className="text-lg font-semibold text-ink">{item.name}</h3>
                         {item.optionNames.length > 0 && <p className="text-sm text-ink-muted">{item.optionNames.join(", ")}</p>}
                       </div>
                       {line && !line.problem ? <Price pence={line.lineTotalPence} /> : <span className="text-ink-muted">–</span>}
                     </div>
                     {line?.problem && (
-                      <p className="rounded-md bg-danger-50 px-3 py-2 text-sm font-medium text-danger-700">{line.problem.message}</p>
+                      <p className="flex gap-1.5 rounded-md bg-danger-50 px-4 py-2 text-sm font-medium text-danger-700">
+                        <Icon name="alert" className="mt-0.5 size-4" />
+                        {line.problem.message} Remove it to continue.
+                      </p>
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <QuantityStepper
@@ -75,7 +83,7 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
                         label={item.name}
                         onChange={(q) => updateBasket((all) => setQuantity(all, key, q))}
                       />
-                      <Button variant="ghost" onClick={() => updateBasket((all) => setQuantity(all, key, 0))}>
+                      <Button variant="remove" onClick={() => updateBasket((all) => setQuantity(all, key, 0))}>
                         Remove<span className="sr-only"> {item.name}</span>
                       </Button>
                     </div>
@@ -91,7 +99,7 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
         <LoadingState label="Checking prices…" rows={1} />
       ) : !current.ok ? (
         <div className="flex flex-col gap-3">
-          <ErrorState title={current.message}>Your basket is saved on this device.</ErrorState>
+          <ErrorState icon title={current.message}>Your basket is saved on this device.</ErrorState>
           <div>
             <Button variant="secondary" onClick={retry}>
               Try again
@@ -99,25 +107,23 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <div className="flex justify-between text-lg">
-            <span className="font-semibold text-ink">Total</span>
-            <Price pence={current.basket.subtotalPence} />
-          </div>
+        <Card className="flex flex-col gap-2">
+          <p className="flex justify-between gap-3 font-heading text-2xl font-bold text-ink">
+            Total <Price pence={current.basket.subtotalPence} weight="bold" />
+          </p>
           <p className="text-sm text-ink-muted">
-            Includes VAT of <Price pence={current.basket.vatPence} className="font-normal" />. Collection only.
+            Includes VAT of <Price pence={current.basket.vatPence} weight="normal" />. Collection only.
           </p>
           {current.basket.canCheckout ? (
-            <Link
-              href={`/order/${locationSlug}/checkout`}
-              className="inline-flex min-h-12 items-center justify-center rounded-control bg-primary-600 px-6 text-lg font-semibold text-on-primary hover:bg-primary-700"
-            >
+            <Link href={`/order/${locationSlug}/checkout`} className={`mt-2 ${buttonClass({ size: "lg", fullWidth: true })}`}>
               Go to checkout
             </Link>
           ) : (
-            <p className="text-sm font-medium text-danger-700">Remove the items marked above to continue.</p>
+            <p role="alert" className="mt-1 rounded-md bg-danger-50 px-4 py-2 text-danger-700">
+              Remove the items marked above to continue.
+            </p>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );

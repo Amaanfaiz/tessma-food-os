@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { OrderStatusHeader } from "@/components/storefront/OrderStatusHeader";
+import { OrderStatusView } from "@/components/storefront/OrderStatusView";
+import { buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
@@ -27,45 +28,45 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
   const { location } = order;
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <OrderStatusHeader key={order.id} locationSlug={location.slug} orderId={order.id} initial={order.status} />
-      <Card className="flex flex-col gap-4">
-        <div>
-          <p className="text-sm text-ink-muted">Say this code when you collect</p>
-          <p className="text-3xl font-bold tracking-widest text-ink">{order.reference}</p>
-        </div>
-        <div>
-          <p className="text-sm text-ink-muted">Collect at</p>
-          <p className="text-xl font-semibold text-ink">
-            {slotTime(order.collectionAt, location.timeZone)}, {slotDay(order.collectionAt, location.timeZone)}
-          </p>
-          <p className="text-ink">
-            {location.name}, {location.addressLine1}, {location.city} {location.postcode}
-          </p>
-        </div>
-      </Card>
-      <section aria-labelledby="items-title" className="flex flex-col gap-3">
+      <OrderStatusView key={order.id} locationSlug={location.slug} orderId={order.id} initial={order.status}>
+        <Card className="flex flex-col gap-4 p-6 group-data-ready/order:border-2 group-data-ready/order:border-success-700">
+          <div>
+            <p className="font-semibold text-ink-muted">Say this code when you collect</p>
+            {/* The plain font, not the serif: this is read out loud at the counter. */}
+            <p className="pt-1 text-[2.5rem] leading-none font-bold tracking-widest text-ink tabular-nums">{order.reference}</p>
+          </div>
+          <div className="flex flex-col gap-1 border-t border-border pt-4">
+            <p className="font-semibold text-ink">
+              Collect at {slotTime(order.collectionAt, location.timeZone)}, {slotDay(order.collectionAt, location.timeZone)}
+            </p>
+            <p className="text-sm text-ink-muted">
+              {location.name}, {location.addressLine1}, {location.city} {location.postcode}
+            </p>
+          </div>
+        </Card>
+      </OrderStatusView>
+      <Card role="group" aria-labelledby="items-title" className="flex flex-col gap-3">
         <h2 id="items-title" className="text-xl font-bold text-ink">
           Your order
         </h2>
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-border border-b border-border">
           {order.lines.map((line, i) => (
-            <li key={i} className="flex justify-between gap-3">
+            <li key={i} className="flex items-baseline justify-between gap-4 py-2 text-ink">
               <span>
-                {line.quantity} × {line.name}
-                <span className="block text-sm text-ink-muted">{[line.brandName, ...line.options].join(" · ")}</span>
+                {line.quantity} × {line.name} ({[line.brandName, ...line.options].join(" · ")})
               </span>
-              <Price pence={line.lineTotalPence} className="font-normal" />
+              <Price pence={line.lineTotalPence} />
             </li>
           ))}
         </ul>
-        <p className="flex justify-between border-t border-border pt-3 text-lg font-semibold">
-          Total <Price pence={order.totalPence} />
+        <p className="flex items-baseline justify-between gap-4 font-heading text-lg font-semibold text-ink">
+          Total <Price pence={order.totalPence} weight="bold" className="text-xl" />
         </p>
         <p className="text-sm text-ink-muted">
-          Includes VAT of <Price pence={order.vatPence} className="font-normal" />. Test payment: no money was taken.
+          Includes VAT of <Price pence={order.vatPence} weight="normal" />. Test payment: no money was taken.
         </p>
-      </section>
-      <Link href={`/order/${location.slug}`} className="inline-flex min-h-11 items-center self-start text-primary-700 underline">
+      </Card>
+      <Link href={`/order/${location.slug}`} className={buttonClass({ variant: "secondary", fullWidth: true })}>
         Order something else
       </Link>
     </div>

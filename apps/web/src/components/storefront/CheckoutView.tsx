@@ -5,9 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { placeOrderAction, type CheckoutResult } from "@/app/order/actions";
 import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { Price } from "@/components/ui/Price";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/TextField";
+import { BackLink } from "./BackLink";
+import { EmptyCard } from "./EmptyCard";
 import { useBasket } from "@/lib/basket-store";
 import { checkoutKey, forgetCheckoutKey, isSettled } from "@/lib/checkout-key";
 import { slotDay, slotTime } from "@/lib/collection-text";
@@ -42,31 +46,36 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
     target?.focus();
   }, [failure]);
 
-  const back = (
-    <Link href={`/order/${locationSlug}/basket`} className="inline-flex min-h-11 items-center self-start text-primary-700 underline">
-      Back to your basket
-    </Link>
-  );
   const page = (content: React.ReactNode) => (
     <div className="flex max-w-xl flex-col gap-6">
-      {back}
-      <h1 className="text-3xl font-bold text-ink">Checkout</h1>
+      <header>
+        <BackLink href={`/order/${locationSlug}/basket`}>Back to your basket</BackLink>
+        <h1 className="mt-2 text-3xl font-bold text-ink">Checkout</h1>
+      </header>
       {content}
     </div>
   );
 
   if (placed) return <LoadingState label="Order placed. Opening it…" />;
-  if (items.length === 0) return page(<EmptyState title="Your basket is empty">Add something at {locationName} first.</EmptyState>);
+  if (items.length === 0) {
+    return page(
+      <EmptyCard icon="bag" title="Your basket is empty">
+        Add something at {locationName} first.
+      </EmptyCard>,
+    );
+  }
   if (slots.days.length === 0) {
     return page(
-      <EmptyState title={`${locationName} isn’t taking orders right now`}>Your basket is saved on this device. Please try again later.</EmptyState>,
+      <EmptyCard icon="shop" title={`${locationName} isn’t taking orders right now`}>
+        Your basket is saved on this device. Please try again later.
+      </EmptyCard>,
     );
   }
   if (current === null && !failure) return page(<LoadingState label="Checking prices…" />);
   if (current && !current.ok) {
     return page(
       <>
-        <ErrorState title={current.message}>Your basket is saved on this device.</ErrorState>
+        <ErrorState icon title={current.message}>Your basket is saved on this device.</ErrorState>
         <div>
           <Button variant="secondary" onClick={retry}>
             Try again
@@ -120,7 +129,7 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-6">
       {failure && (
         <div data-failure tabIndex={-1}>
-          <ErrorState title={failure.message}>
+          <ErrorState icon title={failure.message}>
             {failure.code === "payment_failed" && "Your basket is still here. You can try again."}
             {failure.code === "basket_changed" && (
               <Link href={`/order/${locationSlug}/basket`} className="font-semibold underline">
@@ -136,7 +145,7 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
         </div>
       )}
 
-      <section aria-labelledby="details-title" className="flex flex-col gap-5">
+      <Card role="group" aria-labelledby="details-title" className="flex flex-col gap-5">
         <h2 id="details-title" className="text-xl font-bold text-ink">
           Your details
         </h2>
@@ -167,7 +176,7 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
             required
             aria-invalid={slotError ? true : undefined}
             aria-describedby={slotError ? `${slotId}-error` : undefined}
-            className="min-h-11 rounded-md border border-border-strong bg-surface px-3 text-base text-ink aria-invalid:border-danger-600"
+            className="min-h-12 w-full rounded-md border border-border-strong bg-surface px-3 text-base text-ink aria-invalid:border-danger-600"
           >
             {slots.days.map((day) => (
               <optgroup key={day.date} label={slotDay(day.slots[0], timeZone)}>
@@ -180,38 +189,39 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
             ))}
           </select>
         </div>
-      </section>
+      </Card>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-xl font-bold text-ink">Test payment</legend>
-        <p className="text-sm text-ink-muted">No card and no money: choose what the payment should do.</p>
-        {PAYMENTS.map((p, i) => (
-          <label key={p.token} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border px-3 has-checked:border-primary-600">
-            <input type="radio" name="paymentToken" value={p.token} defaultChecked={i === 0} className="size-5 accent-primary-600" />
-            {p.label}
-          </label>
-        ))}
-      </fieldset>
+      <Card>
+        <fieldset aria-describedby="payment-hint" className="flex flex-col gap-2">
+          <legend className="mb-1 font-heading text-xl font-bold text-ink">Test payment</legend>
+          <p id="payment-hint" className="mb-2 text-sm text-ink-muted">
+            No card and no money: choose what the payment should do.
+          </p>
+          {PAYMENTS.map((p, i) => (
+            <ChoiceRow key={p.token} type="radio" name="paymentToken" value={p.token} label={p.label} defaultChecked={i === 0} />
+          ))}
+        </fieldset>
+      </Card>
 
-      <section aria-labelledby="summary-title" className="flex flex-col gap-3 border-t border-border pt-4">
+      <Card role="group" aria-labelledby="summary-title" className="flex flex-col gap-3">
         <h2 id="summary-title" className="text-xl font-bold text-ink">
           Your order
         </h2>
         {basket ? (
           <>
-            <ul className="flex flex-col gap-1">
+            <ul className="divide-y divide-border border-b border-border">
               {basket.lines.map((line, i) => (
-                <li key={i} className="flex justify-between gap-3">
+                <li key={i} className="flex items-baseline justify-between gap-4 py-2 text-ink">
                   <span>
                     {line.quantity} × {line.name}
-                    {line.options.length > 0 && <span className="text-ink-muted"> ({line.options.map((o) => o.name).join(", ")})</span>}
+                    {line.options.length > 0 && ` (${line.options.map((o) => o.name).join(", ")})`}
                   </span>
-                  <Price pence={line.lineTotalPence} className="font-normal" />
+                  <Price pence={line.lineTotalPence} />
                 </li>
               ))}
             </ul>
-            <p className="flex justify-between text-lg font-semibold">
-              Total <Price pence={basket.subtotalPence} />
+            <p className="flex items-baseline justify-between gap-4 font-heading text-lg font-semibold text-ink">
+              Total <Price pence={basket.subtotalPence} weight="bold" className="text-xl" />
             </p>
           </>
         ) : (
@@ -220,10 +230,10 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
         {basket && !basket.canCheckout && (
           <p className="font-medium text-danger-700">Some items can’t be ordered any more. Go back to your basket to remove them.</p>
         )}
-        <Button type="submit" size="lg" fullWidth loading={sending} loadingLabel="Placing your order…" disabled={!basket?.canCheckout}>
-          {basket ? `Place order · ${formatPence(basket.subtotalPence)}` : "Place order"}
-        </Button>
-      </section>
+      </Card>
+      <Button type="submit" size="lg" fullWidth loading={sending} loadingLabel="Placing your order…" disabled={!basket?.canCheckout}>
+        {basket ? `Place order · ${formatPence(basket.subtotalPence)}` : "Place order"}
+      </Button>
     </form>,
   );
 }

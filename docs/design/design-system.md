@@ -52,7 +52,9 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 
 | Component | Notes |
 |---|---|
-| `Button` | Variants: primary, accent (brand), secondary, ghost, danger. 44/48 px. `loading` blocks repeat presses (checkout) |
+| `Button` | Variants: primary, accent (brand), secondary, ghost, danger. 44/48 px. `loading` blocks repeat presses (checkout). `buttonClass()` gives links the same look |
+| `ChoiceRow` | A radio button or checkbox whose whole row can be pressed. Teal when chosen, for every brand |
+| `Icon` | Small line icons drawn in code; always decorative |
 | `Badge` | Tones: neutral, success, warning, danger, info, accent |
 | `Card` | Surface with border and soft shadow |
 | `Price` | Integer pence → `£8.95`; reduced price announced as "Was …, now …" |
@@ -63,6 +65,8 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `CustomerTheme` | Wraps an area in the customer look, and loads its fonts |
 
 ## Storefront design (Days 6–7 preview)
+
+This is the first design, kept at `/design/storefront`. The real pages at `/order` now follow Look A.
 
 Mobile-first; two columns from 1024 px (menu + sticky basket).
 
@@ -75,6 +79,13 @@ Mobile-first; two columns from 1024 px (menu + sticky basket).
 5. **One basket across brands**, grouped by brand with its colour, quantities editable,
    subtotal, checkout (Day 8).
 
+### Where the app differs from the Stitch designs
+
+- The site header and the demo notice stay on every page.
+- The collection code uses the plain font, because it is read out loud.
+- No dish photos: the app has nowhere to store them yet.
+- Allergens keep their full legal names, and hints sit above their fields.
+
 The preview uses a **synthetic sample menu** (`src/design/sample-menu.ts`), not real dishes or prices.
 
 ## For Figma
@@ -85,5 +96,5 @@ and code stay in step. Real brand logos, photos and menus need the manager's app
 ## Google Stitch
 
 The redesign starts from [the Stitch brief](stitch/screen-prompts.md): the rules Stitch must follow
-([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. Customer screens 1 to 7 are approved and are
-being built; loyalty and staff screens are not designed yet. This page stays the source of truth for the code.
+([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. Customer screens 1 to 7 are approved and
+built; loyalty and staff screens are not designed yet. This page stays the source of truth for the code.

@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BackLink } from "@/components/storefront/BackLink";
 import { BasketBar } from "@/components/storefront/BasketBar";
+import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { BrandTheme } from "@/components/ui/BrandTheme";
-import { EmptyState, LoadingState } from "@/components/ui/states";
+import { Icon } from "@/components/ui/Icon";
+import { LoadingState } from "@/components/ui/states";
 import { getStorefrontLocation } from "@/lib/storefront";
 
 export default function LocationBrandsPage({ params }: PageProps<"/order/[locationSlug]">) {
@@ -22,16 +25,19 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <Link href="/order" className="inline-flex min-h-11 items-center text-primary-700 underline">
-          All kitchens
-        </Link>
-        <h1 className="text-3xl font-bold text-ink">{location.name}</h1>
-        <p className="text-ink-muted">
+        <BackLink href="/order">All kitchens</BackLink>
+        <h1 className="mt-2 text-3xl font-bold text-balance text-ink">{location.name}</h1>
+        <p className="mt-1 text-ink-muted">
           {location.addressLine1}, {location.city} {location.postcode}
         </p>
       </header>
+      {location.brands.length > 1 && (
+        <p className="text-pretty text-ink">Dishes from every brand can go in one basket and are collected together.</p>
+      )}
       {location.brands.length === 0 ? (
-        <EmptyState title="No menus here yet">This kitchen isn’t serving any brands right now.</EmptyState>
+        <EmptyCard icon="shop" title="No menus here yet">
+          This kitchen isn’t serving any brands right now.
+        </EmptyCard>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {location.brands.map((b) => (
@@ -39,10 +45,13 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
               <BrandTheme color={b.primaryColor} className="h-full">
                 <Link
                   href={`/order/${location.slug}/${b.slug}`}
-                  className="flex h-full min-h-28 flex-col justify-end gap-1 rounded-lg bg-accent p-5 text-on-accent shadow-card hover:brightness-95"
+                  className="flex h-full min-h-28 items-center justify-between gap-4 rounded-lg bg-accent p-6 text-on-accent shadow-card hover:brightness-95"
                 >
-                  <span className="text-2xl font-bold">{b.name}</span>
-                  {b.description && <span>{b.description}</span>}
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="font-heading text-2xl font-bold">{b.name}</span>
+                    {b.description && <span className="text-pretty">{b.description}</span>}
+                  </span>
+                  <Icon name="arrow-right" className="size-6" />
                 </Link>
               </BrandTheme>
             </li>
