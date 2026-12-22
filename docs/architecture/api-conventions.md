@@ -70,6 +70,10 @@ Admins only, reading too: `GET /v1/staff`, `GET /v1/staff/:staffId`, `POST /v1/s
 locationIds }`, `PUT /v1/staff/:staffId` with `{ name, role, isActive, locationIds }`, `POST
 /v1/staff/:staffId/reset-password`. Creating and resetting answer `{ staff, temporaryPassword }`, the only time it is shown.
 
+## Sales report ([ADR 0010](../decisions/0010-sales-figures-from-orders.md))
+Admins only: `GET /v1/reports/sales?days=1|7|28|91&locationId=` → totals, the period to compare with, and sales per
+day, brand, kitchen and best-selling dish. Orders count once paid, on the day they were placed.
+
 ## Menu endpoints (Day 5)
 `GET /v1/tax-rates`, `GET /v1/brands/:brandId/menu` (categories → products, option groups → options),
 `GET /v1/products/:productId`; admin-only writes: `POST /v1/tax-rates`, `POST /v1/brands/:brandId/categories`,

@@ -11,7 +11,10 @@ const LINKS = [
   { href: "/staff/brands", label: "Brands" },
   { href: "/staff/locations", label: "Locations" },
 ] as const;
-const ADMIN_LINKS = [{ href: "/staff/team", label: "Team" }] as const;
+const ADMIN_LINKS = [
+  { href: "/staff/sales", label: "Sales" },
+  { href: "/staff/team", label: "Team" },
+] as const;
 
 /** Highlights the current section. Reads the URL, so render it inside <Suspense> with StaffNavLinks as fallback. */
 export function StaffNav({ isAdmin }: { isAdmin: boolean }) {

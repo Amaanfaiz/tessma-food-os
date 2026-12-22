@@ -401,6 +401,7 @@ model Order {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, locationId, status])
   @@index([tenantId, locationId, collectionAt])
+  @@index([tenantId, createdAt])
   @@map("orders")
 }
 

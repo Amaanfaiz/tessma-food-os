@@ -131,6 +131,18 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await expect(text(staff, "Demo Customer")).toBeVisible();
   });
 
+  await test.step("the order counts in the sales figures, for each of its brands", async () => {
+    await staff.getByRole("link", { name: "Sales", exact: true }).click();
+    const totals = staff.getByRole("region", { name: "Totals" });
+    await expect(totals).toContainText("£19.40");
+    const brand = (name: string) => staff.getByRole("listitem").filter({ hasText: name, visible: true });
+    await expect(brand("BUNMOB")).toContainText("1 order");
+    await expect(brand("BIRYANISM")).toContainText("1 order");
+    await staff.getByRole("link", { name: "Today", exact: true }).click();
+    await expect(staff.getByRole("link", { name: "Today", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(totals).toContainText("£19.40");
+  });
+
   await test.step("a dish marked sold out can't be ordered", async () => {
     await staff.getByRole("link", { name: "Brands", exact: true }).click();
     await staff.getByRole("link", { name: /BUNMOB/ }).first().click();
@@ -199,6 +211,9 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
   await page.getByRole("link", { name: "Kitchen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Altrincham Kitchen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sales", exact: true })).toHaveCount(0);
+  await page.goto("/staff/sales");
+  await expect(text(page, "Only admins can see sales.")).toBeVisible();
   await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
   await expect(page.getByRole("heading", { name: /BUNMOB/ })).toBeVisible();
   await expect(text(page, "Classic Smash Burger")).toBeVisible();
