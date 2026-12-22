@@ -11,10 +11,10 @@ export function BasketBar({ locationSlug }: { locationSlug: string }) {
   const count = itemCount(items);
   if (count === 0) return null;
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur">
+    <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-canvas/95 px-4 py-3 backdrop-blur">
       <Link
         href={`/order/${locationSlug}/basket`}
-        className="mx-auto flex min-h-12 max-w-xl items-center justify-between gap-3 rounded-control bg-primary-600 px-5 text-lg font-semibold text-on-primary hover:bg-primary-700"
+        className="mx-auto flex min-h-12 max-w-xl items-center justify-between gap-3 rounded-control bg-primary-600 px-5 font-semibold text-on-primary hover:bg-primary-700"
       >
         <span>
           View basket · {count} {count === 1 ? "item" : "items"}

@@ -2,19 +2,19 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { COLLECTED_REFRESH_MS, STATUS_REFRESH_MS } from "@/lib/use-order-status";
-import { OrderStatusHeader } from "./OrderStatusHeader";
+import { OrderStatusView } from "./OrderStatusView";
 
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: OrderStatus) => Response.json({ status });
 const wait = () => act(() => vi.advanceTimersByTimeAsync(STATUS_REFRESH_MS + 50));
-const show = (initial: OrderStatus) => render(<OrderStatusHeader locationSlug="town" orderId="order-1" initial={initial} />);
+const show = (initial: OrderStatus) => render(<OrderStatusView locationSlug="town" orderId="order-1" initial={initial}><p>Code card</p></OrderStatusView>);
 const title = () => screen.getByRole("heading").textContent;
 const hide = (hidden: boolean) => {
   vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
   return act(async () => void document.dispatchEvent(new Event("visibilitychange")));
 };
 
-describe("OrderStatusHeader", () => {
+describe("OrderStatusView", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", fetchMock);
@@ -65,6 +65,27 @@ describe("OrderStatusHeader", () => {
     await wait();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(title()).toBe("Ready to collect");
+  });
+
+  it("marks the current step, and moves the code above the steps once ready", async () => {
+    fetchMock.mockResolvedValueOnce(answer("ready"));
+    show("preparing");
+    const codeIsFirst = () => {
+      const steps = screen.getByRole("list", { name: "Order progress" });
+      return !!(screen.getByText("Code card").compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING);
+    };
+    const current = () => screen.getAllByRole("listitem").filter((li) => li.getAttribute("aria-current") === "step");
+    expect(current().map((li) => li.textContent)).toEqual(["Being preparedNow"]);
+    expect(codeIsFirst()).toBe(false);
+    await wait();
+    expect(current().map((li) => li.textContent)).toEqual(["Ready to collect"]);
+    expect(codeIsFirst()).toBe(true);
+  });
+
+  it.each(["pending_payment", "cancelled"] as const)("shows no progress for %s", (status) => {
+    show(status);
+    expect(screen.queryByRole("list", { name: "Order progress" })).toBeNull();
+    expect(screen.getByText("Code card")).toBeTruthy();
   });
 
   it("rests while the page is out of sight and asks at once when it is seen again", async () => {

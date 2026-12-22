@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AllergenList } from "@/components/ui/AllergenList";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button } from "@/components/ui/Button";
+import { ChoiceRow } from "@/components/ui/ChoiceRow";
+import { Icon } from "@/components/ui/Icon";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { addItem, type BasketItem } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
@@ -116,59 +118,65 @@ function OptionsDialog({
       ref={ref}
       aria-labelledby={`${id}-title`}
       onClose={onClose}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg p-0 shadow-raised backdrop:bg-ink/50"
+      // A sheet from the bottom on phones, a centred box on larger screens.
+      className="mx-auto mt-auto mb-0 max-h-[calc(100dvh-2rem)] w-full max-w-lg scroll-pb-28 rounded-t-lg bg-surface p-0 text-ink shadow-raised backdrop:bg-ink/60 sm:my-auto sm:rounded-lg"
     >
       <BrandTheme color={brand.primaryColor}>
         <form
-          className="flex flex-col gap-5 p-5"
+          className="flex flex-col"
           onSubmit={(e) => {
             e.preventDefault();
             if (Object.keys(errors).length > 0) setShowErrors(true);
             else onAdd(selections, quantity);
           }}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
+          <div className="flex items-start justify-between gap-4 border-b border-border p-6 pb-4">
+            <div className="flex min-w-0 flex-col gap-1">
               <p className="text-sm font-semibold text-ink-muted">{brand.name}</p>
               <h2 id={`${id}-title`} className="text-2xl font-bold text-ink">
                 {product.name}
               </h2>
+              {product.description && <p className="text-pretty text-ink-muted">{product.description}</p>}
+              <AllergenList allergens={product.allergens} />
             </div>
-            <Button variant="ghost" onClick={() => ref.current?.close()} aria-label="Close">
-              ✕
-            </Button>
+            <button
+              type="button"
+              onClick={() => ref.current?.close()}
+              aria-label="Close"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-ink hover:bg-canvas"
+            >
+              <Icon name="close" />
+            </button>
           </div>
-          {product.description && <p className="text-ink-muted">{product.description}</p>}
-          <AllergenList allergens={product.allergens} />
 
+          <div className="flex flex-col gap-6 p-6">
           {product.optionGroups.map((g) => {
             const single = g.maxSelect === 1 && g.minSelect === 1;
             const error = showErrors ? errors[g.id] : undefined;
             return (
               <fieldset key={g.id} aria-describedby={error ? `${id}-${g.id}-error` : undefined} className="flex flex-col gap-2">
-                <legend className="mb-2 font-semibold text-ink">
-                  {g.name} <span className="font-normal text-ink-muted">({choiceRule(g.minSelect, g.maxSelect)})</span>
+                <legend className="mb-2 font-heading text-lg font-semibold text-ink">
+                  {g.name} ({choiceRule(g.minSelect, g.maxSelect)})
                 </legend>
                 {g.options.map((o) => (
-                  <label
+                  <ChoiceRow
                     key={o.id}
-                    className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 has-checked:border-accent"
-                  >
-                    <span className="flex items-center gap-3">
-                      <input
-                        type={single ? "radio" : "checkbox"}
-                        name={`${id}-${g.id}`}
-                        checked={(selections[g.id] ?? []).includes(o.id)}
-                        onChange={() => toggle(g.id, o.id, single)}
-                        className="size-5 accent-[var(--accent)]"
-                      />
-                      {o.name}
-                    </span>
-                    <span className="text-ink-muted">{formatPriceDelta(o.priceDeltaPence)}</span>
-                  </label>
+                    type={single ? "radio" : "checkbox"}
+                    name={`${id}-${g.id}`}
+                    label={o.name}
+                    detail={formatPriceDelta(o.priceDeltaPence)}
+                    invalid={!!error}
+                    checked={(selections[g.id] ?? []).includes(o.id)}
+                    onChange={() => toggle(g.id, o.id, single)}
+                  />
                 ))}
                 {error && (
-                  <p id={`${id}-${g.id}-error`} className="text-sm font-medium text-danger-700">
+                  <p
+                    id={`${id}-${g.id}-error`}
+                    role="alert"
+                    className="flex items-center gap-1.5 rounded-md bg-danger-50 px-4 py-2 text-sm font-semibold text-danger-700"
+                  >
+                    <Icon name="alert" className="size-4" />
                     {error}
                   </p>
                 )}
@@ -176,9 +184,11 @@ function OptionsDialog({
             );
           })}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          </div>
+
+          <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border bg-surface px-6 py-4">
             <QuantityStepper value={quantity} onChange={setQuantity} label={product.name} />
-            <Button type="submit" variant="accent" size="lg">
+            <Button type="submit" variant="accent" size="lg" className="flex-1 whitespace-nowrap">
               Add {quantity} · {formatPence(unit * quantity)}
             </Button>
           </div>
