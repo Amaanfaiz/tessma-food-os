@@ -19,7 +19,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | # | Item | Why |
 |---|---|---|
 | 15 | Staff accounts screen, and staff tied to a location | Anyone on the staff can open any kitchen of the business |
-| 16 | Holidays, special hours, opening past midnight | One period per weekday only |
+| 16 | Opening past midnight, and more than one period per day | One period per day only |
 
 ## Later (Phase 2 and on)
 Customer accounts and order history, delivery, push updates for many kitchen screens, and the modules

@@ -276,6 +276,97 @@ describe('collection times and checkout (e2e)', () => {
       }
     });
 
+    describe('special days', () => {
+      const DATE = '2026-12-16';
+      const AT = '2026-12-16T17:30:00.000Z';
+      const path = (t: Tenant, date = '') => `/v1/locations/${t.location.id}/special-days${date && `/${date}`}`;
+      const send = (method: 'get' | 'put' | 'delete', token: string | null, url: string, body?: object) => {
+        const req = request(app.getHttpServer())[method](url);
+        if (token) req.set('Authorization', `Bearer ${token}`);
+        return body ? req.send(body) : req;
+      };
+      const closed = { hours: null };
+      const days = async (t: Tenant = a): Promise<string[]> => {
+        const res = await request(app.getHttpServer()).get(`${shop(t)}/locations/main/collection-slots`).expect(200);
+        return res.body.data.days.map((d: { date: string }) => d.date);
+      };
+
+      afterEach(async () => {
+        await prisma.specialDay.deleteMany({ where: { tenantId: a.tenant.id } });
+        const where = { tenantId: a.tenant.id, collectionAt: new Date(AT) };
+        await prisma.payment.deleteMany({ where: { order: where } });
+        await prisma.order.deleteMany({ where });
+      });
+
+      it('closing a date hides it, refuses orders without charging, and removing it opens it again', async () => {
+        const res = await send('put', admin, path(a, DATE), closed).expect(200);
+        expect(res.body.data).toEqual([{ date: DATE, hours: null, affectedOrders: 0 }]);
+        expect(await days()).toEqual(['2026-12-15']);
+        const refused = await checkout(order({ collectionAt: AT })).expect(409);
+        expect(refused.body.error.code).toBe('slot_unavailable');
+        expect(charge).not.toHaveBeenCalled();
+
+        expect((await send('delete', admin, path(a, DATE)).expect(200)).body.data).toEqual([]);
+        expect(await days()).toEqual(['2026-12-15', DATE]);
+        await send('delete', admin, path(a, DATE)).expect(404);
+        const actions = await prisma.auditEvent.findMany({
+          where: { tenantId: a.tenant.id, action: { startsWith: 'location.special_day' } },
+          orderBy: { id: 'asc' },
+        });
+        expect(actions.map((e) => [e.action, e.changes])).toEqual([
+          ['location.special_day_set', { date: DATE, hours: null }],
+          ['location.special_day_removed', { date: DATE }],
+        ]);
+      });
+
+      it('different hours: customers get those times; setting the date again replaces it', async () => {
+        await send('put', admin, path(a, DATE), closed).expect(200);
+        const hours = { opens: '09:00', closes: '10:00' };
+        expect((await send('put', admin, path(a, DATE), { hours }).expect(200)).body.data).toEqual([{ date: DATE, hours, affectedOrders: 0 }]);
+        const res = await request(app.getHttpServer()).get(`${shop(a)}/locations/main/collection-slots`).expect(200);
+        expect(res.body.data.days[1]).toEqual({ date: DATE, slots: ['2026-12-16T09:30:00.000Z'] });
+      });
+
+      it('counts the orders already taken outside the new hours, and keeps them', async () => {
+        const { id } = (await checkout(order({ collectionAt: AT })).expect(200)).body.data;
+        const affected = async (body: object) => (await send('put', admin, path(a, DATE), body).expect(200)).body.data[0].affectedOrders;
+        expect(await affected(closed)).toBe(1);
+        expect(await affected({ hours: { opens: '09:00', closes: '12:00' } })).toBe(1);
+        expect(await affected({ hours: { opens: '17:00', closes: '20:00' } })).toBe(0);
+        expect((await prisma.order.findUniqueOrThrow({ where: { id } })).status).toBe('placed');
+      });
+
+      it('AC-07: any role reads; only admins change; never another tenant', async () => {
+        await send('put', null, path(a, DATE), closed).expect(401);
+        await send('put', kitchen, path(a, DATE), closed).expect(403);
+        await send('put', adminB, path(a, DATE), closed).expect(404);
+        expect(await prisma.specialDay.count({ where: { tenantId: a.tenant.id } })).toBe(0);
+
+        await send('put', admin, path(a, DATE), closed).expect(200);
+        await send('delete', null, path(a, DATE)).expect(401);
+        await send('delete', kitchen, path(a, DATE)).expect(403);
+        await send('delete', adminB, path(a, DATE)).expect(404);
+        await send('get', null, path(a)).expect(401);
+        await send('get', adminB, path(a)).expect(404);
+        expect((await send('get', kitchen, path(a)).expect(200)).body.data).toHaveLength(1);
+        expect(await days(b)).toContain(DATE);
+      });
+
+      it('refuses past and impossible dates and hours', async () => {
+        const cases: [string, object, string][] = [
+          ['2026-12-14', closed, 'date'],
+          ['2062-12-25', closed, 'date'],
+          ['2026-02-30', closed, ''], // from the address, so no field name
+          [DATE, { hours: { opens: '14:00', closes: '11:00' } }, 'hours.closes'],
+          [DATE, {}, 'hours'], // leaving it out must not close the kitchen
+        ];
+        for (const [date, body, field] of cases) {
+          const res = await send('put', admin, path(a, date), body).expect(400);
+          expect(res.body.error.details[0].path, `${date} ${field}`).toBe(field);
+        }
+      });
+    });
+
     describe('orders per collection time', () => {
       const FULL = '2026-12-16T17:30:00.000Z'; // nothing else here uses this time
       const limit = (t: Tenant, maxOrders: number | null) =>

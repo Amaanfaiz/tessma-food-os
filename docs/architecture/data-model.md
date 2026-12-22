@@ -8,6 +8,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
         │           │          └─ BrandLocation ─┐
         │           └─ Location ─┬───────────────┘
         │                        ├─ OpeningHours (per weekday)
+        │                        ├─ SpecialDay (per date)
         │                        └─ Station ── CategoryStation ── Category (who cooks what)
         ├─ Order (at a Location) ─┬─ OrderLine (per Brand, Product and Station, prices copied)
         │                         ├─ OrderStatusEvent (audit trail)
@@ -23,6 +24,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `brands` | A customer-facing food brand. Several can share one kitchen. |
 | `locations` | A physical kitchen or restaurant, with its time zone and collection rules (preparation time, slot length, days ahead, and the most orders per collection time: null = no limit, [ADR 0007](../decisions/0007-orders-per-collection-time.md)). |
 | `opening_hours` | When a location takes orders: at most one period per weekday, in local minutes. |
+| `special_days` | Different hours on one local date, instead of the weekday's; no hours = closed all day ([ADR 0008](../decisions/0008-special-days.md)). |
 | `stations` | A work area in one kitchen with its own screen (e.g. Grill), on/off. |
 | `category_stations` | Which station cooks a menu category at a location (at most one). |
 | `brand_locations` | Which brands trade from which location. |

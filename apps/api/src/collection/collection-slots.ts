@@ -10,6 +10,14 @@ export interface OpeningPeriod {
   closesMinute: number;
 }
 
+/** Different hours on one local date, instead of the weekday's. */
+export interface SpecialPeriod {
+  /** YYYY-MM-DD */
+  date: string;
+  /** null = closed all day. */
+  period: { opensMinute: number; closesMinute: number } | null;
+}
+
 export interface CollectionRules {
   timeZone: string;
   /** Minutes the kitchen needs before the first possible collection. */
@@ -20,6 +28,7 @@ export interface CollectionRules {
   /** Most orders for one slot; null = no limit. */
   maxOrders: number | null;
   hours: OpeningPeriod[];
+  specialDays: SpecialPeriod[];
 }
 
 export interface CollectionDay {
@@ -47,6 +56,12 @@ function wallClock(instant: number, timeZone: string): number {
   return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
 }
 
+/** The kitchen's calendar date and minute of the day at `instant`. */
+export function localTime(instant: Date, timeZone: string): { date: string; minute: number } {
+  const wall = new Date(wallClock(Math.floor(instant.getTime() / 1000) * 1000, timeZone));
+  return { date: wall.toISOString().slice(0, 10), minute: wall.getUTCHours() * 60 + wall.getUTCMinutes() };
+}
+
 /** The instant a wall-clock time happens, or null if the clocks skip it (spring forward). */
 function toInstant(wall: number, timeZone: string): number | null {
   let guess = wall;
@@ -59,7 +74,7 @@ function toInstant(wall: number, timeZone: string): number | null {
  * order AND after opening, and the last slot starts before closing.
  */
 export function collectionDays(rules: CollectionRules, now: Date): CollectionDay[] {
-  const { timeZone, leadMinutes, slotMinutes, daysAhead, hours } = rules;
+  const { timeZone, leadMinutes, slotMinutes, daysAhead, hours, specialDays } = rules;
   const nowMs = now.getTime();
   const localNow = new Date(wallClock(Math.floor(nowMs / 1000) * 1000, timeZone));
   const days: CollectionDay[] = [];
@@ -68,7 +83,9 @@ export function collectionDays(rules: CollectionRules, now: Date): CollectionDay
     const midnight = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate() + ahead);
     const day = new Date(midnight);
     const weekday = day.getUTCDay() === 0 ? 7 : day.getUTCDay();
-    const period = hours.find((h) => h.weekday === weekday);
+    const date = day.toISOString().slice(0, 10);
+    const special = specialDays.find((s) => s.date === date);
+    const period = special ? special.period : hours.find((h) => h.weekday === weekday);
     if (!period) continue;
 
     const slots: string[] = [];
@@ -78,7 +95,7 @@ export function collectionDays(rules: CollectionRules, now: Date): CollectionDay
       if (instant === null || instant < nowMs + leadMinutes * MINUTE) continue;
       slots.push(new Date(instant).toISOString());
     }
-    if (slots.length > 0) days.push({ date: day.toISOString().slice(0, 10), slots });
+    if (slots.length > 0) days.push({ date, slots });
   }
   return days;
 }

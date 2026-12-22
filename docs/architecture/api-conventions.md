@@ -86,7 +86,11 @@ with the location's time zone);
 customer: { name, phone }, collectionAt, lines, expectedTotalPence, paymentToken }` → the order (200,
 also on a repeat); `GET /v1/storefront/:tenantSlug/orders/:orderId` (no name or phone).
 Staff: `GET /v1/locations/:locationId/collection-settings` (any role), `PUT` (admin) with
-`{ leadMinutes, slotMinutes, daysAhead, hours: [{ weekday, opens, closes }] }`; weekday 1 = Monday.
+`{ leadMinutes, slotMinutes, daysAhead, maxOrders, hours: [{ weekday, opens, closes }] }`; weekday 1 = Monday,
+`maxOrders: null` = no limit (ADR 0007).
+Special days ([ADR 0008](../decisions/0008-special-days.md)): `GET /v1/locations/:locationId/special-days`
+(any role, today and later); admin: `PUT …/special-days/:date` with `{ hours: { opens, closes } | null }`
+(null = closed all day) and `DELETE …/special-days/:date`. All three answer with the whole list.
 
 ## Stations, orders and the kitchen display (Day 9, [ADR 0006](../decisions/0006-stations-and-kitchen-display.md))
 - Stations: `GET /v1/locations/:locationId/stations` (with the menu categories and who cooks them);

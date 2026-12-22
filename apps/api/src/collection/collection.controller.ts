@@ -1,11 +1,18 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
 import { CurrentAuth, Public, Roles, TenantId } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { slug } from '../storefront/storefront.schemas.js';
 import type { CollectionDay } from './collection-slots.js';
-import { collectionSettingsSchema, type CollectionSettings } from './collection.schemas.js';
+import {
+  calendarDate,
+  collectionSettingsSchema,
+  specialDaySchema,
+  type CollectionSettings,
+  type SpecialDay,
+  type SpecialDayInput,
+} from './collection.schemas.js';
 import { CollectionService } from './collection.service.js';
 
 @ApiTags('collection')
@@ -32,6 +39,41 @@ export class CollectionController {
     @Body({ schema: collectionSettingsSchema }) body: CollectionSettings,
   ): Promise<{ data: CollectionSettings }> {
     return { data: await this.collection.setSettings(auth, locationId, body) };
+  }
+
+  /** Today and later, soonest first. */
+  @ApiBearerAuth()
+  @Get('locations/:locationId/special-days')
+  async listSpecialDays(
+    @TenantId() tenantId: string,
+    @Param('locationId', { schema: uuid }) locationId: string,
+  ): Promise<{ data: SpecialDay[] }> {
+    return { data: await this.collection.listSpecialDays(tenantId, locationId) };
+  }
+
+  /** Closes the kitchen or changes its hours on one date, replacing what was set for it. */
+  @ApiBearerAuth()
+  @Roles('admin')
+  @Put('locations/:locationId/special-days/:date')
+  async setSpecialDay(
+    @CurrentAuth() auth: AuthContext,
+    @Param('locationId', { schema: uuid }) locationId: string,
+    @Param('date', { schema: calendarDate }) date: string,
+    @Body({ schema: specialDaySchema }) body: SpecialDayInput,
+  ): Promise<{ data: SpecialDay[] }> {
+    return { data: await this.collection.setSpecialDay(auth, locationId, date, body) };
+  }
+
+  /** Back to the weekday's normal hours. */
+  @ApiBearerAuth()
+  @Roles('admin')
+  @Delete('locations/:locationId/special-days/:date')
+  async removeSpecialDay(
+    @CurrentAuth() auth: AuthContext,
+    @Param('locationId', { schema: uuid }) locationId: string,
+    @Param('date', { schema: calendarDate }) date: string,
+  ): Promise<{ data: SpecialDay[] }> {
+    return { data: await this.collection.removeSpecialDay(auth, locationId, date) };
   }
 
   @Public()

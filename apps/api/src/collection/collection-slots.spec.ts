@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectionDays, isOfferedSlot, withoutFullSlots, type CollectionRules } from './collection-slots.js';
+import { collectionDays, isOfferedSlot, localTime, withoutFullSlots, type CollectionRules } from './collection-slots.js';
 
 const everyDay = (opensMinute: number, closesMinute: number) =>
   [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opensMinute, closesMinute }));
@@ -10,6 +10,7 @@ const rules: CollectionRules = {
   daysAhead: 0,
   maxOrders: null,
   hours: everyDay(11 * 60, 13 * 60),
+  specialDays: [],
 };
 const times = (r: CollectionRules, now: string) => collectionDays(r, new Date(now)).map((d) => [d.date, d.slots.map((s) => s.slice(11, 16))]);
 
@@ -57,6 +58,26 @@ describe('collectionDays', () => {
     expect(isOfferedSlot(rules, now, new Date('2026-12-15T11:31:00Z'))).toBe(false);
     expect(isOfferedSlot(rules, now, new Date('2026-12-15T11:15:00Z'))).toBe(false);
     expect(isOfferedSlot(rules, now, new Date('2026-12-16T11:30:00Z'))).toBe(false);
+  });
+});
+
+describe('special days', () => {
+  const at = (specialDays: CollectionRules['specialDays'], over: Partial<CollectionRules> = {}) =>
+    times({ ...rules, slotMinutes: 60, daysAhead: 1, ...over, specialDays }, '2026-12-25T08:00:00Z');
+
+  it('closed on that date only', () => {
+    expect(at([{ date: '2026-12-25', period: null }])).toEqual([['2026-12-26', ['12:00']]]);
+  });
+
+  it('different hours replace the normal ones, also on a weekday that is normally closed', () => {
+    const late = { date: '2026-12-25', period: { opensMinute: 16 * 60, closesMinute: 18 * 60 } };
+    expect(at([late])).toEqual([['2026-12-25', ['17:00']], ['2026-12-26', ['12:00']]]);
+    expect(at([late], { hours: [] })).toEqual([['2026-12-25', ['17:00']]]);
+  });
+
+  it("uses the kitchen's own date, not the UTC one", () => {
+    // 23:30 UTC on 24 June is already 25 June in London (summer time).
+    expect(localTime(new Date('2026-06-24T23:30:00Z'), 'Europe/London')).toEqual({ date: '2026-06-25', minute: 30 });
   });
 });
 
