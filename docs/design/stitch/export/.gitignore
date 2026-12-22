@@ -1,0 +1,4 @@
+# Generated food photos: about 1.5 MB each, and the app can't show photos yet.
+images/
+# Stitch exports the original rules, not Look A. The current ones are in ../DESIGN.md.
+design_*.md

@@ -8,11 +8,11 @@ colors:
   primary-soft: "#E7F5F2"
   on-primary: "#FFFFFF"
   surface: "#FFFFFF"
-  canvas: "#F6F7F9"
-  border: "#DDE1E7"
-  border-strong: "#767F8E"
-  ink: "#16191F"
-  ink-muted: "#5A6270"
+  canvas: "#FAF6F0"
+  border: "#E6DDD0"
+  border-strong: "#7A6E61"
+  ink: "#1F1916"
+  ink-muted: "#5E554D"
   focus: "#1D4ED8"
   danger: "#A31D1D"
   danger-soft: "#FDF0F0"
@@ -30,49 +30,49 @@ colors:
   on-brand-stew: "#FFFFFF"
 typography:
   headline-lg:
-    fontFamily: Geist
+    fontFamily: Fraunces
     fontSize: 30px
     fontWeight: 700
     lineHeight: 1.2
   headline-md:
-    fontFamily: Geist
+    fontFamily: Fraunces
     fontSize: 24px
     fontWeight: 700
     lineHeight: 1.3
   headline-sm:
-    fontFamily: Geist
+    fontFamily: Fraunces
     fontSize: 20px
     fontWeight: 700
     lineHeight: 1.4
   title:
-    fontFamily: Geist
+    fontFamily: Fraunces
     fontSize: 18px
     fontWeight: 600
     lineHeight: 1.5
   body-md:
-    fontFamily: Geist
+    fontFamily: Plus Jakarta Sans
     fontSize: 16px
     fontWeight: 400
     lineHeight: 1.5
   label-lg:
-    fontFamily: Geist
+    fontFamily: Plus Jakarta Sans
     fontSize: 18px
     fontWeight: 600
     lineHeight: 1.5
   label-md:
-    fontFamily: Geist
+    fontFamily: Plus Jakarta Sans
     fontSize: 16px
     fontWeight: 600
     lineHeight: 1.5
   body-sm:
-    fontFamily: Geist
+    fontFamily: Plus Jakarta Sans
     fontSize: 14px
     fontWeight: 400
     lineHeight: 1.5
 rounded:
-  sm: 6px
-  md: 10px
-  lg: 16px
+  sm: 8px
+  md: 14px
+  lg: 20px
   full: 9999px
 spacing:
   xs: 4px
@@ -90,7 +90,7 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.label-md}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.full}"
     height: 44px
   button-primary-hover:
     backgroundColor: "{colors.primary-hover}"
@@ -99,7 +99,7 @@ components:
     backgroundColor: "{colors.brand-burger}"
     textColor: "{colors.on-brand-burger}"
     typography: "{typography.label-md}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.full}"
     height: 44px
   button-kitchen:
     backgroundColor: "{colors.primary}"
@@ -153,6 +153,9 @@ The two sides feel different on purpose:
 
 Every brand has its own personality, but they share one layout and one set of components.
 
+The tokens here are **Look A, "Warm & Appetising"**, chosen for the customer screens. Staff screens keep a
+plain look: white and light grey (#F6F7F9) backgrounds, one sans-serif font, and tighter corners.
+
 ## Colors
 
 - **Primary teal** is the platform's own colour: staff screens, links, and actions that belong to
@@ -166,7 +169,8 @@ Every brand has its own personality, but they share one layout and one set of co
 
 ## Typography
 
-Geist throughout; if it isn't available, use Inter. Body text is 16 px and never smaller for
+Customer headings and dish names use Fraunces, a warm serif. Everything else uses Plus Jakarta Sans. Staff
+screens and collection codes never use the serif. Body text is 16 px and never smaller for
 reading. 14 px is only for secondary details. Prices use figures of equal width so they line up.
 
 ## Layout
@@ -177,13 +181,13 @@ tablet. The main action on a phone sits within thumb reach at the bottom.
 
 ## Elevation & Depth
 
-Mostly flat: white cards on a light grey canvas with a thin border and a very soft shadow. A stronger
+Mostly flat: white cards on a cream canvas with a thin border and a very soft shadow. A stronger
 shadow is only for things that float above the page: dialogs and the undo bar.
 
 ## Shapes
 
-Rounded but not bubbly: 10 px on buttons and inputs, 16 px on cards and dialogs, fully round on badges
-and brand tabs.
+Soft and friendly: main buttons, badges and brand tabs are fully round, inputs and choices are 14 px, cards
+and dialogs 20 px.
 
 ## Motion & Micro-interaction
 
