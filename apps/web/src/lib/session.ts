@@ -10,6 +10,7 @@ import { apiRequest, type ApiResult, type Me } from "./api";
  */
 export const SESSION_COOKIE = "tessma_staff_session";
 export const SIGN_IN_PATH = "/staff/sign-in";
+export const PASSWORD_PATH = "/staff/password";
 
 export async function getSessionToken(): Promise<string | undefined> {
   return (await cookies()).get(SESSION_COOKIE)?.value;
@@ -34,13 +35,21 @@ export async function clearSessionCookie(): Promise<void> {
 /**
  * The signed-in member of staff, checked with the API once per request. Sends anyone without a
  * live session to the sign-in page. Other failures (API down) throw to the error boundary.
+ * Only the password page uses it directly; every other page uses `requireStaff`.
  */
-export const requireStaff = cache(async (): Promise<{ me: Me; token: string }> => {
+export const requireSignedIn = cache(async (): Promise<{ me: Me; token: string }> => {
   const token = await getSessionToken();
   if (!token) redirect(SIGN_IN_PATH);
   const me = await apiRequest<Me>("/v1/auth/me", { token });
   return { me: unwrap(me), token };
 });
+
+/** As above, and anyone with a temporary password first chooses their own (the API insists too). */
+export async function requireStaff(): Promise<{ me: Me; token: string }> {
+  const session = await requireSignedIn();
+  if (session.me.user.mustChangePassword) redirect(PASSWORD_PATH);
+  return session;
+}
 
 /** The data, or: 401 → sign-in page, 404 → not-found page, anything else → error boundary. */
 export function unwrap<T>(result: ApiResult<T>): T {

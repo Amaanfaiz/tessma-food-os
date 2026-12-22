@@ -11,18 +11,19 @@ const LINKS = [
   { href: "/staff/brands", label: "Brands" },
   { href: "/staff/locations", label: "Locations" },
 ] as const;
+const ADMIN_LINKS = [{ href: "/staff/team", label: "Team" }] as const;
 
 /** Highlights the current section. Reads the URL, so render it inside <Suspense> with StaffNavLinks as fallback. */
-export function StaffNav() {
-  return <StaffNavLinks pathname={usePathname()} />;
+export function StaffNav({ isAdmin }: { isAdmin: boolean }) {
+  return <StaffNavLinks pathname={usePathname()} isAdmin={isAdmin} />;
 }
 
 /** The same links without a current page (static, for the Suspense fallback). */
-export function StaffNavLinks({ pathname }: { pathname?: string }) {
+export function StaffNavLinks({ pathname, isAdmin = false }: { pathname?: string; isAdmin?: boolean }) {
   return (
     <nav aria-label="Staff">
       <ul className="flex flex-wrap gap-1">
-        {LINKS.map(({ href, label }) => {
+        {[...LINKS, ...(isAdmin ? ADMIN_LINKS : [])].map(({ href, label }) => {
           const current = pathname !== undefined && (href === "/staff" ? pathname === href : pathname.startsWith(href));
           return (
             <li key={href}>

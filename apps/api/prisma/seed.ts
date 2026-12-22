@@ -131,9 +131,13 @@ async function main() {
     const passwordHash = await hashPassword(password);
     await prisma.staffUser.upsert({
       where: { id: staff.id },
-      update: { passwordHash, isActive: true },
+      update: { passwordHash, isActive: true, mustChangePassword: false },
       create: { ...staff, tenantId, passwordHash },
     });
+    // Kitchen staff only see kitchens they are given. Only if none are set, so admin changes survive a re-seed.
+    if (staff.role === 'kitchen' && (await prisma.staffLocation.count({ where: { tenantId, userId: staff.id } })) === 0) {
+      await prisma.staffLocation.create({ data: { tenantId, userId: staff.id, locationId } });
+    }
     console.log(`Staff account ready: ${staff.email} (${staff.role}); password from ${passwordVar}.`);
   }
 }

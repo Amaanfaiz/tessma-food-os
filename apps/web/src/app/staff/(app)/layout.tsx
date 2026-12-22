@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { signOutAction } from "@/app/staff/actions";
 import { StaffNav, StaffNavLinks } from "@/components/staff/StaffNav";
@@ -16,7 +17,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
           <div className="flex flex-wrap items-center gap-4">
             <p className="font-bold text-ink">Tessma Food OS</p>
             <Suspense fallback={<StaffNavLinks />}>
-              <StaffNav />
+              <Navigation />
             </Suspense>
           </div>
           <Suspense fallback={<span className="text-ink-muted">Checking sign-in…</span>}>
@@ -29,14 +30,22 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
   );
 }
 
+async function Navigation() {
+  const { me } = await requireStaff();
+  return <StaffNav isAdmin={me.user.role === "admin"} />;
+}
+
 async function SignedInAs() {
   const { me } = await requireStaff();
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm text-ink">
         <span className="font-semibold">{me.user.name}</span> · {me.tenant.name}
       </p>
       <Badge tone={me.user.role === "admin" ? "info" : "neutral"}>{me.user.role === "admin" ? "Admin" : "Kitchen"}</Badge>
+      <Link href="/staff/password" className="text-sm font-semibold text-primary-700 underline">
+        Change password
+      </Link>
       <form action={signOutAction}>
         <Button type="submit" variant="secondary">
           Sign out

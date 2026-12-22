@@ -33,8 +33,8 @@ npm run dev:api        # http://localhost:4000/health  ·  API docs: http://loca
 npm run dev:web        # http://localhost:3000 (in a second terminal)
 ```
 
-Staff area: http://localhost:3000/staff. Sign in as `admin@tessma.example.test` (manages brands
-and locations) or `kitchen@tessma.example.test` (moves orders along, reads the rest), with the passwords you put in `.env`.
+Staff area: http://localhost:3000/staff. Sign in as `admin@tessma.example.test` (manages brands,
+locations and the team) or `kitchen@tessma.example.test` (moves orders along, reads the rest), with the passwords you put in `.env`.
 Each brand's menu (products, prices, VAT, allergens, sold out, option groups): Brands → a brand → Menu.
 
 Customer site (no sign-in): http://localhost:3000/order → a kitchen → a brand's menu. Which business

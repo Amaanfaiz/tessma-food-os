@@ -13,10 +13,15 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
 - `POST /v1/auth/sign-in` with `{ email, password }` returns `{ data: { token, expiresAt, user } }`.
   Send the token on every other request: `Authorization: Bearer <token>`. `POST /v1/auth/sign-out`
   ends it; `GET /v1/auth/me` returns the user and their organisation.
+- `POST /v1/auth/change-password` with `{ currentPassword, newPassword }` (204). Someone with a temporary
+  password gets `403 password_change_required` everywhere else, except on routes marked `@TemporaryPasswordOk()`.
 - **Secure by default**: a global guard rejects any request without a live session (`401
   unauthenticated`). Only routes marked `@Public()` skip it (health, sign-in, the storefront).
 - **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Reading organisation
   data: any role. Changing it: admin. Moving an order along: any role (ADR 0006).
+- **Kitchen staff only reach their own kitchens** ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)):
+  the guard answers 404 on any route with a `:locationId` that isn't theirs, so name that parameter
+  `locationId`. Orders have no location in the path: filter them with `ownOrders(auth)`.
 - **The tenant comes from the session**, never from the request: use `@TenantId()` and filter
   every query by it. A record belonging to another tenant is answered exactly like a missing one
   (`404 not_found`), so other businesses' ids can't be probed.
@@ -42,13 +47,14 @@ Always this shape, whatever went wrong:
 | 401 | `unauthenticated` | No token, or the session is unknown, expired, signed out or the account is deactivated |
 | 401 | `invalid_credentials` | Sign-in failed (same answer for a wrong password and an unknown email) |
 | 403 | `forbidden` | Signed in, but the role may not do this |
+| 403 | `password_change_required` | Signed in with a temporary password: choose your own first |
 | 404 | `not_found` | Unknown route, or a record that doesn't exist **for this tenant** |
 | 409 | `conflict` | A unique value is already used (e.g. a brand slug), or a checkout key is in use for different details |
 | 409 | `basket_changed` | Checkout: the total or an item changed since the customer saw it |
 | 409 | `slot_unavailable` | Checkout: the collection time is no longer offered |
 | 409 | `already_ordered` | Checkout: this key already placed a different order (`details` has its `orderId`) |
 | 402 | `payment_failed` | Checkout: the payment was declined; nothing was ordered |
-| 429 | `too_many_attempts` | 5 failed sign-ins for one email in 15 minutes |
+| 429 | `too_many_attempts` | 5 failed sign-ins for one email, or 5 wrong current passwords, in 15 minutes |
 | 502 | `payment_unavailable` | Checkout: the provider didn't answer; retry with the same key |
 | 500 | `internal_error` | Anything unexpected. Logged on the server; no internals in the response |
 
@@ -58,6 +64,11 @@ Clients switch on `code`, never on `message` (messages may be reworded).
 - Declare a Zod schema on the parameter: `@Param('brandId', { schema: z.uuid() })`,
   `@Body({ schema: createBrandSchema })`. The global pipe validates and reports errors.
 - The server is always the authority; client-side checks are only for fast feedback.
+
+## Staff accounts ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md))
+Admins only, reading too: `GET /v1/staff`, `GET /v1/staff/:staffId`, `POST /v1/staff` with `{ name, email, role,
+locationIds }`, `PUT /v1/staff/:staffId` with `{ name, role, isActive, locationIds }`, `POST
+/v1/staff/:staffId/reset-password`. Creating and resetting answer `{ staff, temporaryPassword }`, the only time it is shown.
 
 ## Menu endpoints (Day 5)
 `GET /v1/tax-rates`, `GET /v1/brands/:brandId/menu` (categories → products, option groups → options),

@@ -1,4 +1,4 @@
-import { randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
+import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 
 /**
  * Password hashing with scrypt (Node's built-in crypto). OWASP parameters: N=2^15, r=8, p=3
@@ -27,6 +27,15 @@ const optionsFor = (log2N: number, r: number, p: number): ScryptOptions => ({
   // scrypt needs 128 * N * r bytes; allow twice that.
   maxmem: 256 * 2 ** log2N * r,
 });
+
+/** No letters or digits that look alike: it is read out or copied by hand. */
+const TEMPORARY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/** A one-off password like "k7mq-x2hd-9vtp-wc4r" (about 79 bits). */
+export function temporaryPassword(): string {
+  const group = () => Array.from({ length: 4 }, () => TEMPORARY_ALPHABET[randomInt(TEMPORARY_ALPHABET.length)]).join('');
+  return Array.from({ length: 4 }, group).join('-');
+}
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(SALT_BYTES);

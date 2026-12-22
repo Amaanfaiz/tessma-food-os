@@ -113,8 +113,10 @@ export class OrganisationService {
     );
   }
 
-  async listLocations(tenantId: string): Promise<LocationDto[]> {
-    const rows = await this.prisma.location.findMany({ where: { tenantId }, orderBy: { name: 'asc' }, select: locationSelect });
+  /** All of the tenant's, or the kitchen staff's own (ADR 0009). */
+  async listLocations({ tenantId, locationIds }: AuthContext): Promise<LocationDto[]> {
+    const where = { tenantId, ...(locationIds ? { id: { in: locationIds } } : {}) };
+    const rows = await this.prisma.location.findMany({ where, orderBy: { name: 'asc' }, select: locationSelect });
     return rows.map(toLocationDto);
   }
 

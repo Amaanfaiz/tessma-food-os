@@ -10,7 +10,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 3 | Refuse and cancel an order, with a refund | The kitchen can't say no to a paid order (ADR 0006) | With 1 |
 | 4 | Rate limiting on the public endpoints | Anyone can send orders without signing in | With 5 |
 | 5 | Hosting, HTTPS, backups, monitoring, secrets management | Runs on one computer only | Yes |
-| 6 | Staff sign-in provider with MFA and password reset (ADR 0003) | Accounts can only be created by the seed | Yes |
+| 6 | Staff sign-in provider with MFA and self-service password reset (ADR 0003, 0009) | Passwords only; an admin has to reset a forgotten one | Yes |
 | 7 | How long to keep names and phone numbers, and deleting them; privacy notice | Personal data is kept forever | Yes |
 | 8 | Real menus and allergens, confirmed by the business | All menus are made up | Yes |
 | 9 | Independent security and accessibility review | Only self-checked so far | Yes |
@@ -18,7 +18,6 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 ## Should come soon
 | # | Item | Why |
 |---|---|---|
-| 15 | Staff accounts screen, and staff tied to a location | Anyone on the staff can open any kitchen of the business |
 | 16 | Opening past midnight, and more than one period per day | One period per day only |
 
 ## Later (Phase 2 and on)

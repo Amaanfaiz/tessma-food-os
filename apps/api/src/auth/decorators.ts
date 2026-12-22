@@ -4,12 +4,16 @@ import type { AuthContext, AuthRequest } from './auth.types.js';
 
 export const IS_PUBLIC = 'tessma:isPublic';
 export const ROLES = 'tessma:roles';
+export const TEMPORARY_PASSWORD_OK = 'tessma:temporaryPasswordOk';
 
 /** Lets a route run without sign-in. Every other route requires a signed-in member of staff. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 /** Limits a route (or controller) to these roles. Without it, any signed-in role may call it. */
 export const Roles = (...roles: StaffRole[]) => SetMetadata(ROLES, roles);
+
+/** Works while someone still has a temporary password. Every other route waits until they choose their own. */
+export const TemporaryPasswordOk = () => SetMetadata(TEMPORARY_PASSWORD_OK, true);
 
 function authOf(ctx: ExecutionContext): AuthContext {
   const auth = ctx.switchToHttp().getRequest<AuthRequest>().auth;

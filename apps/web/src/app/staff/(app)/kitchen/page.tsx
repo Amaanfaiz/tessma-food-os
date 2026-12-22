@@ -22,7 +22,7 @@ async function ChooseKitchen() {
     <>
       <PageHeader title="Choose a kitchen" />
       {kitchens.length === 0 ? (
-        <EmptyState title="No active locations">An admin can add one under Locations.</EmptyState>
+        <EmptyState title="No kitchen to open">An admin can add a location, or give you access to one under Team.</EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
           {kitchens.map((l) => (

@@ -14,6 +14,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
         │                         ├─ OrderStatusEvent (audit trail)
         │                         └─ Payment (one per order)
         └─ StaffUser ─┬─ StaffSession
+                      ├─ StaffLocation ── Location (kitchen staff only)
                       └─ AuditEvent (actor)
 ```
 
@@ -35,7 +36,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
 | `payments` | The payment of an order: provider, its reference, amount, status. Never card details. |
-| `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag. |
+| `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag, and whether the password is still temporary. |
+| `staff_locations` | The kitchens a member of the kitchen staff may open. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |
 | `audit_events` | Who changed what and when: action, record, new values. Append-only. |
 

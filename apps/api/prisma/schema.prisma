@@ -40,6 +40,7 @@ model Tenant {
   orderEvents      OrderStatusEvent[]
   staffUsers       StaffUser[]
   staffSessions    StaffSession[]
+  staffLocations   StaffLocation[]
   auditEvents      AuditEvent[]
   taxRates         TaxRate[]
   openingHours     OpeningHours[]
@@ -121,6 +122,7 @@ model Location {
   orders       Order[]
   openingHours OpeningHours[]
   specialDays  SpecialDay[]
+  staff        StaffLocation[]
   stations     Station[]
 
   @@unique([tenantId, id])
@@ -500,19 +502,22 @@ enum StaffRole {
 
 /// A member of staff who signs in. Belongs to exactly one tenant in Phase 1.
 model StaffUser {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  tenantId     String    @map("tenant_id") @db.Uuid
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
   /// Stored lower-case; unique across the platform in Phase 1.
-  email        String    @unique @db.VarChar(254)
-  name         String    @db.VarChar(120)
+  email              String    @unique @db.VarChar(254)
+  name               String    @db.VarChar(120)
   /// scrypt hash with its parameters and salt (never the password).
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  role         StaffRole
-  isActive     Boolean   @default(true) @map("is_active")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  passwordHash       String    @map("password_hash") @db.VarChar(255)
+  role               StaffRole
+  isActive           Boolean   @default(true) @map("is_active")
+  /// Signed in with a temporary password: nothing else works until they choose their own (ADR 0009).
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   sessions    StaffSession[]
+  locations   StaffLocation[]
   auditEvents AuditEvent[]
   orderEvents OrderStatusEvent[]
 
@@ -521,6 +526,21 @@ model StaffUser {
 }
 
 /// A signed-in session. Only the SHA-256 hash of the token is stored.
+/// The kitchens a member of the kitchen staff works in (ADR 0009). Admins have no rows: they see all.
+model StaffLocation {
+  tenantId   String @map("tenant_id") @db.Uuid
+  userId     String @map("user_id") @db.Uuid
+  locationId String @map("location_id") @db.Uuid
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user     StaffUser @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  location Location  @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, userId, locationId])
+  @@index([tenantId, locationId])
+  @@map("staff_locations")
+}
+
 model StaffSession {
   id        String   @id @default(uuid(7)) @db.Uuid
   tenantId  String   @map("tenant_id") @db.Uuid

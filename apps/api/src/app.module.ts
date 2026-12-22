@@ -8,6 +8,7 @@ import { MenuModule } from './menu/menu.module.js';
 import { OrganisationModule } from './organisation/organisation.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { StaffModule } from './staff/staff.module.js';
 import { StationsModule } from './stations/stations.module.js';
 import { StorefrontModule } from './storefront/storefront.module.js';
 
@@ -17,6 +18,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     AuditModule,
     AuthModule,
     OrganisationModule,
+    StaffModule,
     MenuModule,
     StorefrontModule,
     CollectionModule,

@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'invalid_credentials'
   | 'too_many_attempts'
   | 'forbidden'
+  | 'password_change_required'
   | 'not_found'
   | 'conflict'
   | 'basket_changed'
