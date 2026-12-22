@@ -53,6 +53,17 @@ async function Locations() {
           ))}
         </ul>
       )}
+      <Card className="relative flex items-center justify-between gap-4 hover:border-border-strong">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">
+            <Link href="/catering" className="after:absolute after:inset-0 after:rounded-lg">
+              Catering for an event
+            </Link>
+          </h2>
+          <p className="text-ink-muted">Weddings, office lunches and parties. Tell us what you’re planning.</p>
+        </div>
+        <Icon name="arrow-right" className="size-6 text-primary-600" />
+      </Card>
     </div>
   );
 }

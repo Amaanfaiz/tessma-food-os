@@ -36,6 +36,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
 | `payments` | The payment of an order: provider, its reference, amount, status. Never card details. |
+| `catering_enquiries` | A customer asking for catering: the event, their contact details and a status. Not an order ([ADR 0011](../decisions/0011-catering-enquiries.md)). |
+| `catering_enquiry_events` | What staff did with an enquiry: status, note, who and when. Append-only. |
 | `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag, and whether the password is still temporary. |
 | `staff_locations` | The kitchens a member of the kitchen staff may open. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |

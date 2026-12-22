@@ -26,28 +26,30 @@ model Tenant {
   name      String   @db.VarChar(120)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  companies        Company[]
-  brands           Brand[]
-  locations        Location[]
-  brandLocations   BrandLocation[]
-  categories       Category[]
-  products         Product[]
-  modifierGroups   ModifierGroup[]
-  modifiers        Modifier[]
-  productModifiers ProductModifierGroup[]
-  orders           Order[]
-  orderLines       OrderLine[]
-  orderEvents      OrderStatusEvent[]
-  staffUsers       StaffUser[]
-  staffSessions    StaffSession[]
-  staffLocations   StaffLocation[]
-  auditEvents      AuditEvent[]
-  taxRates         TaxRate[]
-  openingHours     OpeningHours[]
-  specialDays      SpecialDay[]
-  payments         Payment[]
-  stations         Station[]
-  categoryStations CategoryStation[]
+  companies         Company[]
+  brands            Brand[]
+  locations         Location[]
+  brandLocations    BrandLocation[]
+  categories        Category[]
+  products          Product[]
+  modifierGroups    ModifierGroup[]
+  modifiers         Modifier[]
+  productModifiers  ProductModifierGroup[]
+  orders            Order[]
+  orderLines        OrderLine[]
+  orderEvents       OrderStatusEvent[]
+  staffUsers        StaffUser[]
+  staffSessions     StaffSession[]
+  staffLocations    StaffLocation[]
+  auditEvents       AuditEvent[]
+  taxRates          TaxRate[]
+  openingHours      OpeningHours[]
+  specialDays       SpecialDay[]
+  payments          Payment[]
+  stations          Station[]
+  categoryStations  CategoryStation[]
+  cateringEnquiries CateringEnquiry[]
+  cateringEvents    CateringEnquiryEvent[]
 
   @@map("tenants")
 }
@@ -516,11 +518,12 @@ model StaffUser {
   mustChangePassword Boolean   @default(false) @map("must_change_password")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  sessions    StaffSession[]
-  locations   StaffLocation[]
-  auditEvents AuditEvent[]
-  orderEvents OrderStatusEvent[]
+  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sessions       StaffSession[]
+  locations      StaffLocation[]
+  auditEvents    AuditEvent[]
+  orderEvents    OrderStatusEvent[]
+  cateringEvents CateringEnquiryEvent[]
 
   @@unique([tenantId, id])
   @@map("staff_users")
@@ -576,4 +579,72 @@ model AuditEvent {
   @@index([tenantId, entityType, entityId])
   @@index([tenantId, createdAt])
   @@map("audit_events")
+}
+
+enum CateringEventType {
+  private_party
+  wedding
+  corporate
+  office_lunch
+  community
+  other
+
+  @@map("catering_event_type")
+}
+
+enum CateringStatus {
+  new
+  contacted
+  won
+  lost
+
+  @@map("catering_status")
+}
+
+/// A customer asking for catering (ADR 0011). A request to be called back, not an order: no price, nothing reserved.
+model CateringEnquiry {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  status         CateringStatus    @default(new)
+  eventType      CateringEventType @map("event_type")
+  /// The day of the event, a calendar date.
+  eventDate      DateTime          @map("event_date") @db.Date
+  guests         Int
+  venue          String            @db.VarChar(200)
+  /// What the customer hopes to spend in total. Null = not said.
+  budgetPence    Int?              @map("budget_pence")
+  dietaryNeeds   String            @default("") @map("dietary_needs") @db.VarChar(500)
+  message        String            @default("") @db.VarChar(1000)
+  customerName   String            @map("customer_name") @db.VarChar(80)
+  customerPhone  String            @map("customer_phone") @db.VarChar(20)
+  customerEmail  String            @map("customer_email") @db.VarChar(254)
+  /// Sent by the client; sending the same form again finds the same enquiry.
+  idempotencyKey String            @map("idempotency_key") @db.VarChar(80)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  events CateringEnquiryEvent[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, status, eventDate])
+  @@map("catering_enquiries")
+}
+
+/// What staff did with an enquiry: a new status, a note, or both. Append-only, so colleagues can't overwrite each other.
+model CateringEnquiryEvent {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  enquiryId   String         @map("enquiry_id") @db.Uuid
+  status      CateringStatus
+  note        String         @default("") @db.VarChar(1000)
+  actorUserId String         @map("actor_user_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  enquiry CateringEnquiry @relation(fields: [tenantId, enquiryId], references: [tenantId, id], onDelete: Cascade)
+  actor   StaffUser       @relation(fields: [tenantId, actorUserId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, enquiryId])
+  @@map("catering_enquiry_events")
 }

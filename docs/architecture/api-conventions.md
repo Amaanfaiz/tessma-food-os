@@ -74,6 +74,11 @@ locationIds }`, `PUT /v1/staff/:staffId` with `{ name, role, isActive, locationI
 Admins only: `GET /v1/reports/sales?days=1|7|28|91&locationId=` → totals, the period to compare with, and sales per
 day, brand, kitchen and best-selling dish. Orders count once paid, on the day they were placed.
 
+## Catering enquiries ([ADR 0011](../decisions/0011-catering-enquiries.md))
+Public: `POST /v1/storefront/:tenantSlug/catering-enquiries` → `{ reference }`; repeating it with the same
+`idempotencyKey` answers with the same reference. Admins only: `GET /v1/catering-enquiries?view=open|closed`,
+`GET /v1/catering-enquiries/:enquiryId`, `POST /v1/catering-enquiries/:enquiryId/updates` with `{ status, note }`.
+
 ## Menu endpoints (Day 5)
 `GET /v1/tax-rates`, `GET /v1/brands/:brandId/menu` (categories → products, option groups → options),
 `GET /v1/products/:productId`; admin-only writes: `POST /v1/tax-rates`, `POST /v1/brands/:brandId/categories`,

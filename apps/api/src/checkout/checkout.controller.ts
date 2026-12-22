@@ -6,7 +6,7 @@ import { slug } from '../storefront/storefront.schemas.js';
 import { checkoutSchema, type CheckoutRequest } from './checkout.schemas.js';
 import { CheckoutService, type CustomerOrder } from './checkout.service.js';
 
-/** Guest checkout: the only public write (ADR 0005). Its trail is order_status_events. */
+/** Guest checkout, a public write (ADR 0005). Its trail is order_status_events. */
 @ApiTags('storefront')
 @Public()
 @Controller('storefront/:tenantSlug')
