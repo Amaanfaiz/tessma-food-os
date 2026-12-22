@@ -16,12 +16,15 @@ export interface SignInResult {
 }
 
 export interface MeDto {
-  user: StaffUserDto;
+  user: StaffUserDto & { mustChangePassword: boolean };
   tenant: { id: string; name: string };
 }
 
 const INVALID = () =>
   new ApiError(HttpStatus.UNAUTHORIZED, 'invalid_credentials', 'Email or password is incorrect.');
+
+const invalidField = (path: string, message: string) =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'validation_failed', 'Some values are not valid.', [{ path, message }]);
 
 export const normaliseEmail = (email: string) => email.trim().toLowerCase();
 
@@ -81,10 +84,18 @@ export class AuthService {
   async resolveSession(token: string): Promise<AuthContext | null> {
     const session = await this.prisma.staffSession.findUnique({
       where: { tokenHash: hashSessionToken(token) },
-      select: { id: true, tenantId: true, expiresAt: true, user: { select: { id: true, role: true, isActive: true } } },
+      select: { id: true, tenantId: true, expiresAt: true, user: { select: { id: true, role: true, isActive: true, mustChangePassword: true, locations: { select: { locationId: true } } } } },
     });
     if (!session || session.expiresAt <= new Date() || !session.user.isActive) return null;
-    return { sessionId: session.id, tenantId: session.tenantId, userId: session.user.id, role: session.user.role };
+    const { id, role, mustChangePassword, locations } = session.user;
+    return {
+      sessionId: session.id,
+      tenantId: session.tenantId,
+      userId: id,
+      role,
+      locationIds: role === 'admin' ? null : locations.map((l) => l.locationId),
+      mustChangePassword,
+    };
   }
 
   async signOut(auth: AuthContext): Promise<void> {
@@ -97,10 +108,38 @@ export class AuthService {
     });
   }
 
+  /** Someone's own password. Signs them out everywhere else. */
+  async changePassword(auth: AuthContext, currentPassword: string, newPassword: string): Promise<void> {
+    const { tenantId, userId } = auth;
+    const key = `change-password:${userId}`;
+    if (this.throttle.retryAfterMs(key) > 0) {
+      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'too_many_attempts', 'Too many wrong passwords. Try again in 15 minutes.');
+    }
+    const user = await this.prisma.staffUser.findFirstOrThrow({ where: { tenantId, id: userId }, select: { passwordHash: true } });
+    if (!(await verifyPassword(currentPassword, user.passwordHash))) {
+      this.throttle.recordFailure(key);
+      throw invalidField('currentPassword', 'That isn’t your current password.');
+    }
+    this.throttle.recordSuccess(key);
+    if (newPassword === currentPassword) throw invalidField('newPassword', 'Choose a password you haven’t just used.');
+
+    const passwordHash = await hashPassword(newPassword);
+    await this.prisma.$transaction(async (tx) => {
+      // Only if the password is still the one just checked: an admin's reset in the meantime wins.
+      const { count } = await tx.staffUser.updateMany({
+        where: { tenantId, id: userId, passwordHash: user.passwordHash },
+        data: { passwordHash, mustChangePassword: false },
+      });
+      if (count === 0) throw ApiError.conflict('Your password was changed in the meantime. Sign in again.');
+      await tx.staffSession.deleteMany({ where: { tenantId, userId, id: { not: auth.sessionId } } });
+      await this.audit.record({ tenantId, actorUserId: userId, action: 'auth.password_changed', entityType: 'staff_user', entityId: userId }, tx);
+    });
+  }
+
   async me(auth: AuthContext): Promise<MeDto> {
     const user = await this.prisma.staffUser.findFirstOrThrow({
       where: { tenantId: auth.tenantId, id: auth.userId },
-      select: { id: true, name: true, email: true, role: true, tenant: { select: { id: true, name: true } } },
+      select: { id: true, name: true, email: true, role: true, mustChangePassword: true, tenant: { select: { id: true, name: true } } },
     });
     const { tenant, ...rest } = user;
     return { user: rest, tenant };

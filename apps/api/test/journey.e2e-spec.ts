@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 import { Clock } from '../src/common/clock.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './app.js';
-import { createStaff, createTenant, deleteTenant, signIn } from './fixtures.js';
+import { createStaff, createTenant, deleteTenant, signIn, type TestStaff } from './fixtures.js';
 
 /**
  * The Phase 1 goal in one story (docs/requirements/phase-1.md): an admin sets up a kitchen, a customer
@@ -19,6 +19,7 @@ describe('the whole journey: empty kitchen to collected order (e2e)', () => {
   let shop: Awaited<ReturnType<typeof createTenant>>;
   let admin: string;
   let kitchen: string;
+  let chef: TestStaff;
 
   type Call = { token?: string; body?: object; expect?: number };
   async function api(method: 'get' | 'post' | 'put' | 'patch', path: string, { token, body, expect: status = 200 }: Call = {}) {
@@ -34,7 +35,8 @@ describe('the whole journey: empty kitchen to collected order (e2e)', () => {
     vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date('2026-12-15T12:00:00Z')); // a Tuesday
     shop = await createTenant(prisma, 'journey', []);
     admin = await signIn(app, await createStaff(prisma, shop.tenant.id, 'admin'));
-    kitchen = await signIn(app, await createStaff(prisma, shop.tenant.id, 'kitchen'));
+    chef = await createStaff(prisma, shop.tenant.id, 'kitchen');
+    kitchen = await signIn(app, chef);
   });
   afterAll(async () => {
     if (shop) await deleteTenant(prisma, shop.tenant.id);
@@ -75,6 +77,10 @@ describe('the whole journey: empty kitchen to collected order (e2e)', () => {
       token: admin,
       body: { leadMinutes: 20, slotMinutes: 15, daysAhead: 0, maxOrders: null, hours: [{ weekday: 2, opens: '11:00', closes: '22:00' }] },
     });
+
+    // Kitchen staff only see kitchens they are given.
+    await api('get', at('kitchen-board'), { token: kitchen, expect: 404 });
+    await api('put', `/v1/staff/${chef.id}`, { token: admin, body: { name: 'Chef', role: 'kitchen', isActive: true, locationIds: [location.id] } });
 
     // 2. A customer, not signed in, finds the kitchen, reads both menus and fills one basket.
     const site = `/v1/storefront/${shop.tenant.slug}`;

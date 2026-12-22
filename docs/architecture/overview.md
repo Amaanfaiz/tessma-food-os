@@ -21,6 +21,7 @@
 | `prisma` | 2 | The shared database client |
 | `auth` | 4 | Staff sign-in, sessions, roles, and the tenant of each request |
 | `audit` | 4 | Who changed what |
+| `staff` | later | Staff accounts, their role and their kitchens |
 | `organisation` | 2, 4 | Companies, brands, locations |
 | `menu` | 5 | Categories, products, option groups, allergens, tax rates |
 | `storefront` | 6, 7 | Public menus and basket pricing |

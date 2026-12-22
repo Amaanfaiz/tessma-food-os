@@ -14,6 +14,9 @@ const password = (name: string) => {
 /** Visible text only: Next.js keeps the pages before this one in the document, hidden. */
 const text = (page: Page, value: string | RegExp) => page.getByText(value).filter({ visible: true });
 
+/** A form field by its exact label, on the visible page only. */
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true }).filter({ visible: true });
+
 /** A separate window with its own cookies and basket. */
 async function openWindow(browser: Browser) {
   const context = await browser.newContext();
@@ -200,4 +203,60 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("heading", { name: /BUNMOB/ })).toBeVisible();
   await expect(text(page, "Classic Smash Burger")).toBeVisible();
   await expect(page.getByRole("button", { name: /sold out/ })).toHaveCount(0);
+});
+
+test("an admin adds someone, who chooses their own password and only then gets in", async ({ browser }) => {
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const { page: cook, problems: cookProblems } = await openWindow(browser);
+  const email = "sam@tessma.example.test";
+
+  await admin.goto("/staff/sign-in");
+  await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+  await admin.getByRole("link", { name: "Team", exact: true }).click();
+  await admin.getByRole("link", { name: "Add someone" }).click();
+  await field(admin, "Name").fill("Sam Example");
+  await field(admin, "Email").fill(email);
+  await field(admin, "Altrincham Kitchen").uncheck();
+  await admin.getByRole("button", { name: "Create account" }).click();
+  await expect(text(admin, "Choose at least one kitchen.")).toBeVisible();
+  await expect(field(admin, "Email")).toHaveValue(email);
+  await field(admin, "Altrincham Kitchen").check();
+  await admin.getByRole("button", { name: "Create account" }).click();
+  const shown = text(admin, /^([a-z2-9]{4}-){3}[a-z2-9]{4}$/);
+  const temporary = (await shown.textContent()) ?? "";
+
+  await cook.goto("/staff/sign-in");
+  await signIn(cook, email, temporary);
+  await expect(cook.getByRole("heading", { name: "Choose your own password" })).toBeVisible();
+  await cook.goto("/staff/orders"); // no way round it
+  await expect(cook.getByRole("heading", { name: "Choose your own password" })).toBeVisible();
+  const own = `own-${temporary}`;
+  await field(cook, "Current password").fill(temporary);
+  await field(cook, "New password").fill(own);
+  await field(cook, "New password again").fill("something else");
+  await cook.getByRole("button", { name: "Save password" }).click();
+  await expect(text(cook, "The two new passwords are different.")).toBeVisible();
+  await field(cook, "Current password").fill(temporary);
+  await field(cook, "New password").fill(own);
+  await field(cook, "New password again").fill(own);
+  await cook.getByRole("button", { name: "Save password" }).click();
+  await expect(cook.getByRole("heading", { name: "Hello, Sam Example" })).toBeVisible();
+  await expect(cook.getByRole("link", { name: "Team", exact: true })).toHaveCount(0);
+
+  await admin.getByRole("link", { name: "Back to the team" }).click();
+  // The temporary password is gone, also from the hidden page that Next.js keeps.
+  await expect(admin.getByText(temporary)).toHaveCount(0);
+  await admin.getByRole("link", { name: "Add someone" }).click();
+  await expect(field(admin, "Name")).toHaveValue("");
+  await admin.getByRole("link", { name: "Team", exact: true }).click();
+  await admin.getByRole("link", { name: "Sam Example" }).click();
+  await expect(admin.getByRole("heading", { name: "Sam Example" })).toBeVisible();
+  await field(admin, "Active").uncheck();
+  await admin.getByRole("button", { name: "Save changes" }).click();
+  await expect(admin.getByRole("heading", { name: "Team" })).toBeVisible();
+  await expect(admin.getByText("Switched off", { exact: true }).filter({ visible: true })).toBeVisible();
+  await cook.goto("/staff/orders");
+  await expect(cook.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+
+  expect([...adminProblems, ...cookProblems]).toEqual([]);
 });

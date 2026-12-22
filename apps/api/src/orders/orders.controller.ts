@@ -29,15 +29,15 @@ export class OrdersController {
 
   @Get('orders')
   async list(
-    @TenantId() tenantId: string,
+    @CurrentAuth() auth: AuthContext,
     @Query({ schema: listOrdersSchema }) query: ListOrders,
   ): Promise<{ data: { orders: OrderSummary[]; nextCursor: string | null } }> {
-    return { data: await this.orders.list(tenantId, query) };
+    return { data: await this.orders.list(auth, query) };
   }
 
   @Get('orders/:orderId')
-  async detail(@TenantId() tenantId: string, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: OrderDetail }> {
-    return { data: await this.orders.detail(tenantId, orderId) };
+  async detail(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: OrderDetail }> {
+    return { data: await this.orders.detail(auth, orderId) };
   }
 
   @Get('locations/:locationId/kitchen-board')

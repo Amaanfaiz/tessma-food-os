@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
-import type { AuthContext } from '../auth/auth.types.js';
+import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
@@ -64,9 +64,10 @@ export class OrdersService {
     private readonly clock: Clock,
   ) {}
 
-  async list(tenantId: string, { view, locationId, cursor, limit }: ListOrders): Promise<{ orders: OrderSummary[]; nextCursor: string | null }> {
+  async list(auth: AuthContext, { view, locationId, cursor, limit }: ListOrders): Promise<{ orders: OrderSummary[]; nextCursor: string | null }> {
+    const { tenantId } = auth;
     const rows = await this.prisma.order.findMany({
-      where: { tenantId, status: { in: [...ORDER_VIEWS[view]] }, ...(locationId ? { locationId } : {}) },
+      where: { ...ownOrders(auth), status: { in: [...ORDER_VIEWS[view]] }, AND: locationId ? { locationId } : {} },
       // Open: what is due first. The rest: newest first.
       orderBy: view === 'open' ? [{ collectionAt: 'asc' }, { id: 'asc' }] : [{ id: 'desc' }],
       ...(cursor ? { cursor: { tenantId_id: { tenantId, id: cursor } }, skip: 1 } : {}),
@@ -101,9 +102,9 @@ export class OrdersService {
     };
   }
 
-  async detail(tenantId: string, orderId: string): Promise<OrderDetail> {
+  async detail(auth: AuthContext, orderId: string): Promise<OrderDetail> {
     const o = await this.prisma.order.findFirst({
-      where: { tenantId, id: orderId },
+      where: { ...ownOrders(auth), id: orderId },
       select: {
         ...kitchenSelect,
         customerName: true,
@@ -252,14 +253,15 @@ export class OrdersService {
   }
 
   private change(
-    { tenantId }: AuthContext,
+    auth: AuthContext,
     orderId: string,
     work: (tx: Prisma.TransactionClient, status: OrderStatus) => Promise<void>,
   ): Promise<KitchenOrder> {
+    const { tenantId } = auth;
     return this.prisma.$transaction(async (tx) => {
       // Without this lock, two stations finishing at once would each see the other's dish unfinished.
       await tx.$queryRaw`SELECT 1 FROM orders WHERE tenant_id = ${tenantId}::uuid AND id = ${orderId}::uuid FOR UPDATE`;
-      const order = await tx.order.findFirst({ where: { tenantId, id: orderId }, select: { status: true } });
+      const order = await tx.order.findFirst({ where: { ...ownOrders(auth), id: orderId }, select: { status: true } });
       if (!order) throw ApiError.notFound('Order');
       await work(tx, order.status);
       return toKitchenOrder(await tx.order.findFirstOrThrow({ where: { tenantId, id: orderId }, select: kitchenSelect }));

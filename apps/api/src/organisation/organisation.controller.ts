@@ -16,7 +16,7 @@ import {
 } from './organisation.schemas.js';
 import { OrganisationService, type BrandDto, type CompanyDto, type LocationDto } from './organisation.service.js';
 
-/** Reading: any signed-in member of staff. Changing: admins only. */
+/** Reading: any signed-in member of staff (kitchen staff: only their own locations). Changing: admins only. */
 @ApiTags('organisation')
 @ApiBearerAuth()
 @Controller()
@@ -61,8 +61,8 @@ export class OrganisationController {
   }
 
   @Get('locations')
-  async listLocations(@TenantId() tenantId: string): Promise<{ data: LocationDto[] }> {
-    return { data: await this.organisation.listLocations(tenantId) };
+  async listLocations(@CurrentAuth() auth: AuthContext): Promise<{ data: LocationDto[] }> {
+    return { data: await this.organisation.listLocations(auth) };
   }
 
   @Get('locations/:locationId')
