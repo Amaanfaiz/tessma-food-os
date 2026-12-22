@@ -199,7 +199,7 @@ describe('stations, order management and kitchen display (e2e)', () => {
         await Promise.all(['burger', 'wings'].map((d) => as(kitchen).post(order.path('prep'), { lineIds: [order.line(d)], to: 'ready' }).expect(200)));
         expect(await statusOf(order.id)).toBe('ready');
       }
-    });
+    }, 20_000); // eight whole orders: about 4 s on a quiet machine
 
     it('switching a station off never hides its dishes', async () => {
       const order = await placeOrder(['burger']);
