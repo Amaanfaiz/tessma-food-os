@@ -65,3 +65,9 @@ The preview uses a **synthetic sample menu** (`src/design/sample-menu.ts`), not 
 
 The trainee's Figma file should mirror these token names and components one-to-one, so design
 and code stay in step. Real brand logos, photos and menus need the manager's approval.
+
+## Google Stitch
+
+The redesign starts from [the Stitch brief](stitch/screen-prompts.md): the rules Stitch must follow
+([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. This page stays the source of truth for the
+code until a new design is approved.

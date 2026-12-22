@@ -1,0 +1,230 @@
+# Google Stitch: screen prompts
+
+How to design the Tessma Food OS screens in [Google Stitch](https://stitch.withgoogle.com).
+The design rules are in [DESIGN.md](DESIGN.md), in
+[Google's format](https://github.com/google-labs-code/design.md). They match today's
+[design system](../design-system.md).
+
+## Before you start
+
+- Use only the made-up names and prices below. No real brands, menus, customers or logos.
+- Never upload the project's requirements document or any other internal document.
+- The menus in Stitch change often. If a step looks different, look for the closest option.
+
+## Steps
+
+1. Create a new project in Stitch and import `DESIGN.md` as its design system. If you can't find an
+   import option, paste the whole file as your first message with "Use this design system".
+2. Run **prompt 1**. It gives three looks for the same screen. **Pick one, ideally with your manager.**
+3. Run the other prompts **one at a time**, in the same project, so they keep the chosen look.
+4. Check each screen against the checklist at the end. Fix one thing per message.
+5. Export every screen: a picture and the code. Export the project's `DESIGN.md` too, because the
+   chosen look will have changed it.
+6. Save them in `docs/design/stitch/export/`, named like the prompts (`02-kitchens.png`,
+   `02-kitchens.html`).
+7. Get the designs approved before anything is built.
+
+## Example content used in every prompt
+
+| | |
+|---|---|
+| Kitchens | Sample Street Kitchen, 1 Sample Street, Testford · Mill Lane Kitchen, 2 Mill Lane, Testford |
+| Brands | Patty Parade (burgers, red) · Cluck Harbour (chicken, yellow) · Slow Pot Club (stews, blue) |
+| Order | 1 × Double Stack Burger, Large £10.50 · 2 × Sea Salt Fries £7.00 · 1 × Chickpea Stew £9.00 |
+| Total | £26.50, including VAT of £4.42 |
+| Customer | Sam Example, 07700 900123 |
+
+## Customer screens (phone, 390 px wide)
+
+### 1. Choose the look: brand menu
+
+```text
+Design the menu screen of a food ordering website, for a phone 390 px wide. One kitchen cooks for three brands: Patty Parade (burgers, red), Cluck Harbour (chicken, yellow) and Slow Pot Club (stews, blue). Patty Parade is open.
+
+From top to bottom:
+- A link back to "Sample Street Kitchen"
+- Tabs for the three brands, each in its own colour, with Patty Parade selected
+- A banner in Patty Parade's colour with its name and "Smashed, stacked and served hot"
+- Buttons that jump to the sections: Burgers, Sides, Drinks
+- Dish cards. Each has a photo, name, one-line description, allergens in words, price and an "Add" button:
+  Double Stack Burger £8.50, contains gluten, milk, mustard
+  Mushroom Melt £7.50, contains gluten, milk, shown without a photo
+  Sea Salt Fries £3.50, no allergens declared
+  Onion Rings £4.00, contains gluten, marked "Sold out" with no Add button
+- A bar fixed to the bottom: "View basket · 4 items" and "£26.50"
+
+Give me three clearly different visual directions for this same screen:
+A) warm and appetising, B) bold and energetic, C) calm and premium.
+You may change the typeface, the primary colour, corner roundness and card layout. Keep the content, the text contrast, the 44 px touch targets and each brand having its own colour.
+```
+
+### 2. Choose a kitchen
+
+```text
+Using the same look, design the first screen: choose a kitchen. Phone, 390 px wide.
+Heading "Tessma Demo Foods", text "Choose a kitchen to see what it's cooking."
+Two cards, each one large link: "Sample Street Kitchen, 1 Sample Street, Testford" and "Mill Lane Kitchen, 2 Mill Lane, Testford". Each card lists its brands in small text: Patty Parade, Cluck Harbour, Slow Pot Club.
+Also show the empty version: "No kitchens are open for orders right now. Please check back later."
+```
+
+### 3. Choose a brand
+
+```text
+Using the same look, design the screen for one kitchen. Phone, 390 px wide.
+A link back to "All kitchens", the heading "Sample Street Kitchen" and its address.
+Three large brand cards, each in its own colour and with its own personality, but the same layout: Patty Parade "Smashed, stacked and served hot", Cluck Harbour "Crispy chicken, big flavour", Slow Pot Club "Slow-cooked stews and rice".
+One line explains that dishes from every brand can go in one basket and are collected together.
+A bar fixed to the bottom: "View basket · 4 items" and "£26.50".
+```
+
+### 4. Choose options for a dish
+
+```text
+Using the same look, design the dialog that opens after pressing "Add" on Double Stack Burger. Phone, 390 px wide, over the dimmed menu.
+Show the brand name, dish name, description, allergens (gluten, milk, mustard) and a close button.
+Group 1: "Choose a size (Required: pick 1)", with Regular selected and Large +£2.00.
+Group 2: "Extras (Optional: up to 3)" with checkboxes: Extra cheese +£1.00, Pickles, Crispy onions +£0.50.
+At the bottom: a quantity control with minus and plus, and a button in the brand's colour, "Add 1 · £8.50".
+Also show the error version, where a required choice is missing and a message in words sits under that group.
+```
+
+### 5. Basket
+
+```text
+Using the same look, design the basket. Phone, 390 px wide.
+Heading "Your basket" and a link back to "Sample Street Kitchen".
+Items are grouped by brand, each group marked with its brand's colour:
+Patty Parade: Double Stack Burger, Large, £10.50 and 2 Sea Salt Fries, £7.00
+Slow Pot Club: Chickpea Stew, £9.00
+Each item has a minus and plus quantity control and a "Remove" button.
+Then "Total £26.50", "Includes VAT of £4.42. Collection only." and the button "Go to checkout".
+Also show two more versions: one item is sold out, with a message in words and no checkout button until it is removed; and the empty basket.
+```
+
+### 6. Checkout
+
+```text
+Using the same look, design a guest checkout on one page. Phone, 390 px wide. No account is needed.
+Your details: Name, Phone number with the hint "The kitchen only uses it if there's a problem with your order.", and "Collect from Sample Street Kitchen" with a list of times, showing Today, 18:30.
+Test payment: "No card and no money: choose what the payment should do." with two choices, "Approve the payment" (selected) and "Decline the payment". Do not design a card form.
+Your order: a short summary and "Total £26.50".
+Button: "Place order · £26.50".
+Also show the version where the phone number is missing, with the error in words by the field, and the version where the payment was declined: "Your basket is still here. You can try again."
+```
+
+### 7. Follow your order
+
+```text
+Using the same look, design the page a customer sees after ordering. Phone, 390 px wide. It updates by itself.
+Show progress through four steps with words, not just colour: Order placed, Order accepted, Being prepared, Ready to collect. The current one is "Being prepared: the kitchen is cooking your order."
+The most important thing is the collection code, very large: "Say this code when you collect: 4F7A2C".
+Then "Collect at 18:30, Today" with the kitchen's address, the list of dishes with their brand, and the total £26.50.
+Also show the "Ready to collect" version, which should be obvious at a glance, and the version where updates have stopped: "We can't check for updates right now, so this may be out of date. Trying again…"
+```
+
+## Loyalty screens (phone) - draft
+
+The rules are **not decided yet**. The numbers below are examples, so the screens can be discussed. In the
+app each business will set its own.
+
+### 8. Join and earn
+
+```text
+Using the same look, design how a customer joins the loyalty scheme. Phone, 390 px wide. Show three parts:
+1) A small, optional section in the checkout: "Collect points with this order", "You'd earn 26 points" and a checkbox, not ticked, "Join with my phone number". A separate checkbox, also not ticked, says "Send me offers". It must be easy to ignore both and still order.
+2) A screen to confirm the phone number with a 6-digit code, with "Send a new code" and an error version for a wrong code.
+3) After the order: "You'll get 26 points when you collect your order."
+```
+
+### 9. Your points
+
+```text
+Using the same look, design the "Your points" page. Phone, 390 px wide.
+At the top: "84 points", with progress to the next reward in words: "16 more points for £5 off".
+Then a short, plain explanation: "You get 1 point for every £1 you spend, at any of our brands."
+Then the history as a list with date, what happened and the points: "Order 4F7A2C, +26", "£5 reward used, −100", "Expired, −12".
+Also show "40 points expire on 31 March", and the version for a new customer with no points yet.
+```
+
+### 10. Use a reward
+
+```text
+Using the same look, show the checkout for a customer with 120 points. Phone, 390 px wide.
+A section says "You have a £5 reward" with the choice "Use 100 points for £5 off", which is on.
+The summary then shows: Subtotal £26.50, Reward −£5.00, Total £21.50. The button says "Place order · £21.50".
+Also show the version where the reward can't be used any more: "This reward has already been used. Your total is now £26.50." The customer must see the new total before ordering.
+```
+
+## Staff screens
+
+Staff screens use the platform's own colour and stay plain. Only small marks use a brand's colour.
+
+### 11. Kitchen board (tablet, 1280 × 800 landscape)
+
+```text
+Design the kitchen board for a landscape tablet, 1280 × 800, fixed to a kitchen wall. It must be readable from two metres and usable with wet hands. Use the plain staff look: no photos, no decoration.
+Top row: the kitchen's name and a "Sound: on" button. Below it, large tabs for the stations with counts: All stations (5), Grill (3), Fryer (2).
+Three columns: New (2), Cooking (2), Ready to collect (1).
+Each ticket shows the code very large (4F7A2C), the collection time (18:30), then each dish: "1 × Double Stack Burger", its options "Large, Extra cheese", the brand name in small text, and its state: Waiting, Cooking or Ready. No customer names or phone numbers.
+Each ticket has 48 px buttons at the bottom. New: "Accept". Cooking: "Start" and "Ready". Ready to collect: "Collected".
+One ticket is late: a strong red outline and the word "Late".
+A bar at the bottom says "Order 9B3E1D: ready" with a large "Undo" button. It must not move the tickets.
+Also show the version with no connection: "No connection. Showing orders from 18:12. Trying again…", and the empty version: "Nothing to cook right now."
+```
+
+### 12. Orders list and one order (desktop, 1280 px wide)
+
+```text
+Using the staff look, design two desktop screens, 1280 px wide. The top menu is: Overview, Orders, Kitchen, Brands, Locations, with the person's name, their role "Admin" and "Sign out".
+1) Orders: filter buttons "Open", "Collected and cancelled", "Payment not finished". A table with the columns Order, Status, Collect, Customer, Brands, Total. Show statuses New, Accepted, Preparing and Ready as badges with words. The customer is "Sam Example".
+2) One order, 4F7A2C: collection time, kitchen, customer, phone 07700 900123, payment "Paid (simulated)"; the dishes with brand and station; the total; and a history of who did what and when.
+Also show how the list works on a phone, 390 px wide, without scrolling sideways.
+```
+
+### 13. Overview (desktop, 1280 px wide)
+
+```text
+Using the staff look, design the first page after signing in. Desktop, 1280 px wide, same top menu.
+"Hello, Sam". Two large actions: "Open kitchen display" and "See orders".
+A small row of numbers for right now: Open orders 5, Late 1, Ready to collect 1.
+The next five collections as a short list: time, code, status.
+Links to "3 active brands" and "2 active locations".
+Keep it calm. No sales charts and no invented percentages.
+```
+
+### 14. Menu editor (desktop, 1280 px wide)
+
+```text
+Using the staff look, design the menu page for one brand, Patty Parade. Desktop, 1280 px wide, same top menu.
+A "New product" button. Dishes are grouped by section: Burgers, Sides, Drinks. Each row shows the name, price, VAT rate, allergens in words and a clear switch for "On sale" or "Sold out", in words as well as colour. Marking a dish sold out is the most common job here, so it must be quick.
+Below: option groups such as "Choose a size (Required: pick 1)" and "Extras (Optional: up to 3)".
+Also show the version for kitchen staff, who can see the menu but not change it.
+```
+
+### 15. Staff sign-in and loyalty settings (desktop, 1280 px wide)
+
+```text
+Using the staff look, design two screens.
+1) Staff sign-in: a small centred card with Email, Password and "Sign in", the note "Accounts are created by an admin.", and an error version: "Email or password is incorrect."
+2) Loyalty settings, for admins: a switch "Loyalty is on"; "Points for every £1 spent" (1); "Points needed for a reward" (100); "Reward value" (£5.00); "Points last for" (12 months). Beside the form, one sentence says what the settings mean for a customer: "A customer who spends £100 gets £5 off." Button "Save changes".
+```
+
+## Checklist for every screen
+
+- [ ] Text is easy to read on its background, and also on the yellow brand
+- [ ] Buttons and choices are at least 44 px tall (48 px in the kitchen)
+- [ ] Every status has a word, not just a colour
+- [ ] Allergens are visible without a tap
+- [ ] No real names, brands or prices, and no features that weren't asked for
+- [ ] The empty and error versions exist, where the prompt asks for them
+
+## What these designs need that the app doesn't have yet
+
+Approving these screens also approves this extra work.
+
+| In the design | What is missing today |
+|---|---|
+| Food photos (1) | Dishes have no photo field, and there's nowhere to store pictures. The version without a photo works today |
+| Numbers and next collections (13) | The overview only counts active brands and locations |
+| All loyalty screens (8, 9, 10, 15) | Nothing exists yet: no customer accounts, consent, points or discounts at checkout |
+| Codes by text message (8) | Needs a paid SMS service, so needs approval. Until then the code would be simulated |
