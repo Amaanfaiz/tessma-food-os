@@ -38,14 +38,20 @@ describe("contrast maths", () => {
   });
 });
 
-/** Reads the colour tokens from globals.css, the single source of truth for the theme. */
-function tokens(): Record<string, string> {
+/** Reads the colour tokens from globals.css, the single source of truth: the plain look, and what the customer look changes. */
+function tokens() {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  return Object.fromEntries([...css.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+  const customerBlock = /^\.customer \{[^}]*\}/m.exec(css)?.[0];
+  if (!customerBlock) throw new Error("No .customer block in globals.css");
+  const read = (text: string): Record<string, string> =>
+    Object.fromEntries([...text.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+  const plain = read(css.replace(customerBlock, ""));
+  const changed = read(customerBlock);
+  return { plain, changed, customer: { ...plain, ...changed } };
 }
 
-describe("design tokens (globals.css) meet WCAG 2.2 AA", () => {
-  const t = tokens();
+describe.each(["plain", "customer"] as const)("design tokens (globals.css), %s look, meet WCAG 2.2 AA", (look) => {
+  const t = tokens()[look];
 
   // [foreground, background, minimum ratio]: 4.5 for text, 3 for UI boundaries and large text.
   const pairs: [string, string, number][] = [
@@ -54,6 +60,9 @@ describe("design tokens (globals.css) meet WCAG 2.2 AA", () => {
     ["ink-muted", "surface", 4.5],
     ["ink-muted", "canvas", 4.5],
     ["primary-600", "surface", 4.5],
+    ["primary-700", "surface", 4.5],
+    ["primary-700", "canvas", 4.5],
+    ["primary-700", "primary-50", 4.5],
     ["on-primary", "primary-600", 4.5],
     ["on-primary", "primary-700", 4.5],
     ["border-strong", "surface", 3],
@@ -62,6 +71,7 @@ describe("design tokens (globals.css) meet WCAG 2.2 AA", () => {
     ["focus", "canvas", 3],
     ["danger-700", "danger-50", 4.5],
     ["danger-700", "surface", 4.5],
+    ["danger-700", "canvas", 4.5],
     ["success-700", "success-50", 4.5],
     ["warning-800", "warning-50", 4.5],
     ["info-700", "info-50", 4.5],
@@ -72,16 +82,17 @@ describe("design tokens (globals.css) meet WCAG 2.2 AA", () => {
     expect(t[bg], `missing token ${bg}`).toBeDefined();
     expect(contrastRatio(t[fg], t[bg])).toBeGreaterThanOrEqual(min);
   });
+});
 
-  it("uses the same ink as the colour helper", () => {
-    expect(t.ink).toBe(INK);
-  });
+it("the plain look uses the same ink as the colour helper", () => {
+  expect(tokens().plain.ink).toBe(INK);
 });
 
 describe("gallery colours", () => {
   it("match the real tokens in globals.css", async () => {
-    const { COLOURS } = await import("@/design/colours");
-    const t = tokens();
-    for (const [name, hex] of COLOURS) expect(t[name], name).toBe(hex);
+    const { COLOURS, CUSTOMER_COLOURS } = await import("@/design/colours");
+    const { plain, changed } = tokens();
+    for (const [name, hex] of COLOURS) expect(plain[name], name).toBe(hex);
+    expect(Object.fromEntries(CUSTOMER_COLOURS)).toEqual(changed);
   });
 });

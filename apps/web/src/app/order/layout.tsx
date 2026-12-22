@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CustomerTheme } from "@/components/ui/CustomerTheme";
 
 export const metadata: Metadata = { title: { default: "Order · Tessma Food OS", template: "%s · Order · Tessma Food OS" } };
 
 /** Customer site. No sign-in, no cookies: everything here is public and cached. */
 export default function OrderLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col">
+    <CustomerTheme className="flex min-h-full flex-1 flex-col">
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Link href="/order" className="inline-flex min-h-11 items-center font-bold text-ink hover:underline">
+          <Link href="/order" className="inline-flex min-h-11 items-center font-heading text-lg font-bold text-ink hover:underline">
             Tessma kitchens
           </Link>
           <p className="text-sm text-ink-muted">Collection</p>
@@ -20,6 +21,6 @@ export default function OrderLayout({ children }: { children: ReactNode }) {
         Demo with a made-up menu and test payments. Nothing is cooked or charged.
       </p>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
-    </div>
+    </CustomerTheme>
   );
 }

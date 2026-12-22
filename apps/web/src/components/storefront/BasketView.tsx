@@ -110,7 +110,7 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
           {current.basket.canCheckout ? (
             <Link
               href={`/order/${locationSlug}/checkout`}
-              className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary-600 px-6 text-lg font-semibold text-on-primary hover:bg-primary-700"
+              className="inline-flex min-h-12 items-center justify-center rounded-control bg-primary-600 px-6 text-lg font-semibold text-on-primary hover:bg-primary-700"
             >
               Go to checkout
             </Link>

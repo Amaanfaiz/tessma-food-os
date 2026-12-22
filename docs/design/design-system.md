@@ -22,14 +22,29 @@ Blueprint reference: §42 (UI/UX), §41 (WCAG 2.2 AA).
 | Neutrals | `surface`, `canvas`, `border`, `border-strong`, `ink`, `ink-muted` | Backgrounds, dividers, text |
 | Focus | `focus` | The 3 px outline on every focused control |
 | Status | `danger-*`, `success-*`, `warning-*`, `info-*` | Alerts, badges, order states |
-| Shape | `radius-sm/md/lg`, `shadow-card`, `shadow-raised` | Cards, dialogs |
+| Shape | `radius-sm/md/lg`, `radius-control`, `shadow-card`, `shadow-raised` | Cards, dialogs; `control` is for buttons |
+| Type | `font-sans`, `font-heading` | Text; `h1` to `h3` use `font-heading` automatically |
 
 Type: Geist. Page title 30 px bold, section 20 px bold, card title 18 px semibold, body 16 px
 (never smaller for reading), secondary 14 px muted. Spacing: Tailwind's 4 px scale.
 
+### Two looks
+
+| | Plain look (default) | Customer look (`<CustomerTheme>`) |
+|---|---|---|
+| Where | Staff, kitchen and platform pages | `/order` and the storefront design |
+| Background | Light grey | Cream |
+| Headings | Geist | Fraunces (serif) |
+| Text | Geist | Plus Jakarta Sans |
+| Buttons | 10 px corners | Fully round |
+
+The customer look is "Look A", approved in December 2026 ([designs](stitch/export/)). It is the
+`.customer` block in `globals.css`: the same token names with different values, so components work in
+both without changes. Teal, the status colours and the focus outline are shared.
+
 ### Accessibility checks (automated)
-`src/lib/color.test.ts` reads `globals.css` and checks every text pair reaches **4.5:1** and every
-control outline reaches **3:1**. It also checks text on **any** brand colour: the app picks
+`src/lib/color.test.ts` reads `globals.css` and checks, for both looks, that every text pair reaches
+**4.5:1** and every control outline reaches **3:1**. It also checks text on **any** brand colour: the app picks
 white or black, whichever is stronger (always at least 4.58:1). Our dark ink was not enough for
 some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is used on brand colours.
 
@@ -45,6 +60,7 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `QuantityStepper` | Labelled −/+ buttons, limits, count announced to screen readers |
 | `LoadingState`, `EmptyState`, `ErrorState` | The shared looks for every screen's non-success states |
 | `BrandTheme` | Wraps an area in a brand's accent colour |
+| `CustomerTheme` | Wraps an area in the customer look, and loads its fonts |
 
 ## Storefront design (Days 6–7 preview)
 
@@ -65,3 +81,9 @@ The preview uses a **synthetic sample menu** (`src/design/sample-menu.ts`), not 
 
 The trainee's Figma file should mirror these token names and components one-to-one, so design
 and code stay in step. Real brand logos, photos and menus need the manager's approval.
+
+## Google Stitch
+
+The redesign starts from [the Stitch brief](stitch/screen-prompts.md): the rules Stitch must follow
+([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. Customer screens 1 to 7 are approved and are
+being built; loyalty and staff screens are not designed yet. This page stays the source of truth for the code.

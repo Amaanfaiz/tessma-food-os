@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Follow your order — Ready to collect</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0A665A',
+        'primary-hover': '#08544A',
+        'primary-soft': '#E7F5F2',
+        'on-primary': '#FFFFFF',
+        'surface': '#FFFFFF',
+        'canvas': '#FAF6F0',
+        'border': '#E6DDD0',
+        'border-strong': '#7A6E61',
+        'ink': '#1F1916',
+        'ink-muted': '#5E554D',
+        'focus': '#1D4ED8',
+        'danger': '#A31D1D',
+        'danger-soft': '#FDF0F0',
+        'success': '#1D6B34',
+        'success-soft': '#EDF9F0',
+        'warning': '#7A4A00',
+        'warning-soft': '#FFF7E6',
+        'info': '#1E4FBF',
+        'info-soft': '#EEF4FF',
+        'brand-burger': '#B3261E',
+        'on-brand-burger': '#FFFFFF',
+        'brand-chicken': '#F2B705',
+        'on-brand-chicken': '#000000',
+        'brand-stew': '#3D5A80',
+        'on-brand-stew': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '14px',
+        'lg': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['30px', { lineHeight: '1.2', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '1.35', fontWeight: '700' }],
+        'title': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-md': ['16px', { lineHeight: '1.5', fontWeight: '400' }],
+        'label-lg': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'label-md': ['16px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-sm': ['14px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-canvas flex flex-col px-md py-lg gap-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="bg-success-soft border-2 border-success rounded-lg p-md flex items-start gap-md">
+      <span class="w-10 h-10 rounded-full bg-success text-on-primary inline-flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+        <span class="material-symbols-outlined text-headline-md">check</span>
+      </span>
+      <div class="flex flex-col gap-xs">
+        <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">Ready to collect</h1>
+        <p class="font-label text-label-md text-success" data-design-text-token="label-md">Your order is ready.</p>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-lg">
+      <!-- Collection code card -->
+      <section aria-labelledby="heading-code" class="bg-surface border-2 border-success rounded-lg p-lg flex flex-col gap-md shadow-sm">
+        <div class="flex flex-col gap-xs">
+          <h2 id="heading-code" class="font-label text-label-md text-ink-muted" data-design-text-token="label-md">Say this code when you collect</h2>
+          <p class="font-headline text-[44px] leading-none font-bold tracking-widest tabular-nums text-ink pt-xs">4F7A2C</p>
+        </div>
+
+        <div class="border-t border-border pt-md flex flex-col gap-xs">
+          <p class="font-label text-label-md text-ink" data-design-text-token="label-md">Collect at 18:30, Today</p>
+          <p class="font-body text-body-sm text-ink-muted" data-design-text-token="body-sm">Sample Street Kitchen, 1 Sample Street, Testford</p>
+        </div>
+      </section>
+
+      <!-- Progress steps -->
+      <section aria-label="Order progress" class="bg-surface border border-border rounded-lg p-md shadow-sm">
+        <ol class="flex flex-col gap-sm">
+          <li class="flex items-center gap-md py-xs">
+            <span class="w-8 h-8 rounded-full bg-success text-on-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-title">check</span>
+            </span>
+            <span class="font-body text-body-md text-ink" data-design-text-token="body-md">Order placed</span>
+          </li>
+
+          <li class="flex items-center gap-md py-xs">
+            <span class="w-8 h-8 rounded-full bg-success text-on-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-title">check</span>
+            </span>
+            <span class="font-body text-body-md text-ink" data-design-text-token="body-md">Order accepted</span>
+          </li>
+
+          <li class="flex items-center gap-md py-xs">
+            <span class="w-8 h-8 rounded-full bg-success text-on-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-title">check</span>
+            </span>
+            <span class="font-body text-body-md text-ink" data-design-text-token="body-md">Being prepared</span>
+          </li>
+
+          <li aria-current="step" class="flex items-center gap-md py-xs">
+            <span class="w-8 h-8 rounded-full bg-success text-on-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-title">check</span>
+            </span>
+            <span class="font-label text-label-md text-ink" data-design-text-token="label-md">Ready to collect</span>
+          </li>
+        </ol>
+      </section>
+
+      <!-- Your order -->
+      <section aria-labelledby="heading-order" class="bg-surface border border-border rounded-lg p-md flex flex-col gap-md shadow-sm">
+        <h2 id="heading-order" class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">Your order</h2>
+
+        <ul class="divide-y divide-border">
+          <li class="py-sm first:pt-0 flex items-baseline justify-between gap-md">
+            <span class="font-body text-body-md text-ink" data-design-text-token="body-md">1 × Double Stack Burger (Patty Parade · Large)</span>
+            <span class="font-label text-label-md tabular-nums text-ink shrink-0" data-design-text-token="label-md">£10.50</span>
+          </li>
+          <li class="py-sm flex items-baseline justify-between gap-md">
+            <span class="font-body text-body-md text-ink" data-design-text-token="body-md">2 × Sea Salt Fries (Patty Parade)</span>
+            <span class="font-label text-label-md tabular-nums text-ink shrink-0" data-design-text-token="label-md">£7.00</span>
+          </li>
+          <li class="py-sm flex items-baseline justify-between gap-md">
+            <span class="font-body text-body-md text-ink" data-design-text-token="body-md">1 × Chickpea Stew (Slow Pot Club)</span>
+            <span class="font-label text-label-md tabular-nums text-ink shrink-0" data-design-text-token="label-md">£9.00</span>
+          </li>
+          <li class="pt-md flex items-baseline justify-between gap-md">
+            <span class="font-headline text-title text-ink" data-design-text-token="title">Total</span>
+            <span class="font-headline text-headline-sm tabular-nums text-ink shrink-0" data-design-text-token="headline-sm">£26.50</span>
+          </li>
+        </ul>
+
+        <p class="font-body text-body-sm text-ink-muted" data-design-text-token="body-sm">Includes VAT of £4.42. Test payment: no money was taken.</p>
+      </section>
+
+      <div class="pt-xs pb-md flex justify-center">
+        <a href="#choose-kitchen" class="min-h-[44px] w-full rounded-full border border-border-strong bg-surface px-lg font-label text-label-md text-primary inline-flex items-center justify-center hover:bg-primary-soft transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus">
+          <span data-design-text-token="label-md">Order something else</span>
+        </a>
+      </div>
+    </main>
+
+  </div>
+
+
+</body></html>

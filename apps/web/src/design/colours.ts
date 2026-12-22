@@ -13,3 +13,12 @@ export const COLOURS: [name: string, hex: string][] = [
   ["warning-800", "#7a4a00"],
   ["info-700", "#1e4fbf"],
 ];
+
+/** Tokens the customer look changes (the `.customer` block). Everything else is shared. */
+export const CUSTOMER_COLOURS: [name: string, hex: string][] = [
+  ["canvas", "#faf6f0"],
+  ["ink", "#1f1916"],
+  ["ink-muted", "#5e554d"],
+  ["border-strong", "#7a6e61"],
+  ["border", "#e6ddd0"],
+];

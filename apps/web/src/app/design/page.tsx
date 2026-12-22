@@ -7,12 +7,13 @@ import { Badge } from "@/components/ui/Badge";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { CustomerTheme } from "@/components/ui/CustomerTheme";
 import { Price } from "@/components/ui/Price";
-import { COLOURS } from "@/design/colours";
+import { COLOURS, CUSTOMER_COLOURS } from "@/design/colours";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { TextField } from "@/components/ui/TextField";
 
 export const metadata: Metadata = { title: "Design system · Tessma Food OS", robots: { index: false } };
-
 
 // Synthetic sample brand colours, as stored per brand in the database.
 const BRAND_SAMPLES: [string, string][] = [
@@ -58,6 +59,46 @@ export default function DesignSystemPage() {
         </ul>
       </Section>
 
+      <CustomerTheme className="space-y-6 rounded-lg p-4 sm:p-6">
+        <Section title="Customer look">
+          <p className="max-w-2xl text-ink-muted">
+            The ordering pages use the same components with warmer colours, serif headings and rounder shapes. Staff
+            screens keep the plain look shown in the rest of this page. Only these colours change:
+          </p>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {CUSTOMER_COLOURS.map(([name, hex]) => (
+              <Swatch key={name} name={name} hex={hex} />
+            ))}
+          </ul>
+          <div className="grid gap-4 md:grid-cols-2">
+            <BrandTheme color="#b3261e">
+              <Card className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-lg font-semibold text-ink">Example dish</h3>
+                  <Badge tone="accent">New</Badge>
+                </div>
+                <p className="text-sm text-ink-muted">A short description, on up to two lines.</p>
+                <AllergenList allergens={["cereals_gluten", "milk"]} />
+                <div className="flex items-center justify-between gap-3">
+                  <Price pence={850} />
+                  <Button variant="accent">Add</Button>
+                </div>
+              </Card>
+            </BrandTheme>
+            <Card className="space-y-4">
+              <TextField label="Name" name="gallery-name" hint="An example hint." />
+              <div className="flex flex-wrap gap-3">
+                <Button size="lg">Main action</Button>
+                <Button size="lg" variant="secondary">
+                  Second action
+                </Button>
+              </div>
+            </Card>
+          </div>
+          <GalleryInteractive />
+        </Section>
+      </CustomerTheme>
+
       <Section title="Brand accents">
         <p className="text-ink-muted">
           Each brand stores its own colour. Text on it is chosen automatically (white or black), so it
@@ -80,7 +121,7 @@ export default function DesignSystemPage() {
 
       <Section title="Typography">
         <Card className="space-y-2">
-          <p className="text-3xl font-bold">Page title · 30px bold</p>
+          <p className="font-heading text-3xl font-bold">Page title · 30px bold</p>
           <p className="text-xl font-bold">Section title · 20px bold</p>
           <p className="text-lg font-semibold">Card title · 18px semibold</p>
           <p className="text-base">Body · 16px. Never smaller for reading text.</p>
