@@ -12,6 +12,8 @@ export const collectionSettingsSchema = z.object({
   leadMinutes: whole(0, 240),
   slotMinutes: whole(5, 120),
   daysAhead: whole(0, 14),
+  /** Most orders for one collection time; null = no limit. Required, so leaving it out can't remove a limit by accident. */
+  maxOrders: whole(1, 500).nullable(),
   hours: z
     .array(
       z

@@ -95,7 +95,7 @@ const RULE_FIELDS = ["leadMinutes", "slotMinutes", "daysAhead"] as const;
 /** Opening hours and collection rules, saved together. Days without a tick are closed. */
 export async function saveCollectionSettingsAction(locationId: string, prev: FormState, formData: FormData): Promise<FormState> {
   const token = await tokenOrSignIn();
-  const values = textValues(formData, [...RULE_FIELDS, ...WEEKDAYS.flatMap(({ weekday: d }) => [`open-${d}`, `opens-${d}`, `closes-${d}`])]);
+  const values = textValues(formData, [...RULE_FIELDS, "maxOrders", ...WEEKDAYS.flatMap(({ weekday: d }) => [`open-${d}`, `opens-${d}`, `closes-${d}`])]);
   const open = WEEKDAYS.filter(({ weekday }) => values[`open-${weekday}`] === "on");
   const whole = (text: string) => (/^\d{1,4}$/.test(text) ? Number(text) : null); // null → the API names the field
   const result = await apiRequest<CollectionSettings>(`/v1/locations/${encodeURIComponent(locationId)}/collection-settings`, {
@@ -103,6 +103,8 @@ export async function saveCollectionSettingsAction(locationId: string, prev: For
     token,
     body: {
       ...Object.fromEntries(RULE_FIELDS.map((f) => [f, whole(values[f])])),
+      // Empty = no limit. Anything else that isn't a number is sent as 0, which the API refuses: never as "no limit".
+      maxOrders: values.maxOrders === "" ? null : (whole(values.maxOrders) ?? 0),
       hours: open.map(({ weekday }) => ({ weekday, opens: values[`opens-${weekday}`], closes: values[`closes-${weekday}`] })),
     },
   });

@@ -109,6 +109,8 @@ model Location {
   collectionSlotMinutes Int      @default(15) @map("collection_slot_minutes")
   /// 0 = today only, 1 = today and tomorrow, …
   collectionDaysAhead   Int      @default(1) @map("collection_days_ahead")
+  /// Most orders for one collection time (ADR 0007). Null = no limit.
+  collectionMaxOrders   Int?     @map("collection_max_orders")
   isActive              Boolean  @default(true) @map("is_active")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -376,6 +378,7 @@ model Order {
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, locationId, status])
+  @@index([tenantId, locationId, collectionAt])
   @@map("orders")
 }
 

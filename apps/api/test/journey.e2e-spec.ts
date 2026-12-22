@@ -73,7 +73,7 @@ describe('the whole journey: empty kitchen to collected order (e2e)', () => {
     });
     await api('put', at('collection-settings'), {
       token: admin,
-      body: { leadMinutes: 20, slotMinutes: 15, daysAhead: 0, hours: [{ weekday: 2, opens: '11:00', closes: '22:00' }] },
+      body: { leadMinutes: 20, slotMinutes: 15, daysAhead: 0, maxOrders: null, hours: [{ weekday: 2, opens: '11:00', closes: '22:00' }] },
     });
 
     // 2. A customer, not signed in, finds the kitchen, reads both menus and fills one basket.

@@ -36,6 +36,8 @@ export type CollectionSettings = {
   leadMinutes: number;
   slotMinutes: number;
   daysAhead: number;
+  /** Most orders for one collection time; null = no limit. */
+  maxOrders: number | null;
   hours: { weekday: number; opens: string; closes: string }[];
 };
 export type SignInData = { token: string; expiresAt: string; user: StaffUser };

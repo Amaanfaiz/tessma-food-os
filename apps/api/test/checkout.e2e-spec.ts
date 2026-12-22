@@ -5,6 +5,7 @@ import type { App } from 'supertest/types.js';
 import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
 import { PaymentProvider } from '../src/checkout/payment-provider.js';
 import { Clock } from '../src/common/clock.js';
+import { PENDING_HOLD_MINUTES } from '../src/collection/collection.service.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './app.js';
 import { createStaff, createTenant, deleteTenant, signIn } from './fixtures.js';
@@ -29,6 +30,7 @@ describe('collection times and checkout (e2e)', () => {
     leadMinutes: 20,
     slotMinutes: 30,
     daysAhead: 1,
+    maxOrders: null as number | null,
     hours: [
       { weekday: 2, opens: '11:00', closes: '14:00' },
       { weekday: 3, opens: '17:00', closes: '18:00' },
@@ -128,6 +130,8 @@ describe('collection times and checkout (e2e)', () => {
         { ...settings, hours: [settings.hours[0], settings.hours[0]] },
         { ...settings, slotMinutes: 0 },
         { ...settings, daysAhead: 99 },
+        { ...settings, maxOrders: 0 },
+        { ...settings, maxOrders: undefined }, // leaving it out must not remove a limit
       ]) {
         expect((await put(admin, a, bad).expect(400)).body.error.code).toBe('validation_failed');
       }
@@ -270,6 +274,80 @@ describe('collection times and checkout (e2e)', () => {
       for (const collectionAt of ['2026-12-15T12:00:00.000Z', '2026-12-15T13:07:00.000Z', '2026-12-20T13:00:00.000Z']) {
         expect((await checkout(order({ collectionAt })).expect(409)).body.error.code).toBe('slot_unavailable');
       }
+    });
+
+    describe('orders per collection time', () => {
+      const FULL = '2026-12-16T17:30:00.000Z'; // nothing else here uses this time
+      const limit = (t: Tenant, maxOrders: number | null) =>
+        prisma.location.update({ where: { id: t.location.id }, data: { collectionMaxOrders: maxOrders } });
+      const offered = async (t: Tenant = a): Promise<string[]> => {
+        const res = await request(app.getHttpServer()).get(`${shop(t)}/locations/main/collection-slots`).expect(200);
+        return res.body.data.days.flatMap((d: { slots: string[] }) => d.slots);
+      };
+      const code = (res: { status: number; body: { error?: { code: string } } }) => res.body.error?.code ?? res.status;
+
+      beforeEach(() => limit(a, 2));
+      afterEach(async () => {
+        await limit(a, null);
+        const where = { tenantId: a.tenant.id, collectionAt: new Date(FULL) };
+        await prisma.payment.deleteMany({ where: { order: where } });
+        await prisma.order.deleteMany({ where });
+      });
+
+      it('hides a time once it is full and refuses it, without charging', async () => {
+        await checkout(order({ collectionAt: FULL })).expect(200);
+        expect(await offered()).toContain(FULL);
+        await checkout(order({ collectionAt: FULL })).expect(200);
+        expect(await offered()).not.toContain(FULL);
+        charge.mockClear();
+        const late = order({ collectionAt: FULL });
+        expect(code(await checkout(late).expect(409))).toBe('slot_unavailable');
+        expect(charge).not.toHaveBeenCalled();
+        expect(await ordersWith(late.idempotencyKey)).toEqual([]);
+      });
+
+      it('eight customers at once for two places: exactly two get in', async () => {
+        const results = await Promise.all(Array.from({ length: 8 }, () => checkout(order({ collectionAt: FULL }))));
+        expect(results.filter((r) => code(r) === 200)).toHaveLength(2);
+        expect(results.filter((r) => code(r) === 'slot_unavailable')).toHaveLength(6);
+        expect(await prisma.order.count({ where: { tenantId: a.tenant.id, collectionAt: new Date(FULL), status: 'placed' } })).toBe(2);
+      });
+
+      it('AC-04: the same checkout sent many times for the last place is one order, never "full"', async () => {
+        await limit(a, 1);
+        const body = order({ collectionAt: FULL });
+        const results = await Promise.all(Array.from({ length: 6 }, () => checkout(body)));
+        expect(results.map(code)).toEqual(Array(6).fill(200));
+        expect(await ordersWith(body.idempotencyKey)).toHaveLength(1);
+        await checkout(body).expect(200); // and again later, when the time is full
+      });
+
+      it('a declined payment gives its place back', async () => {
+        await limit(a, 1);
+        await checkout(order({ collectionAt: FULL, paymentToken: 'test_decline' })).expect(402);
+        await checkout(order({ collectionAt: FULL })).expect(200);
+      });
+
+      it('an unfinished payment keeps its place for a while, not for ever', async () => {
+        await limit(a, 1);
+        charge.mockRejectedValueOnce(new Error('timeout'));
+        const stuck = order({ collectionAt: FULL });
+        await checkout(stuck).expect(502);
+        expect(await offered()).not.toContain(FULL);
+        const createdAt = new Date(NOW.getTime() - (PENDING_HOLD_MINUTES + 1) * 60_000);
+        await prisma.order.updateMany({ where: { idempotencyKey: stuck.idempotencyKey }, data: { createdAt } });
+        expect(await offered()).toContain(FULL);
+        await checkout(order({ collectionAt: FULL })).expect(200);
+      });
+
+      it("AC-07: one shop's orders never fill another's times", async () => {
+        await limit(a, 1);
+        await limit(b, 1);
+        await checkout(order({ collectionAt: FULL })).expect(200);
+        expect(await offered(a)).not.toContain(FULL);
+        expect(await offered(b)).toContain(FULL);
+        await limit(b, null);
+      });
     });
 
     it("AC-07: can't order another tenant's dish; the same key is separate per tenant", async () => {

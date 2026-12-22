@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectionDays, isOfferedSlot, type CollectionRules } from './collection-slots.js';
+import { collectionDays, isOfferedSlot, withoutFullSlots, type CollectionRules } from './collection-slots.js';
 
 const everyDay = (opensMinute: number, closesMinute: number) =>
   [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opensMinute, closesMinute }));
@@ -8,6 +8,7 @@ const rules: CollectionRules = {
   leadMinutes: 20,
   slotMinutes: 15,
   daysAhead: 0,
+  maxOrders: null,
   hours: everyDay(11 * 60, 13 * 60),
 };
 const times = (r: CollectionRules, now: string) => collectionDays(r, new Date(now)).map((d) => [d.date, d.slots.map((s) => s.slice(11, 16))]);
@@ -56,5 +57,30 @@ describe('collectionDays', () => {
     expect(isOfferedSlot(rules, now, new Date('2026-12-15T11:31:00Z'))).toBe(false);
     expect(isOfferedSlot(rules, now, new Date('2026-12-15T11:15:00Z'))).toBe(false);
     expect(isOfferedSlot(rules, now, new Date('2026-12-16T11:30:00Z'))).toBe(false);
+  });
+});
+
+describe('withoutFullSlots', () => {
+  const at = (time: string) => `2026-12-15T${time}:00.000Z`;
+  const days = [
+    { date: '2026-12-15', slots: [at('12:00'), at('12:15')] },
+    { date: '2026-12-16', slots: ['2026-12-16T12:00:00.000Z'] },
+  ];
+  const taken = (time: string, orders: number) => ({ collectionAt: new Date(at(time)), orders });
+  const left = (maxOrders: number | null, ...t: ReturnType<typeof taken>[]) =>
+    withoutFullSlots(days, { ...rules, maxOrders }, t).flatMap((d) => d.slots.map((s) => s.slice(8, 16)));
+
+  it('keeps everything without a limit, or below it', () => {
+    expect(left(null, taken('12:00', 99))).toHaveLength(3);
+    expect(left(3, taken('12:00', 2))).toHaveLength(3);
+  });
+
+  it('leaves out a full slot, and a day with nothing left', () => {
+    expect(left(2, taken('12:00', 2))).toEqual(['15T12:15', '16T12:00']);
+    expect(withoutFullSlots(days, { ...rules, maxOrders: 1 }, [taken('12:00', 1), taken('12:15', 1)]).map((d) => d.date)).toEqual(['2026-12-16']);
+  });
+
+  it('counts orders inside the slot, taken when slots were shorter', () => {
+    expect(left(2, taken('12:05', 1), taken('12:10', 1))).toEqual(['15T12:15', '16T12:00']);
   });
 });

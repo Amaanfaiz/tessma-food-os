@@ -18,7 +18,6 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 ## Should come soon
 | # | Item | Why |
 |---|---|---|
-| 13 | Limit the orders per collection time | A busy slot can be overbooked |
 | 15 | Staff accounts screen, and staff tied to a location | Anyone on the staff can open any kitchen of the business |
 | 16 | Holidays, special hours, opening past midnight | One period per weekday only |
 

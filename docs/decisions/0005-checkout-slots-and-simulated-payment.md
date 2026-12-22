@@ -42,6 +42,6 @@ account (Stripe) needs the manager's approval, which is still open.
 - If the customer changes the order while an earlier attempt is unresolved, they can start a new one.
   With the simulated payment that is harmless. With a real provider the first charge might have gone
   through, so the first attempt must be settled (by its webhook) before a second is allowed.
-- No limit on orders per slot, and no opening periods past midnight or special days.
+- No opening periods past midnight or special days. (A limit on orders per slot was added later: [ADR 0007](0007-orders-per-collection-time.md).)
 - No rate limiting on the public endpoints (a hosting decision, as in ADR 0004).
 - No retention period for names and phone numbers. Needed before real customers; the data is synthetic.

@@ -17,6 +17,8 @@ export interface CollectionRules {
   slotMinutes: number;
   /** 0 = today only, 1 = today and tomorrow, … */
   daysAhead: number;
+  /** Most orders for one slot; null = no limit. */
+  maxOrders: number | null;
   hours: OpeningPeriod[];
 }
 
@@ -79,6 +81,28 @@ export function collectionDays(rules: CollectionRules, now: Date): CollectionDay
     if (slots.length > 0) days.push({ date: day.toISOString().slice(0, 10), slots });
   }
   return days;
+}
+
+/** Orders already taken, by collection time. */
+export interface TakenTime {
+  collectionAt: Date;
+  orders: number;
+}
+
+/**
+ * Leaves out the slots that are full, and days with nothing left. A slot also counts orders that
+ * fall inside it, so orders taken before the slot length was changed still use up the kitchen's time.
+ */
+export function withoutFullSlots(days: CollectionDay[], rules: CollectionRules, taken: TakenTime[]): CollectionDay[] {
+  const { maxOrders, slotMinutes } = rules;
+  if (maxOrders === null) return days;
+  const isFree = (slot: string) => {
+    const start = Date.parse(slot);
+    const end = start + slotMinutes * MINUTE;
+    const count = taken.reduce((n, t) => (t.collectionAt.getTime() >= start && t.collectionAt.getTime() < end ? n + t.orders : n), 0);
+    return count < maxOrders;
+  };
+  return days.map((d) => ({ ...d, slots: d.slots.filter(isFree) })).filter((d) => d.slots.length > 0);
 }
 
 /** Is this exact instant one of the slots offered right now? */
