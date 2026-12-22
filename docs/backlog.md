@@ -19,6 +19,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | # | Item | Why |
 |---|---|---|
 | 16 | Opening past midnight, and more than one period per day | One period per day only |
+| 17 | Sales report: profit per brand, refunds, own date range, download as a file (ADR 0010) | Sales only, for four fixed periods |
 
 ## Later (Phase 2 and on)
 Customer accounts and order history, delivery, push updates for many kitchen screens, and the modules
