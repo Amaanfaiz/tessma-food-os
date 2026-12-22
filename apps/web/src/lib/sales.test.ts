@@ -40,6 +40,6 @@ it("the axis ends on a round number at or above the highest column", () => {
 });
 
 it("the average order, or a dash without orders", () => {
-  expect(averageOrder({ orders: 3, salesPence: 1000, vatPence: 0 })).toBe("£3.33");
-  expect(averageOrder({ orders: 0, salesPence: 0, vatPence: 0 })).toBe("–");
+  expect(averageOrder({ orders: 3, salesPence: 1000 })).toBe("£3.33");
+  expect(averageOrder({ orders: 0, salesPence: 0 })).toBe("–");
 });

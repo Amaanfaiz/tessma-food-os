@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
@@ -89,6 +90,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
             </li>
           ))}
         </ul>
+        {order.discount && <DiscountLines subtotalPence={order.subtotalPence} {...order.discount} />}
         <p className="flex justify-between text-lg font-semibold text-ink">
           Total <Price pence={order.totalPence} />
         </p>

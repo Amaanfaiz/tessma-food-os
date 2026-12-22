@@ -40,10 +40,23 @@ export type PricedLine = {
   quantity: number;
   unitPricePence: number;
   lineTotalPence: number;
+  discountPence: number;
   vatPence: number;
   problem: { code: string; message: string } | null;
 };
-export type PricedBasket = { lines: PricedLine[]; itemCount: number; subtotalPence: number; vatPence: number; canCheckout: boolean };
+export type PricedBasket = {
+  lines: PricedLine[];
+  itemCount: number;
+  subtotalPence: number;
+  /** The code the customer typed. With a problem it takes nothing off. */
+  discount: { code: string; problem: string | null } | null;
+  discountPence: number;
+  /** What the customer pays. */
+  totalPence: number;
+  vatPence: number;
+  canCheckout: boolean;
+};
+export type OrderDiscount = { code: string; amountPence: number };
 
 export type CollectionSlots = { timeZone: string; days: { date: string; slots: string[] }[] };
 export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
@@ -54,6 +67,8 @@ export type CustomerOrder = {
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
   lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
+  subtotalPence: number;
+  discount: OrderDiscount | null;
   totalPence: number;
   vatPence: number;
 };

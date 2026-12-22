@@ -213,6 +213,7 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("heading", { name: "Altrincham Kitchen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sales", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Catering", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Discounts", exact: true })).toHaveCount(0);
   await page.goto("/staff/sales");
   await expect(text(page, "Only admins can see sales.")).toBeVisible();
   await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
@@ -328,4 +329,80 @@ test("a customer asks for catering and an admin follows it up", async ({ browser
   await expect(admin.getByRole("link", { name: reference }).filter({ visible: true })).toBeVisible();
 
   expect([...customerProblems, ...adminProblems]).toEqual([]);
+});
+
+test("an admin makes a discount code, and it works until it is switched off", async ({ browser }) => {
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+
+  await test.step("the admin creates it", async () => {
+    await admin.goto("/staff/sign-in");
+    await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await admin.getByRole("link", { name: "Discounts", exact: true }).click();
+    await admin.getByRole("link", { name: "Add a code" }).click();
+    await field(admin, "Code").fill("test10");
+    await field(admin, "Kind of discount").selectOption({ label: "Fixed amount" });
+    await field(admin, "Pounds off").fill("5");
+    await field(admin, "Minimum spend in pounds").fill("5");
+    await field(admin, "First day").fill("2026-01-01");
+    await admin.getByRole("button", { name: "Create code" }).click();
+    await expect(text(admin, "This must be more than the discount.")).toBeVisible();
+    await expect(field(admin, "Code")).toHaveValue("test10");
+    await field(admin, "Kind of discount").selectOption({ label: "Percentage" });
+    await field(admin, "Percent off").fill("10");
+    await admin.getByRole("button", { name: "Create code" }).click();
+    await expect(admin.getByRole("link", { name: "TEST10" }).filter({ visible: true })).toBeVisible();
+    await expect(text(admin, "10% off orders from £5.00")).toBeVisible();
+  });
+
+  const total = customer.getByRole("button", { name: /^Place order/ });
+  await test.step("a customer pays less with it", async () => {
+    await customer.goto("/order/altrincham/biryanism");
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
+    await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+    await customer.getByRole("link", { name: /View basket/ }).click();
+    await field(customer, "Discount code").fill("wrong");
+    await customer.getByRole("button", { name: "Use code" }).click();
+    await expect(field(customer, "Discount code")).toHaveAttribute("aria-invalid", "true");
+    await field(customer, "Discount code").fill("test10");
+    await customer.getByRole("button", { name: "Use code" }).click();
+    await expect(customer.getByRole("button", { name: "Remove code TEST10" })).toBeFocused();
+    await expect(text(customer, "Discount (TEST10)")).toBeVisible();
+    await customer.getByRole("link", { name: "Go to checkout" }).click();
+    await expect(text(customer, "Discount (TEST10)")).toBeVisible();
+    await field(customer, "Name").fill("Demo Customer");
+    await field(customer, "Phone number").fill("07700 900123");
+    const times = customer.getByLabel(/^Collect from/).filter({ visible: true });
+    await times.selectOption((await times.locator("option").last().getAttribute("value")) ?? "");
+    const price = /£[\d.]+/.exec((await total.textContent()) ?? "")?.[0] ?? "";
+    await total.click();
+    await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    await expect(text(customer, "Discount (TEST10)")).toBeVisible();
+    await expect(text(customer, price)).toBeVisible();
+  });
+
+  await test.step("staff see it on the order, and switching it off stops it", async () => {
+    await admin.reload();
+    await expect(text(admin, /^Used by 1 order,/)).toBeVisible();
+    await admin.getByRole("link", { name: "Orders", exact: true }).click();
+    await admin.getByRole("table").getByRole("link").first().click();
+    await expect(text(admin, "Discount (TEST10)")).toBeVisible();
+    await admin.getByRole("link", { name: "Discounts", exact: true }).click();
+    await admin.getByRole("link", { name: "TEST10" }).filter({ visible: true }).click();
+    await admin.getByLabel("Customers can use this code").uncheck();
+    await admin.getByRole("button", { name: "Save changes" }).click();
+    await expect(text(admin, "Switched off")).toBeVisible();
+
+    await customer.goto("/order/altrincham/biryanism");
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
+    await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+    await customer.getByRole("link", { name: /View basket/ }).click();
+    await expect(field(customer, "Discount code")).toHaveValue(""); // forgotten after the order
+    await field(customer, "Discount code").fill("TEST10");
+    await customer.getByRole("button", { name: "Use code" }).click();
+    await expect(field(customer, "Discount code")).toHaveAttribute("aria-invalid", "true");
+    await expect(customer.getByRole("link", { name: "Go to checkout" })).toBeVisible();
+  });
+
+  expect([...adminProblems, ...customerProblems]).toEqual([]);
 });

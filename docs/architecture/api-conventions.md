@@ -74,6 +74,12 @@ locationIds }`, `PUT /v1/staff/:staffId` with `{ name, role, isActive, locationI
 Admins only: `GET /v1/reports/sales?days=1|7|28|91&locationId=` → totals, the period to compare with, and sales per
 day, brand, kitchen and best-selling dish. Orders count once paid, on the day they were placed.
 
+## Discount codes ([ADR 0012](../decisions/0012-discount-codes.md))
+Admins only: `GET` and `POST /v1/discounts`, `GET` and `PUT /v1/discounts/:discountId`. For customers, the basket
+and checkout requests take an optional `discountCode`. The priced basket answers with `discount: { code, problem }`,
+`discountPence` and `totalPence`, which is what checkout expects as `expectedTotalPence`. A code that can't be used
+is a `problem` in a normal answer, not an error.
+
 ## Catering enquiries ([ADR 0011](../decisions/0011-catering-enquiries.md))
 Public: `POST /v1/storefront/:tenantSlug/catering-enquiries` → `{ reference }`; repeating it with the same
 `idempotencyKey` answers with the same reference. Admins only: `GET /v1/catering-enquiries?view=open|closed`,

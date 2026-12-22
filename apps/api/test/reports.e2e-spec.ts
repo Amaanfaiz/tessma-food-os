@@ -115,15 +115,15 @@ describe('sales report (e2e)', () => {
     await get(kitchen).expect(403);
     await get(adminB, `?locationId=${a.location.id}`).expect(404);
     const other = await report('', adminB);
-    expect(other.totals).toEqual({ orders: 1, salesPence: 5000, vatPence: 100 });
+    expect(other.totals).toEqual({ orders: 1, salesPence: 5000, vatPence: 100, discountPence: 0 });
     expect(other.brands.map((x) => x.name)).toEqual(['Other Rice']);
   });
 
   it('counts paid orders on the kitchen’s own day, and compares with the same time a week earlier', async () => {
     const r = await report();
     expect([r.from, r.to]).toEqual(['2026-07-09', '2026-07-15']);
-    expect(r.totals).toEqual({ orders: 4, salesPence: 5200, vatPence: 400 });
-    expect(r.previous).toEqual({ orders: 1, salesPence: 1200, vatPence: 100 });
+    expect(r.totals).toEqual({ orders: 4, salesPence: 5200, vatPence: 400, discountPence: 0 });
+    expect(r.previous).toEqual({ orders: 1, salesPence: 1200, vatPence: 100, discountPence: 0 });
     expect(r.days.map((d) => [d.date.slice(8), d.orders, d.salesPence])).toEqual([
       ['09', 1, 1000],
       ['10', 0, 0],
@@ -155,14 +155,14 @@ describe('sales report (e2e)', () => {
   });
 
   it('one kitchen, other periods, and a period without sales', async () => {
-    expect((await report(`?locationId=${south}`)).totals).toEqual({ orders: 1, salesPence: 600, vatPence: 100 });
+    expect((await report(`?locationId=${south}`)).totals).toEqual({ orders: 1, salesPence: 600, vatPence: 100, discountPence: 0 });
     const today = await report('?days=1');
     expect([today.from, today.days.length, today.totals.salesPence]).toEqual(['2026-07-15', 1, 3200]);
     expect(today.previous.salesPence).toBe(1200); // last Wednesday, up to the same time
     const weeks = await report('?days=28');
     expect([weeks.from, weeks.days.length, weeks.totals.orders]).toEqual(['2026-06-18', 28, 6]);
     const quiet = await report(`?days=1&locationId=${south}`);
-    expect(quiet.previous).toEqual({ orders: 0, salesPence: 0, vatPence: 0 });
+    expect(quiet.previous).toEqual({ orders: 0, salesPence: 0, vatPence: 0, discountPence: 0 });
   });
 
   it('400 for a period or kitchen it doesn’t know', async () => {

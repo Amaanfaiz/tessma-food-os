@@ -1,4 +1,4 @@
-import type { OrderStatus } from "./storefront-types";
+import type { OrderDiscount, OrderStatus } from "./storefront-types";
 
 /** Staff views of orders, as the API returns them (no server-only code: the kitchen screen uses these too). */
 export type PrepStatus = "waiting" | "preparing" | "ready";
@@ -39,6 +39,8 @@ export type OrderSummary = {
 export type OrderPage = { orders: OrderSummary[]; nextCursor: string | null };
 export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount"> & {
   customerPhone: string;
+  subtotalPence: number;
+  discount: OrderDiscount | null;
   vatPence: number;
   paymentStatus: "pending" | "succeeded" | "failed" | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];

@@ -7,10 +7,13 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Price } from "@/components/ui/Price";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
+import { DiscountLines } from "@/components/ui/DiscountLines";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { itemKey, setQuantity } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
+import { useDiscountCode } from "@/lib/discount-code";
 import { BackLink } from "./BackLink";
+import { DiscountCode } from "./DiscountCode";
 import { EmptyCard } from "./EmptyCard";
 import type { PricedLine } from "@/lib/storefront-types";
 import { usePricedBasket } from "@/lib/use-priced-basket";
@@ -21,7 +24,8 @@ import { usePricedBasket } from "@/lib/use-priced-basket";
  */
 export function BasketView({ locationSlug, locationName }: { locationSlug: string; locationName: string }) {
   const [items, updateBasket] = useBasket(locationSlug);
-  const { current, pending, retry } = usePricedBasket(locationSlug, items);
+  const [code, setCode] = useDiscountCode(locationSlug);
+  const { current, pending, retry } = usePricedBasket(locationSlug, items, code);
 
   const header = (
     <header>
@@ -95,6 +99,8 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
         </BrandTheme>
       ))}
 
+      <DiscountCode code={code} discount={current?.ok ? current.basket.discount : undefined} onChange={setCode} />
+
       {current === null ? (
         <LoadingState label="Checking prices…" rows={1} />
       ) : !current.ok ? (
@@ -108,8 +114,11 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
         </div>
       ) : (
         <Card className="flex flex-col gap-2">
+          {current.basket.discountPence > 0 && (
+            <DiscountLines subtotalPence={current.basket.subtotalPence} code={code} amountPence={current.basket.discountPence} />
+          )}
           <p className="flex justify-between gap-3 font-heading text-2xl font-bold text-ink">
-            Total <Price pence={current.basket.subtotalPence} weight="bold" />
+            Total <Price pence={current.basket.totalPence} weight="bold" />
           </p>
           <p className="text-sm text-ink-muted">
             Includes VAT of <Price pence={current.basket.vatPence} weight="normal" />. Collection only.

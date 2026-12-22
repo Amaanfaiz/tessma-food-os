@@ -50,6 +50,7 @@ model Tenant {
   categoryStations  CategoryStation[]
   cateringEnquiries CateringEnquiry[]
   cateringEvents    CateringEnquiryEvent[]
+  discounts         Discount[]
 
   @@map("tenants")
 }
@@ -385,6 +386,10 @@ model Order {
   /// Start of the collection slot the customer chose.
   collectionAt   DateTime    @map("collection_at") @db.Timestamptz(3)
   subtotalPence  Int         @map("subtotal_pence")
+  /// Which code was used, and what it took off. Copied, like every price: changing the code later changes nothing here.
+  discountId     String?     @map("discount_id") @db.Uuid
+  discountCode   String?     @map("discount_code") @db.VarChar(20)
+  discountPence  Int         @default(0) @map("discount_pence")
   vatPence       Int         @map("vat_pence")
   totalPence     Int         @map("total_pence")
   /// Sent by the client on checkout; a retry with the same key returns the same order.
@@ -398,9 +403,11 @@ model Order {
   lines    OrderLine[]
   events   OrderStatusEvent[]
   payment  Payment?
+  discount Discount?          @relation(fields: [tenantId, discountId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, discountId])
   @@index([tenantId, locationId, status])
   @@index([tenantId, locationId, collectionAt])
   @@index([tenantId, createdAt])
@@ -428,6 +435,8 @@ model OrderLine {
   quantity       Int
   vatRateBps     Int        @map("vat_rate_bps")
   lineTotalPence Int        @map("line_total_pence")
+  /// This line's share of the order's discount. Not taken off lineTotalPence.
+  discountPence  Int        @default(0) @map("discount_pence")
   /// Chosen modifiers as bought: [{ name, priceDeltaPence }].
   modifiers      Json       @default("[]")
   /// The station that cooks it, fixed when the order is placed. Null = no station was set up.
@@ -647,4 +656,37 @@ model CateringEnquiryEvent {
 
   @@index([tenantId, enquiryId])
   @@map("catering_enquiry_events")
+}
+
+enum DiscountKind {
+  percent
+  amount
+
+  @@map("discount_kind")
+}
+
+/// A code customers type in their basket (ADR 0012).
+model Discount {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  tenantId      String       @map("tenant_id") @db.Uuid
+  /// Capital letters and digits. Never changes: it may be printed somewhere.
+  code          String       @db.VarChar(20)
+  kind          DiscountKind
+  /// percent: whole percent, 1 to 99. amount: pence.
+  value         Int
+  minSpendPence Int          @default(0) @map("min_spend_pence")
+  /// Calendar dates, both included. No last day = until it is switched off.
+  firstDay      DateTime     @map("first_day") @db.Date
+  lastDay       DateTime?    @map("last_day") @db.Date
+  /// How many orders may use it in total. Null = no limit.
+  maxUses       Int?         @map("max_uses")
+  isActive      Boolean      @default(true) @map("is_active")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  orders Order[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@map("discounts")
 }

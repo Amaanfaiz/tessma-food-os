@@ -83,6 +83,9 @@ export interface KitchenBoard {
 }
 export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCount'> {
   customerPhone: string;
+  /** Before the discount. */
+  subtotalPence: number;
+  discount: { code: string; amountPence: number } | null;
   vatPence: number;
   paymentStatus: PaymentStatus | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];

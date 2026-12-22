@@ -1,0 +1,81 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { createDiscountAction, updateDiscountAction } from "@/app/staff/discount-actions";
+import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { FormAlert } from "@/components/ui/FormAlert";
+import { SelectField } from "@/components/ui/SelectField";
+import { TextField } from "@/components/ui/TextField";
+import type { DiscountForm as Values } from "@/lib/discounts";
+import { initialFormState } from "@/lib/forms";
+
+type Props = { /** Left out for a new code. */ saved?: { id: string; isActive: boolean }; initial: Values };
+
+export function DiscountForm({ saved, initial }: Props) {
+  const [state, action, pending] = useActionState(saved ? updateDiscountAction.bind(null, saved.id) : createDiscountAction, initialFormState);
+  const [kind, setKind] = useState(initial.kind);
+  const { fieldErrors: e = {} } = state;
+  const v = (state.values as (Values & { isActive?: string }) | undefined) ?? initial;
+  return (
+    <form key={state.attempt} action={action} noValidate className="flex max-w-xl flex-col gap-5">
+      <FormAlert state={state} />
+      {!saved && (
+        <TextField
+          label="Code"
+          name="code"
+          hint="3 to 20 letters and digits, like SUMMER10. It can’t be changed later."
+          defaultValue={v.code}
+          error={e.code}
+          required
+          maxLength={20}
+          autoComplete="off"
+          spellCheck={false}
+          className="uppercase"
+        />
+      )}
+      <div className="grid items-end gap-5 sm:grid-cols-2">
+        <SelectField label="Kind of discount" name="kind" defaultValue={v.kind} onChange={(event) => setKind(event.target.value)} error={e.kind}>
+          <option value="percent">Percentage</option>
+          <option value="amount">Fixed amount</option>
+        </SelectField>
+        <TextField label={kind === "amount" ? "Pounds off" : "Percent off"} name="value" inputMode="decimal" defaultValue={v.value} error={e.value} required maxLength={10} />
+      </div>
+      <TextField
+        label={kind === "amount" ? "Minimum spend in pounds" : "Minimum spend in pounds (optional)"}
+        name="minSpend"
+        hint={kind === "amount" ? "More than the discount, so there is always something to pay." : undefined}
+        inputMode="decimal"
+        defaultValue={v.minSpend}
+        error={e.minSpend}
+        maxLength={10}
+      />
+      <div className="grid items-end gap-5 sm:grid-cols-2">
+        <TextField label="First day" name="firstDay" type="date" defaultValue={v.firstDay} error={e.firstDay} required />
+        <TextField label="Last day (optional)" name="lastDay" type="date" defaultValue={v.lastDay} error={e.lastDay} />
+      </div>
+      <TextField
+        label="How many orders may use it (optional)"
+        name="maxUses"
+        hint="By all customers together. Leave empty for no limit."
+        inputMode="numeric"
+        defaultValue={v.maxUses}
+        error={e.maxUses}
+        maxLength={6}
+      />
+      {saved && (
+        <Checkbox
+          name="isActive"
+          label="Customers can use this code"
+          description="Switch it off to stop it straight away. Orders already placed keep their discount."
+          defaultChecked={state.values ? state.values.isActive === "on" : saved.isActive}
+        />
+      )}
+      <div>
+        <Button type="submit" loading={pending} loadingLabel="Saving…">
+          {saved ? "Save changes" : "Create code"}
+        </Button>
+      </div>
+    </form>
+  );
+}

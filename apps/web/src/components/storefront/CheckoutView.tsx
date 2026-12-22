@@ -7,6 +7,7 @@ import { placeOrderAction, type CheckoutResult } from "@/app/order/actions";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ChoiceRow } from "@/components/ui/ChoiceRow";
+import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/TextField";
@@ -15,6 +16,7 @@ import { EmptyCard } from "./EmptyCard";
 import { useBasket } from "@/lib/basket-store";
 import { checkoutKey, forgetCheckoutKey, isSettled } from "@/lib/checkout-key";
 import { slotDay, slotTime } from "@/lib/collection-text";
+import { useDiscountCode } from "@/lib/discount-code";
 import { formatPence } from "@/lib/money";
 import type { CollectionSlots } from "@/lib/storefront-types";
 import { toLines, usePricedBasket } from "@/lib/use-priced-basket";
@@ -32,7 +34,8 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
   const router = useRouter();
   const slotId = useId();
   const [items, updateBasket] = useBasket(locationSlug);
-  const { current, retry } = usePricedBasket(locationSlug, items);
+  const [code, setCode] = useDiscountCode(locationSlug);
+  const { current, retry } = usePricedBasket(locationSlug, items, code);
   const [failure, setFailure] = useState<Extract<CheckoutResult, { ok: false }> | null>(null);
   const [sending, setSending] = useState(false);
   const [placed, setPlaced] = useState(false);
@@ -100,8 +103,9 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
         phone: text("phone"),
         collectionAt: text("collectionAt"),
         paymentToken: text("paymentToken"),
-        expectedTotalPence: basket.subtotalPence,
+        expectedTotalPence: basket.totalPence,
         lines: toLines(items),
+        discountCode: code,
       });
     } catch {
       // The connection dropped, so the order may exist: keep the key and let them press again.
@@ -112,6 +116,7 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
       forgetCheckoutKey(locationSlug);
       router.replace(`/order/${locationSlug}/orders/${result.orderId}`);
       updateBasket(() => []);
+      setCode("");
       return;
     }
     if (isSettled(result.code)) forgetCheckoutKey(locationSlug);
@@ -220,8 +225,14 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
                 </li>
               ))}
             </ul>
+            {basket.discountPence > 0 && <DiscountLines subtotalPence={basket.subtotalPence} code={code} amountPence={basket.discountPence} />}
+            {basket.discount?.problem && (
+              <p className="text-ink">
+                Code {basket.discount.code} isn’t used: {basket.discount.problem}
+              </p>
+            )}
             <p className="flex items-baseline justify-between gap-4 font-heading text-lg font-semibold text-ink">
-              Total <Price pence={basket.subtotalPence} weight="bold" className="text-xl" />
+              Total <Price pence={basket.totalPence} weight="bold" className="text-xl" />
             </p>
           </>
         ) : (
@@ -232,7 +243,7 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
         )}
       </Card>
       <Button type="submit" size="lg" fullWidth loading={sending} loadingLabel="Placing your order…" disabled={!basket?.canCheckout}>
-        {basket ? `Place order · ${formatPence(basket.subtotalPence)}` : "Place order"}
+        {basket ? `Place order · ${formatPence(basket.totalPence)}` : "Place order"}
       </Button>
     </form>,
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { priceBasket, vatIncluded, type CatalogueProduct } from './basket-pricing.js';
+import { discountOn, priceBasket, shareOut, vatIncluded, type CatalogueProduct } from './basket-pricing.js';
 
 const burger: CatalogueProduct = {
   id: 'p1',
@@ -84,6 +84,65 @@ describe('priceBasket', () => {
   });
 
   it('an empty basket cannot be checked out', () => {
-    expect(priceBasket([], catalogue)).toEqual({ lines: [], itemCount: 0, subtotalPence: 0, vatPence: 0, canCheckout: false });
+    expect(priceBasket([], catalogue)).toEqual({
+      lines: [], itemCount: 0, subtotalPence: 0, discount: null, discountPence: 0, totalPence: 0, vatPence: 0, canCheckout: false,
+    });
+  });
+});
+
+describe('discounts', () => {
+  const two = [
+    { productId: 'p1', optionIds: ['reg'], quantity: 1 }, // 895 at 20% VAT
+    { productId: 'p2', optionIds: [], quantity: 1 }, // 100, zero rated
+  ];
+  const percent = (value: number, minSpendPence = 0) => ({ code: 'TEN', rule: { kind: 'percent' as const, value, minSpendPence } });
+
+  it('is shared over the lines, and VAT is worked out on what is left', () => {
+    const basket = priceBasket(two, catalogue, percent(10));
+    expect(basket).toMatchObject({ subtotalPence: 995, discountPence: 99, totalPence: 896, discount: { code: 'TEN', problem: null } });
+    expect(basket.lines.map((l) => [l.lineTotalPence, l.discountPence, l.vatPence])).toEqual([
+      [895, 89, 134], // 806 / 6
+      [100, 10, 0],
+    ]);
+    expect(basket.vatPence).toBe(134);
+  });
+
+  it('works from exactly the minimum spend, and says how much is missing below it', () => {
+    expect(priceBasket(two, catalogue, percent(10, 995)).discountPence).toBe(99);
+    expect(priceBasket(two, catalogue, percent(10, 996))).toMatchObject({
+      discountPence: 0,
+      totalPence: 995,
+      vatPence: 149,
+      canCheckout: true,
+      discount: { problem: 'Add £0.01 more to use this code. It works from £9.96.' },
+    });
+  });
+
+  it('counts only the dishes that can be ordered', () => {
+    const lines = [...two, { productId: 'gone', optionIds: [], quantity: 5 }];
+    expect(priceBasket(lines, catalogue, percent(10))).toMatchObject({ discountPence: 99, canCheckout: false });
+  });
+
+  it('a code that can’t be used takes nothing off and doesn’t stop the order', () => {
+    const basket = priceBasket(two, catalogue, { code: 'OLD', problem: 'This code has ended.' });
+    expect(basket).toMatchObject({ totalPence: 995, canCheckout: true, discount: { code: 'OLD', problem: 'This code has ended.' } });
+  });
+
+  it('rounds down and always leaves something to pay', () => {
+    expect(discountOn(999, { kind: 'percent', value: 10, minSpendPence: 0 })).toBe(99);
+    expect(discountOn(1, { kind: 'percent', value: 99, minSpendPence: 0 })).toBe(0);
+    expect(discountOn(500, { kind: 'amount', value: 500, minSpendPence: 0 })).toBe(499);
+    expect(discountOn(0, { kind: 'percent', value: 50, minSpendPence: 0 })).toBe(0);
+  });
+
+  it('shares always add up, and never exceed their line', () => {
+    for (const totals of [[1, 1, 1], [895, 100, 0, 333], [1, 9999], [7, 7, 7, 7, 7, 7, 7]]) {
+      const total = totals.reduce((n, t) => n + t, 0);
+      for (let amount = 0; amount <= total; amount += Math.max(1, Math.floor(total / 97))) {
+        const shares = shareOut(amount, totals);
+        expect(shares.reduce((n, s) => n + s, 0)).toBe(amount);
+        expect(shares.every((s, i) => s >= 0 && s <= totals[i])).toBe(true);
+      }
+    }
   });
 });
