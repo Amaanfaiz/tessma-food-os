@@ -212,6 +212,7 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await page.getByRole("link", { name: "Kitchen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Altrincham Kitchen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sales", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Catering", exact: true })).toHaveCount(0);
   await page.goto("/staff/sales");
   await expect(text(page, "Only admins can see sales.")).toBeVisible();
   await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
@@ -274,4 +275,57 @@ test("an admin adds someone, who chooses their own password and only then gets i
   await expect(cook.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
 
   expect([...adminProblems, ...cookProblems]).toEqual([]);
+});
+
+test("a customer asks for catering and an admin follows it up", async ({ browser }) => {
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+
+  await customer.goto("/order");
+  await customer.getByRole("link", { name: "Catering for an event" }).click();
+  await expect(customer.getByRole("heading", { name: "Catering for your event" })).toBeVisible();
+  await field(customer, "Where is it?").fill("Village hall, Testville");
+  await field(customer, "Number of guests").fill("lots");
+  await customer.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(text(customer, "Choose the kind of event.")).toBeVisible();
+  await expect(text(customer, "Enter 1 to 5000.")).toBeVisible();
+  await expect(field(customer, "Where is it?")).toHaveValue("Village hall, Testville");
+
+  const year = new Date().getFullYear() + 1;
+  await field(customer, "Kind of event").selectOption({ label: "Wedding" });
+  await field(customer, "Date").fill(`${year}-08-01`);
+  await field(customer, "Number of guests").fill("80");
+  await field(customer, "Budget in pounds (optional)").fill("1,200");
+  await field(customer, "Allergies and dietary needs (optional)").fill("6 vegan");
+  await field(customer, "Name").fill("Demo Customer");
+  await field(customer, "Phone number").fill("07700 900123");
+  await field(customer, "Email").fill("demo@example.com");
+  await customer.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(customer.getByRole("heading", { name: /we’ve got your enquiry/ })).toBeVisible();
+  const reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
+
+  await admin.goto("/staff/sign-in");
+  await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+  await admin.getByRole("link", { name: "Catering", exact: true }).click();
+  await admin.getByRole("link", { name: reference }).click();
+  await expect(admin.getByRole("heading", { name: `Enquiry ${reference}` })).toBeVisible();
+  await expect(text(admin, "£1,200.00")).toBeVisible();
+  await expect(text(admin, "6 vegan")).toBeVisible();
+  await expect(text(admin, "Nobody has followed this up yet.")).toBeVisible();
+  await field(admin, "Note").fill("Called, wants a quote.");
+  await admin.getByRole("button", { name: "Save update" }).click();
+  await expect(text(admin, "Saved.")).toBeVisible();
+  await expect(admin.getByRole("listitem").filter({ hasText: "Called, wants a quote.", visible: true })).toContainText("Contacted");
+  await expect(field(admin, "Note")).toHaveValue("");
+  await admin.getByRole("button", { name: "Save update" }).click();
+  await expect(text(admin, "Write a note, or choose another status.")).toBeVisible();
+  await field(admin, "Status").selectOption({ label: "Going ahead" });
+  await admin.getByRole("button", { name: "Save update" }).click();
+  await expect(admin.getByRole("listitem").filter({ hasText: "Going ahead", visible: true })).toBeVisible();
+  await admin.getByRole("link", { name: "Catering enquiries" }).click();
+  await expect(text(admin, "No enquiries to follow up")).toBeVisible();
+  await admin.getByRole("link", { name: "Finished", exact: true }).click();
+  await expect(admin.getByRole("link", { name: reference }).filter({ visible: true })).toBeVisible();
+
+  expect([...customerProblems, ...adminProblems]).toEqual([]);
 });
