@@ -40,6 +40,13 @@ export type CollectionSettings = {
   maxOrders: number | null;
   hours: { weekday: number; opens: string; closes: string }[];
 };
+/** Different hours on one date. `hours: null` = closed all day. */
+export type SpecialDay = {
+  date: string;
+  hours: { opens: string; closes: string } | null;
+  /** Orders already taken for that date outside its hours. */
+  affectedOrders: number;
+};
 export type SignInData = { token: string; expiresAt: string; user: StaffUser };
 export type TaxRate = { id: string; name: string; rateBps: number; isActive: boolean };
 export type Product = {
@@ -76,7 +83,7 @@ export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 /** `cacheable`: leave caching to the caller's `"use cache"` scope (public storefront reads only). */
-type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT"; body?: unknown; token?: string; cacheable?: boolean };
+type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown; token?: string; cacheable?: boolean };
 
 export async function apiRequest<T>(path: string, { method = "GET", body, token, cacheable = false }: RequestOptions = {}): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };

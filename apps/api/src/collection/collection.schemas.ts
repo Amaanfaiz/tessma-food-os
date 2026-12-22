@@ -7,6 +7,10 @@ export const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '
 const whole = (min: number, max: number) =>
   z.int('Enter a whole number.').min(min, `Enter ${min} to ${max}.`).max(max, `Enter ${min} to ${max}.`);
 
+const period = { opens: time, closes: time };
+const closesAfterOpening = (h: { opens: string; closes: string }) => toMinute(h.opens) < toMinute(h.closes);
+const CLOSES_FIRST = { message: 'Closing must be after opening.', path: ['closes'] };
+
 /** The whole setting at once. A weekday that is left out is closed. */
 export const collectionSettingsSchema = z.object({
   leadMinutes: whole(0, 240),
@@ -17,10 +21,22 @@ export const collectionSettingsSchema = z.object({
   hours: z
     .array(
       z
-        .object({ weekday: z.int().min(1).max(7), opens: time, closes: time })
-        .refine((h) => toMinute(h.opens) < toMinute(h.closes), { message: 'Closing must be after opening.', path: ['closes'] }),
+        .object({ weekday: z.int().min(1).max(7), ...period })
+        .refine(closesAfterOpening, CLOSES_FIRST),
     )
     .max(7)
     .refine((hours) => new Set(hours.map((h) => h.weekday)).size === hours.length, 'Each weekday only once.'),
 });
+/** A calendar date, YYYY-MM-DD. */
+export const calendarDate = z.iso.date('Enter a date.');
+
+/** One date's hours; null = closed all day. Required, so leaving it out can't close a kitchen by accident. */
+export const specialDaySchema = z.object({ hours: z.object(period).refine(closesAfterOpening, CLOSES_FIRST).nullable() });
+export type SpecialDayInput = z.infer<typeof specialDaySchema>;
+export interface SpecialDay extends SpecialDayInput {
+  date: string;
+  /** Orders already taken for that date outside its hours: somebody has to call these customers. */
+  affectedOrders: number;
+}
+
 export type CollectionSettings = z.infer<typeof collectionSettingsSchema>;

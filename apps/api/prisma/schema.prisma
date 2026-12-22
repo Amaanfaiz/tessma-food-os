@@ -43,6 +43,7 @@ model Tenant {
   auditEvents      AuditEvent[]
   taxRates         TaxRate[]
   openingHours     OpeningHours[]
+  specialDays      SpecialDay[]
   payments         Payment[]
   stations         Station[]
   categoryStations CategoryStation[]
@@ -119,6 +120,7 @@ model Location {
   brands       BrandLocation[]
   orders       Order[]
   openingHours OpeningHours[]
+  specialDays  SpecialDay[]
   stations     Station[]
 
   @@unique([tenantId, id])
@@ -142,6 +144,24 @@ model OpeningHours {
 
   @@unique([tenantId, locationId, weekday])
   @@map("opening_hours")
+}
+
+/// Different hours on one date (ADR 0008), instead of the weekday's. No hours = closed all day.
+model SpecialDay {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  locationId   String   @map("location_id") @db.Uuid
+  /// The kitchen's local calendar date.
+  date         DateTime @db.Date
+  opensMinute  Int?     @map("opens_minute")
+  closesMinute Int?     @map("closes_minute")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, locationId, date])
+  @@map("special_days")
 }
 
 /// Which brands trade from which location (a multi-brand kitchen has several).

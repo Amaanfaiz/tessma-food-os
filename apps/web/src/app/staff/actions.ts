@@ -3,7 +3,8 @@
 import { refresh, updateTag } from "next/cache";
 import { STOREFRONT_TAG } from "@/lib/storefront-tag";
 import { redirect } from "next/navigation";
-import { apiRequest, type Brand, type CollectionSettings, type Location, type SignInData } from "@/lib/api";
+import { apiRequest, type Brand, type CollectionSettings, type Location, type SignInData, type SpecialDay } from "@/lib/api";
+import { calendarDay } from "@/lib/collection-text";
 import { formStateFromApi, textValues, type FormState } from "@/lib/forms";
 import { clearSessionCookie, getSessionToken, setSessionCookie, SIGN_IN_PATH } from "@/lib/session";
 import { failedState as failed, tokenOrSignIn } from "@/lib/staff-action";
@@ -120,4 +121,38 @@ export async function saveCollectionSettingsAction(locationId: string, prev: For
   }
   refresh();
   return { status: "saved", message: "Opening hours saved.", attempt: prev.attempt + 1 };
+}
+
+const isDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text);
+const specialDayPath = (locationId: string, date: string) =>
+  `/v1/locations/${encodeURIComponent(locationId)}/special-days/${encodeURIComponent(date)}`;
+
+/** Closes a kitchen or changes its hours on one date. */
+export async function saveSpecialDayAction(locationId: string, prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const values = textValues(formData, ["date", "closed", "opens", "closes"]);
+  if (!isDate(values.date)) {
+    return { status: "error", message: "Check the highlighted fields.", fieldErrors: { date: "Choose a date." }, values, attempt: prev.attempt + 1 };
+  }
+  const hours = values.closed === "on" ? null : { opens: values.opens, closes: values.closes };
+  const result = await apiRequest<SpecialDay[]>(specialDayPath(locationId, values.date), { method: "PUT", token, body: { hours } });
+  if (!result.ok) {
+    // The API says hours.closes; the form calls it closes.
+    const details = result.details.map((d) => ({ ...d, path: d.path.replace(/^hours\./, "") }));
+    return failed({ ...result, details }, values, prev);
+  }
+  refresh();
+  return { status: "saved", message: `${calendarDay(values.date)} saved.`, attempt: prev.attempt + 1 };
+}
+
+/** Back to the weekday's normal hours. The button pressed says which date. */
+export async function removeSpecialDayAction(locationId: string, prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const { date } = textValues(formData, ["date"]);
+  if (!isDate(date)) return { status: "error", message: "Choose a date to remove.", attempt: prev.attempt + 1 };
+  const result = await apiRequest<SpecialDay[]>(specialDayPath(locationId, date), { method: "DELETE", token });
+  // Already gone (removed in another tab): that is what was asked for.
+  if (!result.ok && result.code !== "not_found") return failed(result, {}, prev);
+  refresh();
+  return { status: "saved", message: `${calendarDay(date)} is back to normal hours.`, attempt: prev.attempt + 1 };
 }

@@ -162,6 +162,31 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await expect(time).toHaveCount(0);
   });
 
+  await test.step("a holiday closes the kitchen for that date, and removing it opens it again", async () => {
+    const date = collectionTime.slice(0, 10); // opening hours are far from midnight, so this is also the local date
+    const times = customer.locator(`option[value^="${date}"]`);
+    await expect(times).not.toHaveCount(0);
+
+    await staff.getByLabel("Date", { exact: true }).fill(date);
+    await staff.getByLabel("Closed all day").uncheck();
+    await staff.getByLabel("Opens", { exact: true }).fill("15:00");
+    await staff.getByLabel("Closes", { exact: true }).fill("14:00");
+    await staff.getByRole("button", { name: "Save date" }).click();
+    await expect(text(staff, "Closing must be after opening.")).toBeVisible();
+    await staff.getByLabel("Closed all day").check();
+    await staff.getByRole("button", { name: "Save date" }).click();
+    await expect(text(staff, "Closed all day").first()).toBeVisible();
+    await expect(staff.getByRole("button", { name: /^Remove / })).toHaveCount(1);
+    await customer.reload();
+    await expect(customer.getByRole("main")).toBeVisible();
+    await expect(times).toHaveCount(0);
+
+    await staff.getByRole("button", { name: /^Remove / }).click();
+    await expect(text(staff, /is back to normal hours/)).toBeVisible();
+    await customer.reload();
+    await expect(times).not.toHaveCount(0);
+  });
+
   expect([...staffProblems, ...customerProblems]).toEqual([]);
 });
 
