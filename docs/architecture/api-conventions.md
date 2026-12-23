@@ -141,5 +141,6 @@ Special days ([ADR 0008](../decisions/0008-special-days.md)): `GET /v1/locations
   field is a 400), `PUT` replaces a set (200), `DELETE` removes (204). Records with history are
   deactivated (`isActive: false`) rather than deleted.
 - Every write records an entry in `audit_events` (who, what, which record, the new values) in the
-  same transaction.
+  same transaction. Admins read them with `GET /v1/audit-events?area=&actorId=&cursor=`
+  ([ADR 0014](../decisions/0014-activity-log.md)). A new action also needs words in `apps/web/src/lib/activity.ts`.
 - Checkout requires an `idempotencyKey` (UUID) in the body; a retry returns the original order.
