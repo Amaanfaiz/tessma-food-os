@@ -11,6 +11,7 @@ const WEB = "http://localhost:3100";
 // New random passwords for each run, set before the API server and the test start. Never written down.
 process.env.SEED_ADMIN_PASSWORD = process.env.BROWSER_TEST_ADMIN_PASSWORD ??= randomBytes(18).toString("base64url");
 process.env.SEED_KITCHEN_PASSWORD = process.env.BROWSER_TEST_KITCHEN_PASSWORD ??= randomBytes(18).toString("base64url");
+process.env.SEED_DRIVER_PASSWORD = process.env.BROWSER_TEST_DRIVER_PASSWORD ??= randomBytes(18).toString("base64url");
 
 export default defineConfig({
   testDir: "./e2e",

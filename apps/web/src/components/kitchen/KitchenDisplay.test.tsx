@@ -13,6 +13,8 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   status: "placed",
   collectionAt: "2026-12-15T13:00:00.000Z",
   isDelivery: false,
+  driverName: null,
+  deliveryProblem: null,
   lines: [{ id: `${reference}-1`, name: "Fries", brandName: "B", options: [], quantity: 1, stationId: "fryer", prepStatus: "waiting" }],
   ...over,
 });
@@ -38,6 +40,14 @@ describe("KitchenDisplay", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("shows who has a delivery, and why one came back", () => {
+    const out = order("AAA111", { status: "out_for_delivery", isDelivery: true, driverName: "Demo Driver" });
+    const back = order("BBB222", { status: "ready", isDelivery: true, deliveryProblem: "nobody_home" });
+    render(<KitchenDisplay initial={board(out, back)} station="all" />);
+    expect(screen.getByText("Driver: Demo Driver")).toBeTruthy();
+    expect(screen.getByText("Brought back: Nobody came to the door")).toBeTruthy();
   });
 
   it("shows new orders by itself (AC-06)", async () => {

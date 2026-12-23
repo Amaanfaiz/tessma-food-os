@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/components/ui/cx";
+import type { StaffRole } from "@/lib/api";
 
-const LINKS = [
+type NavLink = { href: string; label: string };
+const LINKS: NavLink[] = [
   { href: "/staff", label: "Overview" },
   { href: "/staff/orders", label: "Orders" },
   { href: "/staff/kitchen", label: "Kitchen" },
   { href: "/staff/brands", label: "Brands" },
   { href: "/staff/locations", label: "Locations" },
-] as const;
-const ADMIN_LINKS = [
+];
+const ADMIN_LINKS: NavLink[] = [
   { href: "/staff/catering", label: "Catering" },
   { href: "/staff/discounts", label: "Discounts" },
   { href: "/staff/loyalty", label: "Loyalty" },
@@ -19,19 +21,24 @@ const ADMIN_LINKS = [
   { href: "/staff/sales", label: "Sales" },
   { href: "/staff/team", label: "Team" },
   { href: "/staff/activity", label: "Activity" },
-] as const;
+];
+const LINKS_FOR: Record<StaffRole, NavLink[]> = {
+  admin: [...LINKS, ...ADMIN_LINKS],
+  kitchen: LINKS,
+  driver: [{ href: "/staff/deliveries", label: "Deliveries" }],
+};
 
 /** Highlights the current section. Reads the URL, so render it inside <Suspense> with StaffNavLinks as fallback. */
-export function StaffNav({ isAdmin }: { isAdmin: boolean }) {
-  return <StaffNavLinks pathname={usePathname()} isAdmin={isAdmin} />;
+export function StaffNav({ role }: { role: StaffRole }) {
+  return <StaffNavLinks pathname={usePathname()} links={LINKS_FOR[role]} />;
 }
 
-/** The same links without a current page (static, for the Suspense fallback). */
-export function StaffNavLinks({ pathname, isAdmin = false }: { pathname?: string; isAdmin?: boolean }) {
+/** Static, for the Suspense fallback: which links someone gets depends on their role, so none are shown until that is known. */
+export function StaffNavLinks({ pathname, links }: { pathname?: string; links: NavLink[] }) {
   return (
     <nav aria-label="Staff">
-      <ul className="flex flex-wrap gap-1">
-        {[...LINKS, ...(isAdmin ? ADMIN_LINKS : [])].map(({ href, label }) => {
+      <ul className="flex min-h-11 flex-wrap gap-1">
+        {links.map(({ href, label }) => {
           const current = pathname !== undefined && (href === "/staff" ? pathname === href : pathname.startsWith(href));
           return (
             <li key={href}>

@@ -17,7 +17,8 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
   password gets `403 password_change_required` everywhere else, except on routes marked `@TemporaryPasswordOk()`.
 - **Secure by default**: a global guard rejects any request without a live session (`401
   unauthenticated`). Only routes marked `@Public()` skip it (health, sign-in, the storefront).
-- **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Reading organisation
+- **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Without `@Roles`, admins and kitchen staff may call it;
+  a driver only gets routes that name `driver` ([ADR 0020](../decisions/0020-drivers.md)). Reading organisation
   data: any role. Changing it: admin. Moving an order along: any role (ADR 0006).
 - **Kitchen staff only reach their own kitchens** ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)):
   the guard answers 404 on any route with a `:locationId` that isn't theirs, so name that parameter
@@ -159,7 +160,11 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
 - Ordering ([ADR 0019](../decisions/0019-delivery-at-checkout.md)): the basket takes `delivery: { postcode }`, the checkout
   `delivery: { line1, line2, city, postcode }`; left out = collected. A priced basket answers with `delivery: { postcode, feePence,
   travelMinutes, windowMinutes, problem }`, and its total includes the fee. `collectionAt` is when the kitchen must have it ready.
-  Orders have `delivery: { from, until, … }` or null. Only `GET /v1/orders/:orderId` has the address.
+  Orders have `delivery: { from, until, … }` or null. `GET /v1/orders/:orderId` has the address.
+- Drivers ([ADR 0020](../decisions/0020-drivers.md)), role `driver` only: `GET /v1/driver/orders` → `{ now, mine, waiting, cancelled }`
+  (customer details in `mine` only); `POST /v1/driver/orders/:orderId/take`, `.../delivered`, `.../return` with `{ reason }`
+  (`nobody_home`, `wrong_address`, `refused`, `other`, `mistake`). Each answers with the new list; a repeated step is a 200, someone
+  else's order a 409. The kitchen screen and order page get `driverName` and `deliveryProblem`.
 
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown

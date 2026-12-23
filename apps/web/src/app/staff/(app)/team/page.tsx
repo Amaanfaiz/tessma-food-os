@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import type { Location, StaffAccount } from "@/lib/api";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import { STAFF_ROLES } from "@/lib/staff-roles";
 
 export default function TeamPage() {
   return (
@@ -38,7 +39,7 @@ async function Team() {
                 <span className="flex flex-wrap gap-2">
                   {!s.isActive && <Badge tone="warning">Switched off</Badge>}
                   {s.isActive && s.mustChangePassword && <Badge tone="warning">Temporary password</Badge>}
-                  <Badge tone={s.role === "admin" ? "info" : "neutral"}>{s.role === "admin" ? "Admin" : "Kitchen"}</Badge>
+                  <Badge tone={STAFF_ROLES[s.role].tone}>{STAFF_ROLES[s.role].label}</Badge>
                 </span>
               </div>
               <p className="break-words text-ink-muted">{s.email}</p>

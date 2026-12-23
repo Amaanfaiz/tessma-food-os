@@ -5,7 +5,8 @@ import { signOutAction } from "@/app/staff/actions";
 import { StaffNav, StaffNavLinks } from "@/components/staff/StaffNav";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { requireStaff } from "@/lib/session";
+import { requireAnyRole } from "@/lib/session";
+import { STAFF_ROLES } from "@/lib/staff-roles";
 
 export const metadata: Metadata = { title: "Staff · Tessma Food OS", robots: { index: false } };
 
@@ -16,7 +17,7 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex flex-wrap items-center gap-4">
             <p className="font-bold text-ink">Tessma Food OS</p>
-            <Suspense fallback={<StaffNavLinks />}>
+            <Suspense fallback={<StaffNavLinks links={[]} />}>
               <Navigation />
             </Suspense>
           </div>
@@ -31,18 +32,19 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
 }
 
 async function Navigation() {
-  const { me } = await requireStaff();
-  return <StaffNav isAdmin={me.user.role === "admin"} />;
+  const { me } = await requireAnyRole();
+  return <StaffNav role={me.user.role} />;
 }
 
 async function SignedInAs() {
-  const { me } = await requireStaff();
+  const { me } = await requireAnyRole();
+  const role = STAFF_ROLES[me.user.role];
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="text-sm text-ink">
         <span className="font-semibold">{me.user.name}</span> · {me.tenant.name}
       </p>
-      <Badge tone={me.user.role === "admin" ? "info" : "neutral"}>{me.user.role === "admin" ? "Admin" : "Kitchen"}</Badge>
+      <Badge tone={role.tone}>{role.label}</Badge>
       <Link href="/staff/password" className="text-sm font-semibold text-primary-700 underline">
         Change password
       </Link>

@@ -1,0 +1,21 @@
+import type { AuthContext } from '../auth/auth.types.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import type { OrderStatus } from '../generated/prisma/enums.js';
+
+/** Do this first in every step: whoever comes second waits, and then sees what the first one did. */
+export async function lockOrder(tx: Prisma.TransactionClient, tenantId: string, orderId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM orders WHERE tenant_id = ${tenantId}::uuid AND id = ${orderId}::uuid FOR UPDATE`;
+}
+
+/** The new status and its line in the order's history. `also`: what changes with it. */
+export async function setStatus(
+  tx: Prisma.TransactionClient,
+  { tenantId, userId }: AuthContext,
+  orderId: string,
+  from: OrderStatus,
+  to: OrderStatus,
+  also: Prisma.OrderUncheckedUpdateInput = {},
+): Promise<void> {
+  await tx.order.update({ where: { tenantId_id: { tenantId, id: orderId } }, data: { ...also, status: to } });
+  await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: from, toStatus: to, actorUserId: userId } });
+}

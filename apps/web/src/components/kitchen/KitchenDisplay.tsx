@@ -10,7 +10,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
 import { ringNewOrder, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
-import { statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
+import { DELIVERY_PROBLEMS, statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
 import { useKitchenBoard } from "@/lib/use-kitchen-board";
 
 type LastTap = { orderId: string; text: string; undo: Undo };
@@ -220,6 +220,10 @@ function TicketCard({
           </li>
         ))}
       </ul>
+      {order.deliveryProblem && (
+        <p className="rounded-md bg-warning-50 px-3 py-2 font-semibold text-warning-800">Brought back: {DELIVERY_PROBLEMS[order.deliveryProblem]}</p>
+      )}
+      {order.driverName && <p className="text-lg text-ink">Driver: {order.driverName}</p>}
       {order.status === "placed" && button("Accept", { step: "accept" })}
       {(order.status === "accepted" || order.status === "preparing") && (
         <div className="flex flex-col gap-2">

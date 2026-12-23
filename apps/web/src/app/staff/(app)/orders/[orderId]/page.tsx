@@ -9,7 +9,7 @@ import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { takenOffOrder } from "@/lib/loyalty";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
-import { statusLabel, type OrderDetail } from "@/lib/order-types";
+import { DELIVERY_PROBLEMS, statusLabel, type OrderDetail } from "@/lib/order-types";
 import { staffGet, unwrap } from "@/lib/session";
 
 const PAYMENT = { pending: "Not finished", succeeded: "Paid (simulated)", failed: "Declined" } as const;
@@ -36,6 +36,8 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
           ["Deliver", `${arrivalTime(delivery, order.timeZone)}, ${slotDay(delivery.from, order.timeZone)}`],
           ["Address", [delivery.line1, delivery.line2, delivery.city, delivery.postcode].filter(Boolean).join(", ")],
           ["Ready by", when(order.collectionAt)],
+          ...(order.driverName ? [["Driver", order.driverName]] : []),
+          ...(order.deliveryProblem ? [["Brought back", DELIVERY_PROBLEMS[order.deliveryProblem]]] : []),
         ]
       : [["Collect", when(order.collectionAt)]]),
     ["Kitchen", order.locationName],

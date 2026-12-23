@@ -4,7 +4,7 @@
  * it upserts, so existing rows are updated rather than duplicated. Demo menus: seed-menu.ts.
  *
  * Demo staff accounts are created only if their passwords are set in the git-ignored .env
- * (SEED_ADMIN_PASSWORD, SEED_KITCHEN_PASSWORD). No password is ever committed.
+ * (SEED_ADMIN_PASSWORD, SEED_KITCHEN_PASSWORD, SEED_DRIVER_PASSWORD). No password is ever committed.
  */
 import { existsSync } from 'node:fs';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -35,6 +35,7 @@ export const SEED = {
 const STAFF = [
   { id: '00000000-0000-7000-8000-000000000401', email: 'admin@tessma.example.test', name: 'Demo Admin', role: 'admin', passwordVar: 'SEED_ADMIN_PASSWORD' },
   { id: '00000000-0000-7000-8000-000000000402', email: 'kitchen@tessma.example.test', name: 'Demo Kitchen', role: 'kitchen', passwordVar: 'SEED_KITCHEN_PASSWORD' },
+  { id: '00000000-0000-7000-8000-000000000403', email: 'driver@tessma.example.test', name: 'Demo Driver', role: 'driver', passwordVar: 'SEED_DRIVER_PASSWORD' },
 ] as const;
 
 const BRANDS = [
@@ -151,8 +152,8 @@ async function main() {
       update: { passwordHash, isActive: true, mustChangePassword: false },
       create: { ...staff, tenantId, passwordHash },
     });
-    // Kitchen staff only see kitchens they are given. Only if none are set, so admin changes survive a re-seed.
-    if (staff.role === 'kitchen' && (await prisma.staffLocation.count({ where: { tenantId, userId: staff.id } })) === 0) {
+    // Kitchen staff and drivers only see kitchens they are given. Only if none are set, so admin changes survive a re-seed.
+    if (staff.role !== 'admin' && (await prisma.staffLocation.count({ where: { tenantId, userId: staff.id } })) === 0) {
       await prisma.staffLocation.create({ data: { tenantId, userId: staff.id, locationId } });
     }
     console.log(`Staff account ready: ${staff.email} (${staff.role}); password from ${passwordVar}.`);

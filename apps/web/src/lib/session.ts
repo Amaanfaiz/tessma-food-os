@@ -11,6 +11,7 @@ import { apiRequest, type ApiResult, type Me } from "./api";
 export const SESSION_COOKIE = "tessma_staff_session";
 export const SIGN_IN_PATH = "/staff/sign-in";
 export const PASSWORD_PATH = "/staff/password";
+export const DRIVER_PATH = "/staff/deliveries";
 
 export async function getSessionToken(): Promise<string | undefined> {
   return (await cookies()).get(SESSION_COOKIE)?.value;
@@ -35,7 +36,7 @@ export async function clearSessionCookie(): Promise<void> {
 /**
  * The signed-in member of staff, checked with the API once per request. Sends anyone without a
  * live session to the sign-in page. Other failures (API down) throw to the error boundary.
- * Only the password page uses it directly; every other page uses `requireStaff`.
+ * Only the password page uses it directly; every other page uses one of the functions below.
  */
 export const requireSignedIn = cache(async (): Promise<{ me: Me; token: string }> => {
   const token = await getSessionToken();
@@ -44,10 +45,17 @@ export const requireSignedIn = cache(async (): Promise<{ me: Me; token: string }
   return { me: unwrap(me), token };
 });
 
-/** As above, and anyone with a temporary password first chooses their own (the API insists too). */
-export async function requireStaff(): Promise<{ me: Me; token: string }> {
+/** As above, and anyone with a temporary password first chooses their own (the API insists too). Any role. */
+export async function requireAnyRole(): Promise<{ me: Me; token: string }> {
   const session = await requireSignedIn();
   if (session.me.user.mustChangePassword) redirect(PASSWORD_PATH);
+  return session;
+}
+
+/** Admins and kitchen staff. A driver has one page only, and is sent there (the API refuses them the rest, ADR 0020). */
+export async function requireStaff(): Promise<{ me: Me; token: string }> {
+  const session = await requireAnyRole();
+  if (session.me.user.role === "driver") redirect(DRIVER_PATH);
   return session;
 }
 
@@ -58,7 +66,7 @@ export function unwrap<T>(result: ApiResult<T>): T {
   throw new Error(result.message);
 }
 
-/** GET with the signed-in user's token. */
+/** GET with the signed-in user's token. Not for the driver page. */
 export async function staffGet<T>(path: string): Promise<ApiResult<T>> {
   const { token } = await requireStaff();
   return apiRequest<T>(path, { token });
