@@ -35,7 +35,7 @@ describe("BasketView", () => {
           { lineTotalPence: 300, problem: null },
           { lineTotalPence: 300, problem: { code: "sold_out", message: "Stew is sold out." } },
         ],
-        subtotalPence: 300, discount: null, discountPence: 0, totalPence: 300, vatPence: 50, canCheckout: false,
+        subtotalPence: 300, discount: null, discountPence: 0, offer: null, points: null, pointsToEarn: 0, totalPence: 300, vatPence: 50, canCheckout: false,
       },
     });
     show();
@@ -53,7 +53,7 @@ describe("BasketView", () => {
       const discount = code ? { code, problem: off ? null : "This code isn’t valid." } : null;
       return {
         ok: true,
-        basket: { lines: [{ lineTotalPence: 300, problem: null }], subtotalPence: 300, discount, discountPence: off, totalPence: 300 - off, vatPence: 50, canCheckout: true },
+        basket: { lines: [{ lineTotalPence: 300, problem: null }], subtotalPence: 300, discount, discountPence: off, offer: null, points: null, pointsToEarn: 0, totalPence: 300 - off, vatPence: 50, canCheckout: true },
       };
     });
     show();

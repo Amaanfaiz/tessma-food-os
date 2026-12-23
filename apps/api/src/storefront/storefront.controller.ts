@@ -1,12 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators.js';
+import { CustomersService } from '../customers/customers.service.js';
 import type { PricedBasket } from './basket-pricing.js';
 import { BasketService } from './basket.service.js';
 import { basketSchema, slug, type BasketRequest } from './storefront.schemas.js';
 import { StorefrontService, type StorefrontInfo, type StorefrontMenu } from './storefront.service.js';
 
-/** Customer-facing, read-only and public: no sign-in, no personal data, nothing internal. */
+/** Customer-facing, read-only and public: no personal data, nothing internal. */
 @ApiTags('storefront')
 @Public()
 @Controller('storefront/:tenantSlug')
@@ -14,6 +15,7 @@ export class StorefrontController {
   constructor(
     private readonly storefront: StorefrontService,
     private readonly basket: BasketService,
+    private readonly customers: CustomersService,
   ) {}
 
   @Get()
@@ -33,6 +35,7 @@ export class StorefrontController {
   /**
    * Prices a basket for one kitchen. POST because the basket is a request body, but nothing is
    * written: the answer is the server's price, with a problem on any line that can't be ordered.
+   * With a customer's token it includes their loyalty offer and points.
    */
   @Post('locations/:locationSlug/basket')
   @HttpCode(200)
@@ -40,7 +43,9 @@ export class StorefrontController {
     @Param('tenantSlug', { schema: slug }) tenantSlug: string,
     @Param('locationSlug', { schema: slug }) locationSlug: string,
     @Body({ schema: basketSchema }) body: BasketRequest,
+    @Headers('authorization') authorization?: string,
   ): Promise<{ data: PricedBasket }> {
-    return { data: await this.basket.price(tenantSlug, locationSlug, body) };
+    const customer = await this.customers.resolve(tenantSlug, authorization);
+    return { data: await this.basket.price(tenantSlug, locationSlug, body, customer?.customerId ?? null) };
   }
 }

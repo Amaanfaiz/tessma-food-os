@@ -10,6 +10,7 @@ import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
+import { takenOffOrder } from "@/lib/loyalty";
 import { getCustomerOrder } from "@/lib/storefront";
 
 // The address is the only key to this page: keep it out of search engines and other sites' logs.
@@ -35,6 +36,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         locationSlug={location.slug}
         orderId={order.id}
         initial={order.status}
+        pointsEarned={order.pointsEarned}
         feedback={<FeedbackForm orderId={order.id} sent={order.feedbackSent} />}
       >
         <Card className="flex flex-col gap-4 p-6 group-data-ready/order:border-2 group-data-ready/order:border-success-700">
@@ -67,7 +69,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
             </li>
           ))}
         </ul>
-        {order.discount && <DiscountLines subtotalPence={order.subtotalPence} {...order.discount} />}
+        <DiscountLines subtotalPence={order.subtotalPence} taken={takenOffOrder(order)} />
         <p className="flex items-baseline justify-between gap-4 font-heading text-lg font-semibold text-ink">
           Total <Price pence={order.totalPence} weight="bold" className="text-xl" />
         </p>

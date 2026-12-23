@@ -4,6 +4,7 @@ import { CollectionService } from '../collection/collection.service.js';
 import { orderReference } from '../common/order-reference.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
+import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -23,6 +24,10 @@ export interface CustomerOrder {
   /** Before the discount. */
   subtotalPence: number;
   discount: { code: string; amountPence: number } | null;
+  /** Loyalty offer and points together. Not which: the link may be shared, and one of them is a birthday. */
+  rewardsPence: number;
+  /** Theirs once the order is collected. 0 for a guest. */
+  pointsEarned: number;
   totalPence: number;
   vatPence: number;
   /** Already rated (ADR 0013). Not what it said: the link may be shared. */
@@ -36,6 +41,9 @@ const orderSelect = {
   subtotalPence: true,
   discountCode: true,
   discountPence: true,
+  offerPence: true,
+  pointsPence: true,
+  pointsEarned: true,
   totalPence: true,
   vatPence: true,
   feedback: { select: { id: true } },
@@ -67,6 +75,7 @@ export class CheckoutService {
     private readonly collection: CollectionService,
     private readonly payments: PaymentProvider,
     private readonly discounts: DiscountsService,
+    private readonly loyalty: LoyaltyService,
   ) {}
 
   async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest, customerId: string | null): Promise<CustomerOrder> {
@@ -114,6 +123,8 @@ export class CheckoutService {
       })),
       subtotalPence: order.subtotalPence,
       discount: order.discountCode === null ? null : { code: order.discountCode, amountPence: order.discountPence },
+      rewardsPence: order.offerPence + order.pointsPence,
+      pointsEarned: order.pointsEarned,
       totalPence: order.totalPence,
       vatPence: order.vatPence,
       feedbackSent: order.feedback !== null,
@@ -137,13 +148,14 @@ export class CheckoutService {
   ): Promise<Existing> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        if (request.discountCode) {
-          await this.discounts.lock(tx, tenantId, request.discountCode);
-          // The same checkout may have finished while we waited, and used the code for the last time: join it.
+        if (request.discountCode || customerId) {
+          if (request.discountCode) await this.discounts.lock(tx, tenantId, request.discountCode);
+          if (customerId) await this.loyalty.lock(tx, tenantId, customerId);
+          // The same checkout may have finished while we waited, and used the code or the points: join it.
           const twin = await this.findByKey(tenantId, request.idempotencyKey, tx);
           if (twin) return twin;
         }
-        const { locationId, basket, discountId, products } = await this.baskets.quote(tenantSlug, locationSlug, request, tx);
+        const { locationId, basket, discountId, products } = await this.baskets.quote(tenantSlug, locationSlug, request, customerId, tx);
         // Also when a code stopped or started working since the customer saw the total.
         if (!basket.canCheckout || basket.totalPence !== request.expectedTotalPence) {
           throw new ApiError(HttpStatus.CONFLICT, 'basket_changed', 'Something in your basket has changed. Check it before ordering.');
@@ -170,6 +182,11 @@ export class CheckoutService {
             discountId,
             discountCode: discountId && basket.discount ? basket.discount.code : null,
             discountPence: basket.discountPence,
+            offerKind: basket.offer?.kind,
+            offerPence: basket.offer?.amountPence,
+            pointsUsed: basket.points?.used,
+            pointsPence: basket.points?.amountPence,
+            pointsEarned: customerId ? basket.pointsToEarn : 0,
             totalPence: basket.totalPence,
             idempotencyKey: request.idempotencyKey,
             requestHash,
@@ -247,8 +264,8 @@ const paymentFailed = () =>
   new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
 
 /** What was ordered, by whom and for when. Not the payment token: a retry may pay differently. */
-function hashRequest(locationSlug: string, { lines, discountCode, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
+function hashRequest(locationSlug: string, { lines, discountCode, usePoints, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
   const ordered = lines.map(({ productId, optionIds, quantity }) => [productId, optionIds, quantity]);
-  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : [])];
+  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : []), ...(usePoints ? [{ usePoints }] : [])];
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }

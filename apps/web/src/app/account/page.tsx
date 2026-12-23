@@ -11,6 +11,7 @@ import { LoadingState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { CUSTOMER_SIGN_IN_PATH, type CustomerOrders } from "@/lib/customer";
 import { customerGet, requireCustomer } from "@/lib/customer-session";
+import { pointsText, rewardMessages, type RewardsView } from "@/lib/loyalty";
 import { STATUS_TEXT } from "@/lib/order-status-text";
 
 type Props = PageProps<"/account">;
@@ -26,7 +27,10 @@ export default function AccountPage(props: Props) {
 async function Account({ searchParams }: Props) {
   const customer = await requireCustomer();
   const { cursor } = await searchParams;
-  const result = await customerGet<CustomerOrders>(`/orders${typeof cursor === "string" ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+  const [result, rewards] = await Promise.all([
+    customerGet<CustomerOrders>(`/orders${typeof cursor === "string" ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+    customerGet<RewardsView | null>("/rewards"),
+  ]);
   if (!result.ok) {
     if (result.status === 401) redirect(CUSTOMER_SIGN_IN_PATH);
     if (result.status === 400) redirect("/account"); // an address that was changed by hand
@@ -46,6 +50,25 @@ async function Account({ searchParams }: Props) {
           </Button>
         </form>
       </header>
+
+      {rewards.ok && rewards.data && (
+        <section aria-labelledby="rewards-title">
+          <Card className="flex flex-col gap-3 p-6">
+            <h2 id="rewards-title" className="font-semibold text-ink">
+              Your rewards
+            </h2>
+            <p className="font-heading text-4xl font-bold text-primary-700">{pointsText(rewards.data.balance)}</p>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-ink">
+              {rewardMessages(rewards.data, customer.birthday !== null).map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+            <p className="text-sm text-ink-muted">
+              You earn {pointsText(rewards.data.pointsPerPound)} for every £1, once you collect your order. If an order is cancelled, its points are taken back.
+            </p>
+          </Card>
+        </section>
+      )}
 
       <section aria-labelledby="orders-title" className="flex flex-col gap-3">
         <h2 id="orders-title" className="text-xl font-bold text-ink">
@@ -70,6 +93,16 @@ async function Account({ searchParams }: Props) {
                   <p className="text-sm text-ink-muted">
                     {STATUS_TEXT[o.status].title} · {o.location.name}, {slotTime(o.collectionAt, o.location.timeZone)}, {slotDay(o.collectionAt, o.location.timeZone)}
                   </p>
+                  {(o.pointsEarned > 0 || o.pointsUsed > 0) && (
+                    <p className="text-sm text-ink-muted">
+                      {[
+                        o.pointsEarned > 0 && (o.status === "completed" ? `Earned ${pointsText(o.pointsEarned)}` : `${pointsText(o.pointsEarned)} when you collect it`),
+                        o.pointsUsed > 0 && `Used ${pointsText(o.pointsUsed)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
                 </Card>
               </li>
             ))}
@@ -102,7 +135,7 @@ async function Account({ searchParams }: Props) {
         <summary className="min-h-6 cursor-pointer font-semibold text-ink">Delete account</summary>
         <div className="flex flex-col gap-4 pt-4">
           <p className="text-pretty text-ink">
-            This can’t be undone. Your account and saved details are deleted. The kitchen keeps its record of past orders, with the name and phone number you gave for
+            This can’t be undone. Your account, saved details and points are deleted. The kitchen keeps its record of past orders, with the name and phone number you gave for
             them.
           </p>
           <DeleteAccountForm />

@@ -90,7 +90,7 @@ export function DetailsForm({ customer }: { customer: Customer }) {
           />
           <fieldset className="flex flex-col gap-3">
             <legend className="font-semibold text-ink">Birthday (optional)</legend>
-            <p className="text-sm text-ink-muted">For birthday offers later. We don’t ask for the year.</p>
+            <p className="text-sm text-ink-muted">For a birthday offer. We don’t ask for the year.</p>
             <div className="grid grid-cols-2 items-end gap-4">
               <SelectField label="Day" name="birthDay" autoComplete="bday-day" defaultValue={values.birthDay ?? customer.birthday?.day ?? ""} error={e?.birthDay}>
                 <option value="">Not given</option>

@@ -9,6 +9,7 @@
 import { existsSync } from 'node:fs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { SUGGESTED } from '../src/loyalty/loyalty.schemas.js';
 import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from '../src/auth/password.js';
 import { seedMenus } from './seed-menu.js';
 
@@ -118,6 +119,8 @@ async function main() {
   console.log(`Seeded tenant ${tenantId}: 1 company, 1 location, ${BRANDS.length} brands.`);
   await seedMenus(prisma, tenantId);
   await seedStations(tenantId, locationId);
+  // Demo loyalty rules (ADR 0016). An admin's own changes are kept.
+  await prisma.loyaltySettings.upsert({ where: { tenantId }, create: { tenantId, ...SUGGESTED, isActive: true }, update: {} });
 
   for (const { passwordVar, ...staff } of STAFF) {
     const password = process.env[passwordVar];

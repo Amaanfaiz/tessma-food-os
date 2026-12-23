@@ -51,11 +51,18 @@ export type PricedBasket = {
   /** The code the customer typed. With a problem it takes nothing off. */
   discount: { code: string; problem: string | null } | null;
   discountPence: number;
+  /** An automatic loyalty offer. */
+  offer: { kind: OfferKind; percent: number; amountPence: number } | null;
+  /** null = a guest, or no loyalty here. */
+  points: { balance: number; canUse: number; canUsePence: number; used: number; amountPence: number } | null;
+  /** What this order would earn, also shown to a guest (who doesn't get them). */
+  pointsToEarn: number;
   /** What the customer pays. */
   totalPence: number;
   vatPence: number;
   canCheckout: boolean;
 };
+export type OfferKind = "birthday" | "nth_order";
 export type OrderDiscount = { code: string; amountPence: number };
 
 export type CollectionSlots = { timeZone: string; days: { date: string; slots: string[] }[] };
@@ -69,6 +76,10 @@ export type CustomerOrder = {
   lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
   subtotalPence: number;
   discount: OrderDiscount | null;
+  /** Loyalty offer and points together. */
+  rewardsPence: number;
+  /** Theirs once the order is collected. */
+  pointsEarned: number;
   totalPence: number;
   vatPence: number;
   /** Already rated. */

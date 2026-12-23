@@ -18,6 +18,9 @@ export type CustomerOrders = {
     location: { slug: string; name: string; timeZone: string };
     lines: { name: string; quantity: number }[];
     totalPence: number;
+    /** Theirs once the order is collected. */
+    pointsEarned: number;
+    pointsUsed: number;
   }[];
   nextCursor: string | null;
 };

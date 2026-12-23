@@ -41,6 +41,8 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount"> & {
   customerPhone: string;
   subtotalPence: number;
   discount: OrderDiscount | null;
+  /** Loyalty offer and points together. */
+  rewardsPence: number;
   vatPence: number;
   paymentStatus: "pending" | "succeeded" | "failed" | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];

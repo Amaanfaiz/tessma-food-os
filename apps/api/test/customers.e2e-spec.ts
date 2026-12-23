@@ -164,6 +164,8 @@ describe('customer accounts (e2e)', () => {
       location: { slug: 'main', name: a.location.name, timeZone: 'Europe/London' },
       lines: [{ name: 'Rice bowl', quantity: 2 }],
       totalPence: 1000,
+      pointsEarned: 0, // no loyalty here
+      pointsUsed: 0,
     });
     const page = await orders(who.token, '?limit=1');
     expect(page.nextCursor).toBe(second.id);

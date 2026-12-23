@@ -15,7 +15,9 @@ import { useDiscountCode } from "@/lib/discount-code";
 import { BackLink } from "./BackLink";
 import { DiscountCode } from "./DiscountCode";
 import { EmptyCard } from "./EmptyCard";
+import { PointsNote } from "./PointsNote";
 import type { PricedLine } from "@/lib/storefront-types";
+import { takenOff } from "@/lib/loyalty";
 import { usePricedBasket } from "@/lib/use-priced-basket";
 
 /**
@@ -114,15 +116,14 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
         </div>
       ) : (
         <Card className="flex flex-col gap-2">
-          {current.basket.discountPence > 0 && (
-            <DiscountLines subtotalPence={current.basket.subtotalPence} code={code} amountPence={current.basket.discountPence} />
-          )}
+          <DiscountLines subtotalPence={current.basket.subtotalPence} taken={takenOff(current.basket)} />
           <p className="flex justify-between gap-3 font-heading text-2xl font-bold text-ink">
             Total <Price pence={current.basket.totalPence} weight="bold" />
           </p>
           <p className="text-sm text-ink-muted">
             Includes VAT of <Price pence={current.basket.vatPence} weight="normal" />. Collection only.
           </p>
+          <PointsNote basket={current.basket} />
           {current.basket.canCheckout ? (
             <Link href={`/order/${locationSlug}/checkout`} className={`mt-2 ${buttonClass({ size: "lg", fullWidth: true })}`}>
               Go to checkout

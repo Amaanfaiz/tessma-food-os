@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
+import { takenOffOrder } from "@/lib/loyalty";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { STATUS_LABEL, type OrderDetail } from "@/lib/order-types";
 import { staffGet, unwrap } from "@/lib/session";
@@ -90,7 +91,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
             </li>
           ))}
         </ul>
-        {order.discount && <DiscountLines subtotalPence={order.subtotalPence} {...order.discount} />}
+        <DiscountLines subtotalPence={order.subtotalPence} taken={takenOffOrder(order)} />
         <p className="flex justify-between text-lg font-semibold text-ink">
           Total <Price pence={order.totalPence} />
         </p>

@@ -15,7 +15,7 @@ export interface SalesTotals {
   /** What customers paid, VAT included. */
   salesPence: number;
   vatPence: number;
-  /** What discount codes took off. Already left out of salesPence. */
+  /** What discount codes, loyalty offers and points took off. Already left out of salesPence. */
   discountPence: number;
 }
 export interface SalesReport {

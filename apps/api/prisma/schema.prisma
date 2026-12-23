@@ -54,6 +54,7 @@ model Tenant {
   feedback          OrderFeedback[]
   customers         Customer[]
   customerSessions  CustomerSession[]
+  loyaltySettings   LoyaltySettings?
 
   @@map("tenants")
 }
@@ -401,6 +402,14 @@ model Order {
   requestHash    String      @map("request_hash") @db.Char(64)
   /// The account it was ordered with (ADR 0015). Null = ordered as a guest, or the account was deleted.
   customerId     String?     @map("customer_id") @db.Uuid
+  /// Loyalty (ADR 0016), copied like every price. A customer's points are added up from their orders,
+  /// so an order that is cancelled takes its points with it.
+  offerKind      OfferKind?  @map("offer_kind")
+  offerPence     Int         @default(0) @map("offer_pence")
+  pointsUsed     Int         @default(0) @map("points_used")
+  pointsPence    Int         @default(0) @map("points_pence")
+  /// Theirs once the order is collected.
+  pointsEarned   Int         @default(0) @map("points_earned")
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
@@ -599,6 +608,33 @@ model Customer {
   @@unique([tenantId, id])
   @@unique([tenantId, email])
   @@map("customers")
+}
+
+/// An automatic loyalty offer.
+enum OfferKind {
+  birthday
+  nth_order
+
+  @@map("offer_kind")
+}
+
+/// The loyalty rules of a tenant (ADR 0016). No row = no loyalty. 0 percent = that offer is off.
+model LoyaltySettings {
+  tenantId           String  @id @map("tenant_id") @db.Uuid
+  isActive           Boolean @map("is_active")
+  pointsPerPound     Int     @map("points_per_pound")
+  /// So many points...
+  rewardPoints       Int     @map("reward_points")
+  /// ...are worth so much.
+  rewardPence        Int     @map("reward_pence")
+  birthdayPercent    Int     @map("birthday_percent")
+  birthdayDaysAround Int     @map("birthday_days_around")
+  nthOrder           Int     @map("nth_order")
+  nthOrderPercent    Int     @map("nth_order_percent")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("loyalty_settings")
 }
 
 /// A signed-in customer. Only the SHA-256 hash of the token is stored.

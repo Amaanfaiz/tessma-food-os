@@ -238,6 +238,7 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("link", { name: "Discounts", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Feedback", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Activity", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Loyalty", exact: true })).toHaveCount(0);
   await page.goto("/staff/sales");
   await expect(text(page, "Only admins can see sales.")).toBeVisible();
   await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
@@ -521,4 +522,90 @@ test("a customer makes an account at checkout and finds the order there", async 
   });
 
   expect(problems).toEqual([]);
+});
+
+test("a customer earns points, uses them, and loses them when the order is undone", async ({ browser, playwright }) => {
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  // The kitchen's own steps are clicked through in the first test; here they go straight to the API.
+  const api = await playwright.request.newContext({ baseURL: "http://localhost:4100" });
+  const signedIn = await api.post("/v1/auth/sign-in", { data: { email: "admin@tessma.example.test", password: password("BROWSER_TEST_ADMIN_PASSWORD") } });
+  const headers = { Authorization: `Bearer ${(await signedIn.json()).data.token}` };
+  const kitchen = async (orderId: string, step: string, data: object = {}) => expect((await api.post(`/v1/orders/${orderId}/${step}`, { headers, data })).status()).toBe(200);
+  const orderId = () => new URL(customer.url()).pathname.split("/").pop() ?? "";
+  const account = () => customer.getByRole("link", { name: "Your account" }).filter({ visible: true }).click();
+  const goToCheckout = async () => {
+    await customer.goto("/order/altrincham/biryanism");
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click(); // £10.95
+    await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+    await customer.getByRole("link", { name: /View basket/ }).click();
+    await expect(text(customer, /^You’ll earn \d+ points with this order\./)).toBeVisible();
+    await customer.getByRole("link", { name: "Go to checkout" }).click();
+    const times = customer.getByLabel(/^Collect from/).filter({ visible: true });
+    await times.selectOption((await times.locator("option").last().getAttribute("value")) ?? "");
+    await field(customer, "Phone number").fill("07700 900123");
+  };
+  let first = "";
+
+  await test.step("an admin sets the rules", async () => {
+    await admin.goto("/staff/sign-in");
+    await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await admin.getByRole("link", { name: "Loyalty", exact: true }).click();
+    await expect(field(admin, "Points for every £1 spent")).toHaveValue("10");
+    await field(admin, "Every how many orders").fill("2");
+    await field(admin, "Regulars: percent off").fill("lots");
+    await admin.getByRole("button", { name: "Save rules" }).click();
+    await expect(text(admin, "Enter 0 to 50.")).toBeVisible();
+    await expect(field(admin, "Every how many orders")).toHaveValue("2");
+    await field(admin, "Regulars: percent off").fill("5");
+    await admin.getByRole("button", { name: "Save rules" }).click();
+    await expect(text(admin, "Loyalty rules saved.")).toBeVisible();
+  });
+
+  await test.step("a collected order gives points", async () => {
+    await customer.goto("/account/sign-up");
+    await field(customer, "Name").fill("Priya Example");
+    await field(customer, "Email").fill("priya.browser-test@example.com");
+    await field(customer, "Password").fill(randomBytes(18).toString("base64url"));
+    await customer.getByRole("button", { name: "Create account" }).click();
+    await expect(text(customer, /^0 points$/)).toBeVisible();
+    await expect(text(customer, "1 more order, and the one after gets 5% off.")).toBeVisible();
+    await goToCheckout();
+    await expect(customer.getByRole("checkbox", { name: /^Use/ })).toHaveCount(0);
+    await customer.getByRole("button", { name: "Place order · £10.95" }).click();
+    await expect(text(customer, "You’ll earn 109 points when you collect it.")).toBeVisible();
+    first = orderId();
+    const { data } = await (await api.get(`/v1/orders/${first}`, { headers })).json();
+    await kitchen(first, "accept");
+    await kitchen(first, "prep", { lineIds: data.lines.map((l: { id: string }) => l.id), to: "ready" });
+    await kitchen(first, "complete");
+    await expect(text(customer, "You earned 109 points.")).toBeVisible();
+    await account();
+    await expect(text(customer, /^109 points$/)).toBeVisible();
+    await expect(text(customer, "You can use 100 points at checkout for £0.50 off.")).toBeVisible();
+    await expect(text(customer, "Your next order gets 5% off, like every 2nd one.")).toBeVisible();
+  });
+
+  await test.step("the second order gets the offer by itself, and points if they choose", async () => {
+    await goToCheckout();
+    await expect(text(customer, "Loyalty offer (5%)")).toBeVisible();
+    await expect(customer.getByRole("button", { name: "Place order · £10.41" })).toBeVisible(); // 1095 − 54
+    await customer.getByRole("checkbox", { name: /^Use 100 points/ }).check();
+    await expect(field(customer, "Phone number")).toHaveValue("07700 900123");
+    await customer.getByRole("button", { name: "Place order · £9.91" }).click();
+    await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    await expect(text(customer, "Rewards")).toBeVisible();
+    await account();
+    await expect(text(customer, /^9 points$/)).toBeVisible();
+  });
+
+  await test.step("undoing the first order takes its points back", async () => {
+    await kitchen(first, "undo", { step: "complete" });
+    await customer.reload();
+    await expect(text(customer, /^-100 points$/)).toBeVisible();
+    await expect(text(customer, /^You’re below zero/)).toBeVisible();
+  });
+
+  await api.dispose();
+  expect([...adminProblems, ...customerProblems]).toEqual([]);
 });

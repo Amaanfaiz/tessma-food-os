@@ -24,7 +24,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 19 | More kinds of offers: automatic, per brand, dish, kitchen or time of day; approval for big discounts (ADR 0012) | Only codes for the whole basket, and any admin can create them |
 | 20 | Feedback: tell staff about a low rating, reply to the customer, ratings over time (ADR 0013) | Admins have to look for it |
 | 21 | Customer accounts: verify the email, reset a forgotten password (ADR 0015) | Needs an email or SMS service, so approval first |
-| 22 | Loyalty: 10 points per £1, birthday offer, extra discount on the fifth order | Accounts are ready for it; the rules aren't final |
+| 22 | Loyalty: messages by email or phone, points that expire, correcting points by hand, points still owed in total (ADR 0016) | Works on the site only, and the manager hasn't confirmed the numbers |
 
 ## Later (Phase 2 and on)
 Delivery, push updates for many kitchen screens, and the modules
