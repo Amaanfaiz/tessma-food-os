@@ -40,6 +40,8 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         initial={order.status}
         isDelivery={delivery !== null}
         pointsEarned={order.pointsEarned}
+        initialMessages={order.driverMessages}
+        timeZone={location.timeZone}
         feedback={<FeedbackForm orderId={order.id} sent={order.feedbackSent} />}
       >
         {order.cancellation ? (

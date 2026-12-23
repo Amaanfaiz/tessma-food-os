@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Message } from "./messages";
 import type { OrderStatus } from "./storefront-types";
 
 /** Slower than the kitchen's one second: many customers may wait at once, and minutes matter here, not seconds. */
@@ -10,11 +11,13 @@ export const STATUS_REFRESH_MS = 5000;
 export const COLLECTED_REFRESH_MS = 30_000;
 
 /**
- * Keeps one order's status up to date. It slows down once the order is collected, stops if it
+ * Keeps one order's status, and the messages with its driver, up to date. It slows down once the order is collected, stops if it
  * is cancelled, and rests while the page is out of sight (a phone in a pocket), asking again as soon as the customer looks.
  */
-export function useOrderStatus(locationSlug: string, orderId: string, initial: OrderStatus) {
+export function useOrderStatus(locationSlug: string, orderId: string, initial: OrderStatus, initialMessages: Message[] | null = null) {
   const [status, setStatus] = useState(initial);
+  const [messages, setMessages] = useState(initialMessages);
+  const sent = useRef(0); // a refresh that began before a message was sent must not hide it
   const [offline, setOffline] = useState(false);
   const finished = status === "cancelled";
   const pause = status === "completed" ? COLLECTED_REFRESH_MS : STATUS_REFRESH_MS;
@@ -28,13 +31,15 @@ export function useOrderStatus(locationSlug: string, orderId: string, initial: O
       clearTimeout(timer);
       if (asking || document.hidden) return;
       asking = true;
+      const before = sent.current;
       try {
         const path = `/order/${encodeURIComponent(locationSlug)}/orders/${encodeURIComponent(orderId)}/status`;
         const res = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!res.ok) throw new Error(String(res.status));
-        const next = (await res.json()) as { status: OrderStatus };
+        const next = (await res.json()) as { status: OrderStatus; driverMessages?: Message[] | null };
         if (stopped) return;
         setStatus(next.status);
+        if (before === sent.current) setMessages(next.driverMessages ?? null);
         setOffline(false);
       } catch {
         if (!stopped) setOffline(true);
@@ -51,5 +56,11 @@ export function useOrderStatus(locationSlug: string, orderId: string, initial: O
     };
   }, [locationSlug, orderId, finished, pause]);
 
-  return { status, offline, finished: finished || status === "completed" };
+  /** Shows a sent message at once. */
+  const showMessages = useCallback((next: Message[]) => {
+    sent.current += 1;
+    setMessages(next);
+  }, []);
+
+  return { status, messages, showMessages, offline, finished: finished || status === "completed" };
 }

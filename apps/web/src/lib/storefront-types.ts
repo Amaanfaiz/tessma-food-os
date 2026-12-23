@@ -1,3 +1,5 @@
+import type { Message } from "./messages";
+
 /** Shapes the public storefront API returns (no internal fields). Safe for client components. */
 export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string };
 export type StorefrontLocation = {
@@ -108,4 +110,6 @@ export type CustomerOrder = {
   vatPence: number;
   /** Already rated. */
   feedbackSent: boolean;
+  /** null = no driver to write to. */
+  driverMessages: Message[] | null;
 };

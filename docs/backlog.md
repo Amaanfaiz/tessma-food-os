@@ -26,6 +26,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 21 | Customer accounts: verify the email, reset a forgotten password (ADR 0015) | Needs an email or SMS service, so approval first |
 | 22 | Loyalty: messages by email or phone, points that expire, correcting points by hand, points still owed in total (ADR 0016) | Works on the site only, and the manager hasn't confirmed the numbers |
 | 23 | Sending offers by email and text, with an unsubscribe link; own rules for the customer lists (ADR 0023) | Permission is collected, nothing is sent; needs an email or SMS service, so approval first |
+| 24 | Phone notifications for messages between customer and driver; delete messages after a set time (ADR 0025) | Messages are only seen while the page is open; push needs approval, the time is for the manager |
 
 ## Later (Phase 2 and on)
 Delivery tracking and a map (areas, delivery at checkout and drivers are done, ADR 0018 to 0020), push updates for many kitchen screens, and the modules

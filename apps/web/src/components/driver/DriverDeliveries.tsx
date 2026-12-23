@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { driverStepAction } from "@/app/staff/driver-actions";
+import { driverMessageAction, driverStepAction } from "@/app/staff/driver-actions";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ChoiceRow } from "@/components/ui/ChoiceRow";
+import { Messages } from "@/components/ui/Messages";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { arrivalTime, slotDay } from "@/lib/collection-text";
 import { mapsLink, phoneLink, type DriverBoard, type DriverStep, type MyDelivery, type ReturnReason, type WaitingDelivery } from "@/lib/driver";
 import { DELIVERY_PROBLEMS } from "@/lib/order-types";
+import { DRIVER_REPLIES, type NewMessage } from "@/lib/messages";
 import { useDriverBoard } from "@/lib/use-driver-board";
 
 const RETURN_REASONS: Record<ReturnReason, string> = { ...DELIVERY_PROBLEMS, mistake: "I took it by mistake" };
@@ -45,6 +47,12 @@ export function DriverDeliveries({ initial }: { initial: DriverBoard }) {
     setBusy(null);
   }
 
+  async function write(id: string, message: NewMessage) {
+    const result = await driverMessageAction(id, message);
+    if (result.ok) replace(result.board);
+    return result.ok ? null : result.message;
+  }
+
   const { mine, waiting, cancelled, now } = board;
   return (
     <div className="flex w-full max-w-xl flex-col gap-6">
@@ -66,7 +74,7 @@ export function DriverDeliveries({ initial }: { initial: DriverBoard }) {
         <ul className="flex flex-col gap-4">
           {mine.map((o) => (
             <li key={o.id}>
-              <Mine order={o} now={now} busy={busy === o.id} disabled={busy !== null} onStep={(change) => step(o, change)} />
+              <Mine order={o} now={now} busy={busy === o.id} disabled={busy !== null} onStep={(change) => step(o, change)} onSend={(message) => write(o.id, message)} />
             </li>
           ))}
         </ul>
@@ -95,7 +103,7 @@ export function DriverDeliveries({ initial }: { initial: DriverBoard }) {
   );
 }
 
-function Heading({ order: { reference, arrival, timeZone }, now }: { order: MyDelivery | WaitingDelivery; now: string }) {
+function Heading({ order: { reference, arrival, timeZone }, now, unanswered = false }: { order: MyDelivery | WaitingDelivery; now: string; unanswered?: boolean }) {
   const day = slotDay(arrival.from, timeZone);
   return (
     <div className="flex items-start justify-between gap-2">
@@ -106,15 +114,27 @@ function Heading({ order: { reference, arrival, timeZone }, now }: { order: MyDe
           {day !== slotDay(now, timeZone) && <span className="font-normal"> {day}</span>}
         </p>
       </div>
-      {arrival.until < now && <Badge tone="danger">Late</Badge>}
+      <div className="flex shrink-0 flex-col items-end gap-2">
+        {unanswered && <Badge tone="info">New message</Badge>}
+        {arrival.until < now && <Badge tone="danger">Late</Badge>}
+      </div>
     </div>
   );
 }
 
-function Mine({ order, now, busy, disabled, onStep }: { order: MyDelivery; now: string; busy: boolean; disabled: boolean; onStep: (change: DriverStep) => void }) {
+type MineProps = {
+  order: MyDelivery;
+  now: string;
+  busy: boolean;
+  disabled: boolean;
+  onStep: (change: DriverStep) => void;
+  onSend: (message: NewMessage) => Promise<string | null>;
+};
+
+function Mine({ order, now, busy, disabled, onStep, onSend }: MineProps) {
   const [asking, setAsking] = useState<"delivered" | "return" | null>(null);
   const [reason, setReason] = useState<ReturnReason | null>(null);
-  const { reference, address, customerName, customerPhone } = order;
+  const { reference, address, customerName, customerPhone, messages } = order;
   const link = buttonClass({ variant: "secondary", size: "lg", fullWidth: true });
   const back = (label: string) => (
     <Button size="lg" fullWidth variant="secondary" disabled={disabled} onClick={() => setAsking(null)}>
@@ -123,7 +143,7 @@ function Mine({ order, now, busy, disabled, onStep }: { order: MyDelivery; now: 
   );
   return (
     <Card role="article" aria-label={`Order ${reference}`} className="flex flex-col gap-4">
-      <Heading order={order} now={now} />
+      <Heading order={order} now={now} unanswered={messages.at(-1)?.from === "customer"} />
       <div className="text-lg text-ink">
         <p className="font-semibold">{customerName}</p>
         <address className="not-italic">
@@ -143,6 +163,22 @@ function Mine({ order, now, busy, disabled, onStep }: { order: MyDelivery; now: 
           Call<span className="sr-only"> {customerName}</span>
         </a>
       </div>
+      {/* Opens by itself with the first message. */}
+      <details open={messages.length > 0}>
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary-700 underline">
+          Messages ({messages.length})
+        </summary>
+        <Messages
+          messages={messages}
+          me="driver"
+          otherName={customerName}
+          label={`Messages with ${customerName}`}
+          hint="Write when you’ve stopped, not while driving. A manager can read it if something goes wrong."
+          timeZone={order.timeZone}
+          replies={DRIVER_REPLIES}
+          onSend={onSend}
+        />
+      </details>
       <details>
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary-700 underline">
           What’s in it ({order.itemCount})

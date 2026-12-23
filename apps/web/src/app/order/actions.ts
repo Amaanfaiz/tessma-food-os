@@ -2,6 +2,7 @@
 
 import { apiRequest } from "@/lib/api";
 import { getCustomerToken } from "@/lib/customer-session";
+import type { Message, NewMessage } from "@/lib/messages";
 import { TENANT } from "@/lib/storefront";
 import type { BasketLineInput, CustomerOrder, DeliveryAnswer, PricedBasket } from "@/lib/storefront-types";
 
@@ -86,6 +87,17 @@ export async function sendFeedbackAction(orderId: string, input: { rating: numbe
   const message =
     result.code === "validation_failed" ? "Check the highlighted fields." : result.code === "conflict" ? result.message : "We couldn’t send your feedback. Please try again.";
   return { ok: false, message, fieldErrors };
+}
+
+export type MessageResult = { ok: true; messages: Message[] } | { ok: false; message: string };
+
+/** Writes to the driver who has the order. Safe to repeat with the same key; the API checks that there is one. */
+export async function sendMessageAction(orderId: string, input: NewMessage): Promise<MessageResult> {
+  const body = { text: input?.text, key: input?.key };
+  const result = await apiRequest<Message[]>(`/v1/storefront/${TENANT()}/orders/${encodeURIComponent(String(orderId))}/messages`, { method: "POST", body });
+  if (result.ok) return { ok: true, messages: result.data };
+  if (result.code === "conflict") return { ok: false, message: result.message };
+  return { ok: false, message: result.details[0]?.message ?? "We couldn’t send your message. Please try again." };
 }
 
 export type DeliveryResult = { ok: true; answer: DeliveryAnswer } | { ok: false; message: string; fieldError?: string };

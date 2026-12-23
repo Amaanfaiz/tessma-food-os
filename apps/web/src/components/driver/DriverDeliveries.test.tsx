@@ -4,8 +4,8 @@ import type { DriverBoard, MyDelivery, WaitingDelivery } from "@/lib/driver";
 import { DRIVER_REFRESH_MS } from "@/lib/use-driver-board";
 import { DriverDeliveries } from "./DriverDeliveries";
 
-const { step } = vi.hoisted(() => ({ step: vi.fn() }));
-vi.mock("@/app/staff/driver-actions", () => ({ driverStepAction: step }));
+const { step, write } = vi.hoisted(() => ({ step: vi.fn(), write: vi.fn() }));
+vi.mock("@/app/staff/driver-actions", () => ({ driverStepAction: step, driverMessageAction: write }));
 
 const base = (id: string) => ({
   id, reference: id, locationName: "Test Kitchen", timeZone: "Europe/London", itemCount: 2,
@@ -14,7 +14,7 @@ const base = (id: string) => ({
 const mine = (id: string): MyDelivery => ({
   ...base(id), customerName: "Test Customer", customerPhone: "07700 900123", note: "Ring the bell",
   address: { line1: "2 Example Road", line2: "Flat 3", city: "Testville", postcode: "WA14 1AB" },
-  lines: [{ name: "Rice bowl", options: ["Extra rice"], quantity: 2 }],
+  lines: [{ name: "Rice bowl", options: ["Extra rice"], quantity: 2 }], messages: [],
 });
 const waiting = (id: string): WaitingDelivery => ({ ...base(id), area: "WA14" });
 const board = (over: Partial<DriverBoard> = {}): DriverBoard => ({ now: "2026-12-15T13:00:00.000Z", mine: [], waiting: [], cancelled: [], ...over });
@@ -45,6 +45,21 @@ describe("DriverDeliveries", () => {
     expect(screen.getByRole("link", { name: /^Call/ }).getAttribute("href")).toBe("tel:07700900123");
     expect(screen.getByText("Note: Ring the bell")).toBeTruthy();
     expect(screen.getByText("Nothing to deliver right now")).toBeTruthy();
+  });
+
+  it("points out a message until the driver answers it", async () => {
+    const asked = { id: "1", from: "customer" as const, text: "Blue door", at: "2026-12-15T13:05:00.000Z" };
+    const answered = { id: "2", from: "driver" as const, text: "I’m outside.", at: "2026-12-15T13:06:00.000Z" };
+    fetchMock.mockResolvedValueOnce(Response.json(board({ mine: [{ ...mine("AAA111"), messages: [asked] }] })));
+    write.mockResolvedValue({ ok: true, board: board({ mine: [{ ...mine("AAA111"), messages: [asked, answered] }] }) });
+    render(<DriverDeliveries initial={board({ mine: [mine("AAA111")] })} />);
+    expect(screen.queryByText("New message")).toBeNull();
+    await refresh();
+    expect(screen.getByText("New message")).toBeTruthy();
+    expect(screen.getByRole("log").textContent).toContain("Test Customer · 13:05Blue door");
+    await press("I’m outside.");
+    expect(write).toHaveBeenCalledWith("AAA111", { text: "I’m outside.", key: expect.any(String) });
+    expect(screen.queryByText("New message")).toBeNull();
   });
 
   it("asks once more before delivered", async () => {

@@ -66,6 +66,7 @@ const ACTIONS: Record<string, string> = {
   "order.completed": "Handed over order",
   "order.out_for_delivery": "Took or sent out order",
   "order.brought_back": "Brought back order",
+  "order.message_sent": "Wrote to the customer of order",
   "order.dishes_preparing": "Started dishes of order",
   "order.dishes_ready": "Marked dishes ready of order",
   "order.undo_accept": "Undid accepting order",

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
 import { CurrentAuth, Roles } from '../auth/decorators.js';
+import { sendMessageSchema, type NewMessage } from '../messages/messages.schemas.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { returnSchema, type DriverBoard, type ReturnOrder } from './driver.schemas.js';
 import { DriverService } from './driver.service.js';
@@ -39,5 +40,15 @@ export class DriverController {
     @Body({ schema: returnSchema }) body: ReturnOrder,
   ): Promise<{ data: DriverBoard }> {
     return { data: await this.driver.giveBack(auth, orderId, body) };
+  }
+
+  @HttpCode(200)
+  @Post(':orderId/messages')
+  async write(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: sendMessageSchema }) body: NewMessage,
+  ): Promise<{ data: DriverBoard }> {
+    return { data: await this.driver.write(auth, orderId, body) };
   }
 }

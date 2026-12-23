@@ -758,16 +758,33 @@ test("a customer has an order delivered", async ({ browser }) => {
     await expect(delivery()).toBeVisible();
   });
 
-  await test.step("the driver takes it again and delivers it", async () => {
+  await test.step("the driver takes it again, and they write to each other", async () => {
+    await expect(customer.getByRole("group", { name: "Your driver" })).toHaveCount(0);
     await delivery().getByRole("button", { name: /^Take it/ }).click();
+    const log = customer.getByRole("log", { name: "Messages with your driver" });
+    await expect(log).toContainText("No messages yet.");
+    await customer.getByLabel("Your message").fill("The blue door, please");
+    await customer.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(log).toContainText("The blue door, please");
+    await expect(customer.getByLabel("Your message")).toHaveValue("");
+    await expect(delivery()).toContainText("New message");
+    await expect(delivery().getByRole("log")).toContainText("The blue door, please");
+    await delivery().getByRole("button", { name: "I’m outside." }).click();
+    await expect(delivery()).not.toContainText("New message");
+    await expect(log).toContainText("I’m outside.");
+  });
+
+  await test.step("the driver delivers it, and an admin can still read the messages", async () => {
     await ticket().getByRole("link", { name: /^Details or cancel/ }).click();
     await expect(text(staff, "2 Example Road, Altrincham, WA14 1AB")).toBeVisible();
     await expect(text(staff, "Demo Driver").first()).toBeVisible();
+    await expect(text(staff, "The blue door, please")).toBeVisible();
     await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
     await delivery().getByRole("button", { name: /^Delivered/ }).click();
     await driver.getByRole("button", { name: "Yes, delivered" }).click();
     await expect(text(driver, "You have no deliveries")).toBeVisible();
     await expect(customer.getByRole("heading", { name: "Delivered" })).toBeVisible();
+    await expect(text(customer, "The blue door, please")).toHaveCount(0);
     await expect(ticket()).toHaveCount(0);
   });
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DeliveryProblem } from '../generated/prisma/enums.js';
+import type { MessageView } from '../messages/messages.schemas.js';
 
 /** `mistake`: took it by accident, so there is nothing the kitchen has to solve. */
 export const returnSchema = z.strictObject({ reason: z.enum([...Object.values(DeliveryProblem), 'mistake'], 'Choose a reason.') });
@@ -25,6 +26,8 @@ export interface MyDelivery extends Delivery {
   note: string | null;
   address: { line1: string; line2: string | null; city: string; postcode: string };
   lines: { name: string; options: string[]; quantity: number }[];
+  /** With this customer, on this driver's own trips only. Oldest first. */
+  messages: MessageView[];
 }
 export interface DriverBoard {
   /** The server's time: a phone's clock may be wrong. */

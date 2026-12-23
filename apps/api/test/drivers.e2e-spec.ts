@@ -112,6 +112,7 @@ describe('drivers (e2e)', { timeout: 20_000 }, () => {
       'get /v1/driver/orders',
       'post /v1/auth/change-password',
       'post /v1/driver/orders/:orderId/delivered',
+      'post /v1/driver/orders/:orderId/messages',
       'post /v1/driver/orders/:orderId/return',
       'post /v1/driver/orders/:orderId/take',
     ]);

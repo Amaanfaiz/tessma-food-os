@@ -1,10 +1,11 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { COLLECTED_REFRESH_MS, STATUS_REFRESH_MS } from "@/lib/use-order-status";
 import { OrderStatusView } from "./OrderStatusView";
 
-const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+const { refresh, send } = vi.hoisted(() => ({ refresh: vi.fn(), send: vi.fn() }));
+vi.mock("@/app/order/actions", () => ({ sendMessageAction: send }));
 const router = { refresh };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
@@ -52,6 +53,24 @@ describe("OrderStatusView", () => {
     await wait();
     expect(title()).toBe("Delivered");
     expect(screen.queryByText("Ready to collect")).toBeNull();
+  });
+
+  it("messages with the driver come when they have it, and go when it is delivered", async () => {
+    const hello = { id: "1", from: "driver", text: "I’m outside.", at: "2026-12-15T13:05:00.000Z" };
+    const reply = { id: "2", from: "customer", text: "I’m coming to the door.", at: "2026-12-15T13:06:00.000Z" };
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ status: "out_for_delivery", driverMessages: [hello] }))
+      .mockResolvedValueOnce(Response.json({ status: "completed", driverMessages: null }));
+    send.mockResolvedValue({ ok: true, messages: [hello, reply] });
+    render(<OrderStatusView locationSlug="town" orderId="order-1" initial="ready" isDelivery pointsEarned={0} />);
+    expect(screen.queryByRole("log")).toBeNull();
+    await wait();
+    expect(screen.getByRole("log").textContent).toBe("Your driver · 13:05I’m outside.");
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "I’m coming to the door." })));
+    expect(send).toHaveBeenCalledWith("order-1", { text: "I’m coming to the door.", key: expect.any(String) });
+    expect(screen.getByRole("log").textContent).toContain("You · 13:06");
+    await wait();
+    expect(screen.queryByRole("log")).toBeNull();
   });
 
   it("asks less often once collected, and notices when the kitchen takes that back", async () => {
