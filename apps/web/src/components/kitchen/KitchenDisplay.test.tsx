@@ -13,6 +13,9 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   status: "placed",
   collectionAt: "2026-12-15T13:00:00.000Z",
   isDelivery: false,
+  channel: "online",
+  tableLabel: null,
+  unpaid: false,
   allergies: null,
   driverName: null,
   deliveryProblem: null,
@@ -57,6 +60,17 @@ describe("KitchenDisplay", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Allergy read, accept/ })));
     expect(step).toHaveBeenCalledWith("AAA111", { step: "accept", allergiesRead: true });
     expect(screen.getByText("Allergy: peanuts")).toBeTruthy(); // still there while cooking
+  });
+
+  it("shows the table, and asks for the money before a phone order is handed over", () => {
+    const table = order("AAA111", { status: "ready", channel: "counter", tableLabel: "12" });
+    const phone = order("BBB222", { status: "ready", channel: "phone", unpaid: true });
+    render(<KitchenDisplay initial={board(table, phone)} station="all" />);
+    expect(screen.getByText(/· Table 12/)).toBeTruthy();
+    expect(screen.getByText(/· Phone order/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Served: order AAA111" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /BBB222/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Take the payment: order BBB222" }).getAttribute("href")).toBe("/staff/orders/BBB222");
   });
 
   it("shows who has a delivery, and why one came back", () => {

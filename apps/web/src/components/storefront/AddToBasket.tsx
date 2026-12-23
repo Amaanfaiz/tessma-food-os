@@ -82,12 +82,15 @@ export function AddToBasket({ locationSlug, brand, product }: Props) {
   );
 }
 
-function OptionsDialog({
+/** Also used by the till, with its own hint for the note. */
+export function OptionsDialog({
+  noteHint = "For example: no onions, less spicy. Extras that cost money can’t be added here. Tell us about allergies at the checkout.",
   brand,
   product,
   onClose,
   onAdd,
 }: {
+  noteHint?: string;
   brand: StorefrontBrand;
   product: StorefrontProduct;
   onClose: () => void;
@@ -189,7 +192,7 @@ function OptionsDialog({
             <TextField
               label="Note for the kitchen (optional)"
               name="note"
-              hint="For example: no onions, less spicy. Extras that cost money can’t be added here. Tell us about allergies at the checkout."
+              hint={noteHint}
               maxLength={MAX_NOTE}
               autoComplete="off"
               value={note}

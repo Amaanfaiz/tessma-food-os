@@ -11,6 +11,6 @@ import { StorefrontService } from './storefront.service.js';
   imports: [CustomersModule, DeliveryModule, DiscountsModule, LoyaltyModule],
   controllers: [StorefrontController],
   providers: [StorefrontService, BasketService],
-  exports: [BasketService],
+  exports: [BasketService, StorefrontService],
 })
 export class StorefrontModule {}

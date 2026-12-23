@@ -11,6 +11,7 @@ import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
+import { toOrderLines } from '../storefront/order-lines.js';
 import type { CheckoutRequest } from './checkout.schemas.js';
 
 /** What a customer sees of their order. Deliberately no name, phone, full address, notes or allergies: the link may be shared. */
@@ -117,7 +118,7 @@ export class CheckoutService {
 
   /** Public: anyone holding the (unguessable) order id, in the right shop. */
   async getOrder(tenantSlug: string, orderId: string): Promise<CustomerOrder> {
-    const order = await this.prisma.order.findFirst({ where: { id: orderId, tenant: { slug: tenantSlug } }, select: orderSelect });
+    const order = await this.prisma.order.findFirst({ where: { id: orderId, channel: 'online', tenant: { slug: tenantSlug } }, select: orderSelect });
     if (!order) throw ApiError.notFound('Order');
     const times = arrival(order);
     return {
@@ -169,7 +170,8 @@ export class CheckoutService {
           const twin = await this.findByKey(tenantId, request.idempotencyKey, tx);
           if (twin) return twin;
         }
-        const { locationId, basket, discountId, products, deliveryVatRateBps } = await this.baskets.quote(tenantSlug, locationSlug, request, customerId, tx);
+        const quote = await this.baskets.quote(tenantSlug, locationSlug, request, customerId, tx);
+        const { locationId, basket, discountId, deliveryVatRateBps } = quote;
         if (basket.delivery?.problem) throw new ApiError(HttpStatus.CONFLICT, 'delivery_unavailable', basket.delivery.problem);
         // Also when a code stopped or started working since the customer saw the total.
         if (!basket.canCheckout || basket.totalPence !== request.expectedTotalPence) {
@@ -222,27 +224,7 @@ export class CheckoutService {
           },
           select: existingSelect,
         });
-        await tx.orderLine.createMany({
-          data: basket.lines.map((line, i) => {
-            const product = products.get(line.productId);
-            if (!product) throw new Error(`Priced line without a product: ${line.productId}`);
-            return {
-              tenantId,
-              orderId: order.id,
-              brandId: product.brandId,
-              productId: line.productId,
-              stationId: product.stationId, // null shows as "No station" in the kitchen, never hidden
-              productName: line.name,
-              note: request.lines[i].note || null, // priced lines are in the order they were sent
-              unitPricePence: line.unitPricePence,
-              quantity: line.quantity,
-              vatRateBps: product.vatRateBps,
-              lineTotalPence: line.lineTotalPence,
-              discountPence: line.discountPence,
-              modifiers: line.options.map(({ name, priceDeltaPence }) => ({ name, priceDeltaPence })),
-            };
-          }),
-        });
+        await tx.orderLine.createMany({ data: toOrderLines(tenantId, order.id, quote, request.lines) });
         await tx.orderStatusEvent.create({ data: { tenantId, orderId: order.id, toStatus: 'pending_payment' } });
         await tx.payment.create({
           data: { tenantId, orderId: order.id, provider: this.payments.name, amountPence: order.totalPence },

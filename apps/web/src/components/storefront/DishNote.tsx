@@ -6,7 +6,17 @@ import { TextField } from "@/components/ui/TextField";
 import { MAX_NOTE } from "@/lib/basket";
 
 /** A basket line's note for the kitchen: shown, and changed when asked. */
-export function DishNote({ dish, note = "", onSave }: { dish: string; note?: string; onSave: (note: string) => void }) {
+export function DishNote({
+  dish,
+  note = "",
+  onSave,
+  hint = "For example: no onions, less spicy. Tell us about allergies at the checkout.",
+}: {
+  dish: string;
+  note?: string;
+  onSave: (note: string) => void;
+  hint?: string;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
     return (
@@ -31,7 +41,7 @@ export function DishNote({ dish, note = "", onSave }: { dish: string; note?: str
       <TextField
         label={`Note for the kitchen: ${dish}`}
         name="note"
-        hint="For example: no onions, less spicy. Tell us about allergies at the checkout."
+        hint={hint}
         maxLength={MAX_NOTE}
         autoComplete="off"
         autoFocus

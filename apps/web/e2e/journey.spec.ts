@@ -834,3 +834,62 @@ test("an admin sets where a kitchen delivers, and customers check their postcode
 
   expect([...adminProblems, ...customerProblems]).toEqual([]);
 });
+
+test("staff take orders on the till: a table in cash, and a phone order paid at pickup", async ({ browser }) => {
+  const { page: staff, problems } = await openWindow(browser);
+  await staff.goto("/staff/till");
+  await signIn(staff, "kitchen@tessma.example.test", password("BROWSER_TEST_KITCHEN_PASSWORD"));
+  await staff.getByRole("link", { name: "Till", exact: true }).click();
+  const button = (name: string | RegExp) => staff.getByRole("button", { name }).filter({ visible: true });
+  const ticket = (reference: string) => staff.getByRole("article", { name: `Order ${reference}` });
+  /** Sends the order and gives the code to call out. */
+  const send = async (name: string) => {
+    await button(name).click();
+    await expect(text(staff, "Sent to the kitchen")).toBeVisible();
+    return (await text(staff, /^[0-9A-F]{6}$/).innerText()).trim();
+  };
+  const cook = async (reference: string) => {
+    await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+    await ticket(reference).getByRole("button", { name: /^Accept/ }).click();
+    await ticket(reference).getByRole("button", { name: /^Ready/ }).click();
+  };
+
+  // Two brands on one order, for a table.
+  await button("BUNMOB").click();
+  await button(/^Classic Smash Burger/).click();
+  await staff.getByRole("dialog").getByLabel("Note for the kitchen (optional)").fill("no onions");
+  await staff.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+  await button("BIRYANISM").click();
+  await button(/^Cucumber Raita/).click();
+  await field(staff, "Table number").fill("12");
+  await button("£20.00").click();
+  await expect(text(staff, /^Change: £/)).toBeVisible();
+  const table = await send("Paid £9.45, send");
+  await expect(text(staff, "Change: £10.55")).toBeVisible();
+  await cook(table);
+  await expect(ticket(table)).toContainText("Table 12");
+  await expect(ticket(table)).toContainText("Note: no onions");
+
+  // A phone order can't be handed over before it is paid.
+  await staff.getByRole("link", { name: "Till", exact: true }).click();
+  await button("New order").click();
+  await button("BIRYANISM").click();
+  await button(/^Cucumber Raita/).click();
+  await staff.getByRole("radio", { name: "Phone" }).filter({ visible: true }).check();
+  await field(staff, "Name").fill("Demo Customer");
+  await field(staff, "Phone number").fill("07700 900123");
+  await staff.getByRole("radio", { name: "Pay at pickup" }).filter({ visible: true }).check();
+  const phone = await send("Send to the kitchen");
+  await expect(text(staff, "£2.50 to pay at pickup")).toBeVisible();
+  await cook(phone);
+  await ticket(phone).getByRole("link", { name: /^Take the payment/ }).click();
+  await expect(text(staff, "Not paid yet")).toBeVisible();
+  await button("Paid by card").click();
+  await expect(text(staff, "Paid on the card machine")).toBeVisible();
+  await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+  await ticket(phone).getByRole("button", { name: /^Collected/ }).click();
+  await expect(ticket(phone)).toHaveCount(0);
+  await ticket(table).getByRole("button", { name: /^Served/ }).click();
+  await expect(ticket(table)).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

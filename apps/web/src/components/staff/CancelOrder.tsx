@@ -10,13 +10,16 @@ import { initialFormState } from "@/lib/forms";
 import { formatPence } from "@/lib/money";
 import { CANCEL_REASONS, canCancel, type OrderDetail } from "@/lib/order-types";
 
-type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation">;
+type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation" | "paymentMethod">;
 
 /** Cancelling an order, and how that went. Nothing for an order that was handed over or never paid. */
-export function CancelOrder({ id, status, totalPence, customerPhone, cancellation }: Props) {
+export function CancelOrder({ id, status, totalPence, customerPhone, cancellation, paymentMethod }: Props) {
   const [state, action, pending] = useActionState(cancelOrderAction.bind(null, id), initialFormState);
   const [open, setOpen] = useState(false);
   const amount = formatPence(totalPence);
+  /** Money taken at the till is given back by hand; null = nothing was paid (ADR 0022). */
+  const online = paymentMethod === "online";
+  const back = { cash: "in cash", card: "on the card machine" }[paymentMethod === "card" ? "card" : "cash"];
   const reasonError = state.fieldErrors?.reason;
 
   if (cancellation) {
@@ -26,18 +29,33 @@ export function CancelOrder({ id, status, totalPence, customerPhone, cancellatio
         <div role="status" className="flex flex-col gap-1 text-ink">
           <h2 className="text-xl font-bold">Order cancelled</h2>
           <p>Reason: {CANCEL_REASONS[reason]}</p>
-          <p className="font-semibold">{refunded ? `${amount} refunded (simulated).` : `${amount} still has to be refunded.`}</p>
+          <p className="font-semibold">
+            {paymentMethod === null
+              ? "Nothing was paid, so there is nothing to give back."
+              : online
+                ? refunded
+                  ? `${amount} refunded (simulated).`
+                  : `${amount} still has to be refunded.`
+                : refunded
+                  ? `${amount} given back ${back}.`
+                  : `Give the customer ${amount} back ${back}.`}
+          </p>
         </div>
-        {!refunded && (
+        {!refunded && paymentMethod !== null && (
           <form action={action} className="flex flex-col items-start gap-3">
             <FormAlert state={state} />
             <input type="hidden" name="reason" value={reason} />
-            <Button type="submit" loading={pending} loadingLabel="Refunding…">
-              Try the refund again
+            {!online && <input type="hidden" name="moneyReturned" value="yes" />}
+            <Button type="submit" loading={pending} loadingLabel="Saving…">
+              {online ? "Try the refund again" : `${amount} given back`}
             </Button>
           </form>
         )}
-        <p className="text-sm text-ink-muted">The customer sees this on their order page. We don’t send a message, so call them if they may be on their way: {customerPhone}.</p>
+        {customerPhone && (
+          <p className="text-sm text-ink-muted">
+            {online && "The customer sees this on their order page. "}We don’t send a message, so call them if they may be on their way: {customerPhone}.
+          </p>
+        )}
       </Card>
     );
   }
@@ -56,11 +74,11 @@ export function CancelOrder({ id, status, totalPence, customerPhone, cancellatio
       <form key={state.attempt} action={action} noValidate className="flex flex-col gap-4">
         <h2 className="text-xl font-bold text-ink">Cancel this order?</h2>
         <p className="text-ink">
-          The kitchen stops, and the customer gets {amount} back. This can’t be undone.
+          The kitchen stops{paymentMethod === null ? ". Nothing was paid yet." : online ? `, and the customer gets ${amount} back.` : `, and you give the customer ${amount} back ${back}.`} This can’t be undone.
         </p>
         <FormAlert state={state} />
         <fieldset className="flex flex-col gap-2" aria-describedby={reasonError ? "cancel-reason-error" : undefined}>
-          <legend className="pb-2 font-semibold text-ink">Why? The customer sees the reason.</legend>
+          <legend className="pb-2 font-semibold text-ink">Why?{online && " The customer sees the reason."}</legend>
           {reasonError && (
             <p id="cancel-reason-error" className="text-sm font-semibold text-danger-700">
               <span aria-hidden="true">! </span>
@@ -73,7 +91,7 @@ export function CancelOrder({ id, status, totalPence, customerPhone, cancellatio
         </fieldset>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" variant="danger" loading={pending} loadingLabel="Cancelling…">
-            Cancel and refund {amount}
+            {online ? `Cancel and refund ${amount}` : "Cancel the order"}
           </Button>
           <Button variant="secondary" disabled={pending} onClick={() => setOpen(false)}>
             Keep the order

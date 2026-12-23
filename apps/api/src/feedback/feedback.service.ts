@@ -51,7 +51,7 @@ export class FeedbackService {
 
   async send(tenantSlug: string, orderId: string, { rating, comment }: NewFeedback): Promise<void> {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, tenant: { slug: tenantSlug } },
+      where: { id: orderId, channel: 'online', tenant: { slug: tenantSlug } },
       select: { tenantId: true, status: true },
     });
     if (!order) throw ApiError.notFound('Order');

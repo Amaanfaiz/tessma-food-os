@@ -75,8 +75,8 @@ export class DriverService {
       now: now.toISOString(),
       mine: mine.map((o) => ({
         ...toDelivery(o),
-        customerName: o.customerName,
-        customerPhone: o.customerPhone,
+        customerName: o.customerName ?? '',
+        customerPhone: o.customerPhone ?? '',
         note: o.deliveryNote,
         address: { line1: o.deliveryLine1 ?? '', line2: o.deliveryLine2, city: o.deliveryCity ?? '', postcode: o.deliveryPostcode ?? '' },
         lines: o.lines.map((l) => ({ name: l.productName, options: (l.modifiers as { name: string }[]).map((m) => m.name), quantity: l.quantity })),

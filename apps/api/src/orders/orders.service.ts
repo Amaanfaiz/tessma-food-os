@@ -6,11 +6,12 @@ import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
 import { arrival } from '../delivery/delivery-times.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { OrderStatus, PrepStatus } from '../generated/prisma/enums.js';
+import type { OrderChannel, OrderStatus, PaymentStatus, PrepStatus } from '../generated/prisma/enums.js';
 import { PaymentProvider } from '../payments/payment-provider.js';
+import { paymentMethod, tillProvider } from '../payments/till-payment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockOrder, setStatus } from './order-status.js';
-import { ORDER_VIEWS, type Accept, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange, type Undo } from './orders.schemas.js';
+import { ORDER_VIEWS, type Accept, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type Pay, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
   id: true,
@@ -24,7 +25,14 @@ const lineSelect = {
   brand: { select: { name: true } },
   station: { select: { id: true, name: true, isActive: true } },
 } as const satisfies Prisma.OrderLineSelect;
+const originSelect = { channel: true, tableLabel: true, payment: { select: { status: true } } } as const satisfies Prisma.OrderSelect;
+const toOrigin = ({ channel, tableLabel, payment }: { channel: OrderChannel; tableLabel: string | null; payment: { status: PaymentStatus } | null }) => ({
+  channel,
+  tableLabel,
+  unpaid: channel !== 'online' && payment?.status === 'pending',
+});
 const kitchenSelect = {
+  ...originSelect,
   id: true,
   status: true,
   collectionAt: true,
@@ -46,6 +54,7 @@ const toLine = (l: Prisma.OrderLineGetPayload<{ select: typeof lineSelect }>) =>
   prepStatus: l.prepStatus,
 });
 const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect }>): KitchenOrder => ({
+  ...toOrigin(o),
   id: o.id,
   reference: orderReference(o.id),
   status: o.status,
@@ -92,6 +101,7 @@ export class OrdersService {
       ...(cursor ? { cursor: { tenantId_id: { tenantId, id: cursor } }, skip: 1 } : {}),
       take: limit + 1,
       select: {
+        ...originSelect,
         id: true,
         status: true,
         customerName: true,
@@ -107,6 +117,7 @@ export class OrdersService {
     const page = rows.slice(0, limit);
     return {
       orders: page.map((o) => ({
+        ...toOrigin(o),
         id: o.id,
         reference: orderReference(o.id),
         status: o.status,
@@ -149,7 +160,7 @@ export class OrdersService {
         createdAt: true,
         location: { select: { name: true, timeZone: true } },
         cancelReason: true,
-        payment: { select: { status: true, refundedAt: true } },
+        payment: { select: { status: true, refundedAt: true, provider: true } },
         events: { select: { fromStatus: true, toStatus: true, createdAt: true, actor: { select: { name: true } } }, orderBy: { id: 'asc' } },
       },
     });
@@ -177,6 +188,7 @@ export class OrdersService {
       vatPence: o.vatPence,
       createdAt: o.createdAt.toISOString(),
       paymentStatus: o.payment?.status ?? null,
+      paymentMethod: o.payment && paymentMethod(o.payment.provider),
       cancellation: o.cancelReason && { reason: o.cancelReason, refunded: o.payment?.refundedAt != null },
       lines: o.lines.map((l) => ({
         ...toLine(l),
@@ -259,6 +271,27 @@ export class OrdersService {
     });
   }
 
+  /** Takes the money for an order that wasn't paid when it was placed (ADR 0022). */
+  async pay(auth: AuthContext, orderId: string, { method }: Pay): Promise<OrderDetail> {
+    await this.change(auth, orderId, async (tx, status) => {
+      const { tenantId, userId: actorUserId } = auth;
+      const key = { tenantId_orderId: { tenantId, orderId } };
+      const payment = await tx.payment.findUnique({ where: key, select: { status: true, provider: true, amountPence: true, order: { select: { channel: true } } } });
+      if (!payment || payment.order.channel === 'online') throw ApiError.conflict('This order is paid online.');
+      if (payment.status === 'succeeded') {
+        if (payment.provider === tillProvider(method)) return; // a double tap
+        throw ApiError.conflict('This order has already been paid.');
+      }
+      if (status === 'cancelled') throw ApiError.conflict('This order was cancelled.');
+      await tx.payment.update({ where: key, data: { status: 'succeeded', provider: tillProvider(method) } });
+      await this.audit.record(
+        { tenantId, actorUserId, action: 'order.paid', entityType: 'order', entityId: orderId, changes: { method, amountPence: payment.amountPence } },
+        tx,
+      );
+    });
+    return this.detail(auth, orderId);
+  }
+
   /** The customer has it. */
   complete(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
     return this.step(auth, orderId, 'completed', (isDelivery) => (isDelivery ? ['out_for_delivery', 'Send the order out first.'] : ['ready', 'The order isn’t ready yet.']));
@@ -299,7 +332,7 @@ export class OrdersService {
    * Cancels a paid order and gives all the money back (ADR 0017). The kitchen stops first; the refund
    * follows. If that fails the order stays cancelled, and cancelling again only retries the refund.
    */
-  async cancel(auth: AuthContext, orderId: string, { reason }: Cancel): Promise<OrderDetail> {
+  async cancel(auth: AuthContext, orderId: string, { reason, moneyReturned }: Cancel): Promise<OrderDetail> {
     const { tenantId, userId: actorUserId } = auth;
     await this.change(auth, orderId, async (tx, status, isDelivery) => {
       if (status === 'cancelled') return; // the first reason stays
@@ -308,21 +341,24 @@ export class OrdersService {
       await setStatus(tx, auth, orderId, status, 'cancelled', { cancelReason: reason });
       await this.audit.record({ tenantId, actorUserId, action: 'order.cancelled', entityType: 'order', entityId: orderId, changes: { reason } }, tx);
     });
-    await this.refund(auth, orderId);
+    await this.refund(auth, orderId, moneyReturned);
     return this.detail(auth, orderId);
   }
 
-  private async refund({ tenantId, userId: actorUserId }: AuthContext, orderId: string): Promise<void> {
+  private async refund({ tenantId, userId: actorUserId }: AuthContext, orderId: string, moneyReturned: boolean): Promise<void> {
     const payment = await this.prisma.payment.findFirst({
       where: { tenantId, orderId, status: 'succeeded', refundedAt: null, order: { status: 'cancelled' } },
-      select: { id: true, amountPence: true, providerReference: true },
+      select: { id: true, amountPence: true, providerReference: true, provider: true },
     });
     if (!payment) return; // declined, or refunded already
-    const { id, amountPence, providerReference } = payment;
+    const { id, amountPence, providerReference, provider } = payment;
+    const byStaff = paymentMethod(provider) !== 'online';
+    if (byStaff && !moneyReturned) return; // owed until someone says that they gave it back
     let reference: string;
     try {
-      if (!providerReference) throw new Error('Paid without a reference');
-      ({ reference } = await this.payments.refund({ idempotencyKey: orderId, chargeReference: providerReference, amountPence }));
+      if (byStaff) reference = 'by_staff';
+      else if (!providerReference) throw new Error('Paid without a reference');
+      else ({ reference } = await this.payments.refund({ idempotencyKey: orderId, chargeReference: providerReference, amountPence }));
     } catch (error) {
       this.logger.error(`Refund failed for order ${orderId}`, error instanceof Error ? error.stack : undefined);
       return; // still owed: the order's page says so and offers to try again
@@ -379,10 +415,11 @@ export class OrdersService {
 
   /** `rule`: the status it must come from, and what to say if it doesn't. */
   private step(auth: AuthContext, orderId: string, to: OrderStatus, rule: (isDelivery: boolean) => [from: OrderStatus, refusal: string]): Promise<KitchenOrder> {
-    return this.change(auth, orderId, async (tx, status, isDelivery) => {
+    return this.change(auth, orderId, async (tx, status, isDelivery, unpaid) => {
       const [from, refusal] = rule(isDelivery);
       if (PROGRESS.indexOf(status) >= PROGRESS.indexOf(to)) return; // already done
       if (status !== from) throw ApiError.conflict(status === 'cancelled' ? 'This order was cancelled.' : refusal);
+      if (to === 'completed' && unpaid) throw ApiError.conflict('This order hasn’t been paid. Take the money first.');
       await setStatus(tx, auth, orderId, from, to, to === 'out_for_delivery' ? { deliveryProblem: null } : {});
       await this.audit.record(
         { tenantId: auth.tenantId, actorUserId: auth.userId, action: `order.${to}`, entityType: 'order', entityId: orderId },
@@ -394,15 +431,15 @@ export class OrdersService {
   private change(
     auth: AuthContext,
     orderId: string,
-    work: (tx: Prisma.TransactionClient, status: OrderStatus, isDelivery: boolean) => Promise<void>,
+    work: (tx: Prisma.TransactionClient, status: OrderStatus, isDelivery: boolean, unpaid: boolean) => Promise<void>,
   ): Promise<KitchenOrder> {
     const { tenantId } = auth;
     return this.prisma.$transaction(async (tx) => {
       // Without this lock, two stations finishing at once would each see the other's dish unfinished.
       await lockOrder(tx, tenantId, orderId);
-      const order = await tx.order.findFirst({ where: { ...ownOrders(auth), id: orderId }, select: { status: true, fulfilment: true } });
+      const order = await tx.order.findFirst({ where: { ...ownOrders(auth), id: orderId }, select: { ...originSelect, status: true, fulfilment: true } });
       if (!order) throw ApiError.notFound('Order');
-      await work(tx, order.status, order.fulfilment === 'delivery');
+      await work(tx, order.status, order.fulfilment === 'delivery', toOrigin(order).unpaid);
       return toKitchenOrder(await tx.order.findFirstOrThrow({ where: { tenantId, id: orderId }, select: kitchenSelect }));
     });
   }

@@ -13,9 +13,22 @@ export type KitchenLine = {
   stationId: string | null;
   prepStatus: PrepStatus;
 };
+/** Where an order was taken, and whether it still has to be paid (ADR 0022). */
+export type OrderOrigin = {
+  channel: "online" | "counter" | "phone";
+  /** Eaten in, at this table. */
+  tableLabel: string | null;
+  /** Has to be paid before it is handed over. */
+  unpaid: boolean;
+};
+/** "Table 12", "Takeaway", "Phone order". Nothing for an online order: that is the usual kind. */
+export function originText({ channel, tableLabel }: Pick<OrderOrigin, "channel" | "tableLabel">): string | null {
+  if (tableLabel) return `Table ${tableLabel}`;
+  return { online: null, counter: "Takeaway", phone: "Phone order" }[channel];
+}
 /** Why a driver brought an order back. */
 export type DeliveryProblem = "nobody_home" | "wrong_address" | "refused" | "other";
-export type KitchenOrder = {
+export type KitchenOrder = OrderOrigin & {
   id: string;
   reference: string;
   status: OrderStatus;
@@ -43,13 +56,14 @@ export type KitchenBoard = {
   /** Cancelled a moment ago while someone may be cooking it. */
   cancelled: { id: string; reference: string }[];
 };
-export type OrderSummary = {
+export type OrderSummary = OrderOrigin & {
   id: string;
   reference: string;
   status: OrderStatus;
   locationName: string;
   timeZone: string;
-  customerName: string;
+  /** null = a counter order without a name. */
+  customerName: string | null;
   brandNames: string[];
   itemCount: number;
   totalPence: number;
@@ -60,7 +74,7 @@ export type OrderSummary = {
 };
 export type OrderPage = { orders: OrderSummary[]; nextCursor: string | null };
 export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "delivery"> & {
-  customerPhone: string;
+  customerPhone: string | null;
   delivery: (Arrival & { line1: string; line2: string | null; city: string; postcode: string; note: string | null; feePence: number }) | null;
   subtotalPence: number;
   discount: OrderDiscount | null;
@@ -68,6 +82,8 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   rewardsPence: number;
   vatPence: number;
   paymentStatus: "pending" | "succeeded" | "failed" | null;
+  /** null = not paid yet. */
+  paymentMethod: "online" | "cash" | "card" | null;
   cancellation: Cancellation | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
   allergies: string | null;

@@ -33,10 +33,10 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `tax_rates` | The VAT rates the business uses ("Standard rate" 2000 = 20%). Products point at one. |
 | `categories`, `products` | A brand's menu. Price in pence, a tax rate, confirmed allergens, available on/off. |
 | `modifier_groups`, `modifiers`, `product_modifier_groups` | Option groups such as size and extras, with min/max choices and extra cost in pence. |
-| `orders` | One customer order at one location, with a name, phone, the time it must be ready, totals and an idempotency key. A delivery also has its address, arrival times and fee ([ADR 0019](../decisions/0019-delivery-at-checkout.md)), and its driver ([ADR 0020](../decisions/0020-drivers.md)). Notes and allergies: [ADR 0021](../decisions/0021-customer-notes-and-allergies.md). |
+| `orders` | One customer order at one location, with a name, phone, the time it must be ready, totals and an idempotency key. A delivery also has its address, arrival times and fee ([ADR 0019](../decisions/0019-delivery-at-checkout.md)), and its driver ([ADR 0020](../decisions/0020-drivers.md)). Notes and allergies: [ADR 0021](../decisions/0021-customer-notes-and-allergies.md). `channel` and `table_label` say where it was taken ([ADR 0022](../decisions/0022-till.md)). |
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
-| `payments` | The payment of an order: provider, its reference, amount, status, and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). Never card details. |
+| `payments` | The payment of an order: provider, its reference, amount, status, and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). For the till the provider is `till_cash`, `till_card` or `till` (not paid yet). Never card details. |
 | `order_feedback` | A customer's rating of a collected order, and who dealt with it. One per order ([ADR 0013](../decisions/0013-customer-feedback.md)). |
 | `discounts` | A code customers type to pay less: percentage or amount, dates, minimum spend, number of uses. Orders and their lines keep a copy of what it took off ([ADR 0012](../decisions/0012-discount-codes.md)). |
 | `catering_enquiries` | A customer asking for catering: the event, their contact details and a status. Not an order ([ADR 0011](../decisions/0011-catering-enquiries.md)). |

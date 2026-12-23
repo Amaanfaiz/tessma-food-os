@@ -6,7 +6,7 @@ import { CancelOrder } from "./CancelOrder";
 const { cancel } = vi.hoisted(() => ({ cancel: vi.fn() }));
 vi.mock("@/app/staff/order-actions", () => ({ cancelOrderAction: cancel }));
 
-const order = { id: "o1", status: "accepted", totalPence: 1095, customerPhone: "07700900123", cancellation: null } as const;
+const order = { id: "o1", status: "accepted", totalPence: 1095, customerPhone: "07700900123", cancellation: null, paymentMethod: "online" } as const;
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
 
 describe("CancelOrder", () => {
@@ -40,6 +40,18 @@ describe("CancelOrder", () => {
     expect(screen.getByRole("button", { name: "Try the refund again" })).toBeTruthy();
     rerender(<CancelOrder {...order} status="cancelled" cancellation={{ reason: "sold_out", refunded: true }} />);
     expect(screen.getByRole("status").textContent).toContain("£10.95 refunded (simulated).");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("till money is given back by hand, and confirmed", async () => {
+    cancel.mockResolvedValue({ status: "saved", attempt: 1 });
+    const cancelled = { ...order, status: "cancelled", customerPhone: null, paymentMethod: "cash" } as const;
+    const { rerender } = render(<CancelOrder {...cancelled} cancellation={{ reason: "sold_out", refunded: false }} />);
+    expect(screen.getByText("Give the customer £10.95 back in cash.")).toBeTruthy();
+    await press("£10.95 given back");
+    await waitFor(() => expect((cancel.mock.calls[0][2] as FormData).get("moneyReturned")).toBe("yes"));
+    rerender(<CancelOrder {...cancelled} paymentMethod={null} cancellation={{ reason: "sold_out", refunded: false }} />);
+    expect(screen.getByText(/Nothing was paid/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 

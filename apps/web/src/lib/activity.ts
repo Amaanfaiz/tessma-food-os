@@ -53,6 +53,8 @@ const ACTIONS: Record<string, string> = {
   "loyalty.updated": "Changed the loyalty rules",
   "catering_enquiry.updated": "Updated catering enquiry",
   "feedback.handled": "Dealt with the feedback on order",
+  "order.taken": "Took order",
+  "order.paid": "Took the money for order",
   "order.accepted": "Accepted order",
   "order.cancelled": "Cancelled order",
   "order.refunded": "Refunded order",
@@ -106,6 +108,8 @@ const LABELS: Record<string, string> = {
   nthOrderPercent: "Percent off for regulars",
   lineIds: "Dishes",
   allergiesRead: "Allergy read",
+  amountPence: "Amount",
+  totalPence: "Total",
   lines: "Dishes",
 };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
