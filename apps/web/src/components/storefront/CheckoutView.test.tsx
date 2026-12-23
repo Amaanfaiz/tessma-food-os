@@ -67,6 +67,67 @@ describe("CheckoutView", () => {
     expect(placeOrder.mock.calls[0][1]).toMatchObject({ usePoints: true, expectedTotalPence: 245, name: "Sam" });
   });
 
+  describe("delivery", () => {
+    const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
+    const quote = { postcode: "WA14 1AB", feePence: 199, travelMinutes: 10, windowMinutes: 15, problem: null as string | null };
+    const answerWith = (delivery: typeof quote) =>
+      priceBasket.mockImplementation(async (_slug: string, _lines: object[], _code: string, _points: boolean, postcode: string) => ({
+        ok: true,
+        basket: {
+          lines: [line], subtotalPence: 295, discount: null, discountPence: 0, offer: null, points: null, pointsToEarn: 0, vatPence: 49,
+          delivery: postcode ? delivery : null, totalPence: 295 + (postcode ? delivery.feePence : 0), canCheckout: !(postcode && delivery.problem),
+        },
+      }));
+    const showDelivery = async () => {
+      render(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={SLOTS} delivery="on" customer={null} />);
+      await userEvent.click(await screen.findByRole("radio", { name: "Deliver it to me" }));
+    };
+
+    it("asks for a postcode first, then adds the fee and shows when it arrives", async () => {
+      answerWith(quote);
+      placeOrder.mockResolvedValue({ ok: true, orderId: "o1" });
+      await showDelivery();
+      expect(screen.queryByLabelText("Delivery time")).toBeNull();
+      await submit();
+      expect(screen.getByText("Enter a whole UK postcode, like WA14 1AB.")).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByLabelText("Postcode"));
+      expect(placeOrder).not.toHaveBeenCalled();
+
+      await userEvent.type(screen.getByLabelText("Postcode"), "wa14 1ab");
+      expect(await screen.findByText("£1.99 delivery to WA14 1AB.")).toBeTruthy();
+      expect(screen.getByLabelText("Delivery time").textContent).toBe("Tuesday 15 December, 16:10–16:25");
+      expect(priceBasket.mock.calls.filter(([, , , , postcode]) => postcode)).toHaveLength(1); // not for every letter
+      await userEvent.type(screen.getByLabelText("Address"), "2 Example Road");
+      await userEvent.type(screen.getByLabelText("Town or city"), "Testville");
+      await userEvent.click(screen.getByRole("button", { name: "Place order · £4.94" }));
+      expect(placeOrder.mock.calls[0][1]).toMatchObject({
+        collectionAt: SLOTS.days[0].slots[0], expectedTotalPence: 494, delivery: { line1: "2 Example Road", line2: "", city: "Testville", postcode: "wa14 1ab" },
+      });
+    });
+
+    it("says why it can’t be delivered, and collecting still works", async () => {
+      answerWith({ ...quote, feePence: 0, problem: "Sorry, we don’t deliver to M3 3AA." });
+      placeOrder.mockResolvedValue({ ok: true, orderId: "o1" });
+      await showDelivery();
+      await userEvent.type(screen.getByLabelText("Postcode"), "M3 3AA");
+      expect((await screen.findAllByText("Sorry, we don’t deliver to M3 3AA.")).length).toBeGreaterThan(0);
+      expect(screen.getByRole("button", { name: /Place order/ }).hasAttribute("disabled")).toBe(true);
+      await userEvent.click(screen.getByRole("radio", { name: "I’ll collect it" }));
+      await submit();
+      expect(placeOrder.mock.calls[0][1]).toMatchObject({ delivery: undefined, expectedTotalPence: 295 });
+    });
+
+    it("isn’t offered where a kitchen doesn’t deliver, or while it is paused", async () => {
+      for (const delivery of ["none", "paused"] as const) {
+        const { unmount } = render(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={SLOTS} delivery={delivery} customer={null} />);
+        await screen.findByLabelText("Name");
+        expect(screen.queryByRole("radio", { name: "Deliver it to me" })).toBeNull();
+        expect(screen.queryByText("Delivery is paused right now.") !== null).toBe(delivery === "paused");
+        unmount();
+      }
+    });
+  });
+
   it("repeats the same key after a lost connection, then clears the basket (AC-04)", async () => {
     placeOrder.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({ ok: true, orderId: "o1" });
     show();

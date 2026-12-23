@@ -1,8 +1,10 @@
 import { formatPence } from "@/lib/money";
 
-/** The lines above a total that something made lower: a code, a loyalty offer, points. Nothing taken off = nothing shown. */
-export function DiscountLines({ subtotalPence, taken }: { subtotalPence: number; taken: { label: string; amountPence: number }[] }) {
-  if (taken.length === 0) return null;
+type Props = { subtotalPence: number; taken: { label: string; amountPence: number }[]; /** null = collected. */ deliveryPence?: number | null };
+
+/** The lines between the dishes and the total: what a code, an offer or points took off, and the delivery fee. None = nothing shown. */
+export function DiscountLines({ subtotalPence, taken, deliveryPence = null }: Props) {
+  if (taken.length === 0 && deliveryPence === null) return null;
   return (
     <>
       <p className="flex justify-between gap-3 text-ink">
@@ -14,6 +16,11 @@ export function DiscountLines({ subtotalPence, taken }: { subtotalPence: number;
           <span className="tabular-nums">−{formatPence(amountPence)}</span>
         </p>
       ))}
+      {deliveryPence !== null && (
+        <p className="flex justify-between gap-3 text-ink">
+          Delivery <span className="tabular-nums">{deliveryPence === 0 ? "Free" : formatPence(deliveryPence)}</span>
+        </p>
+      )}
     </>
   );
 }

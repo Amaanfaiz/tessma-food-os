@@ -6,15 +6,16 @@ import type { FormState } from "@/lib/forms";
 import type { KitchenOrder, OrderDetail, Undo } from "@/lib/order-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
-export type OrderStep = { step: "accept" } | { step: "complete" } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
+export type OrderStep = { step: "accept" } | { step: "send_out" } | { step: "complete" } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
 /** `refused`: the order has moved on, so asking again won't help. */
 export type OrderStepResult = { ok: true; order: KitchenOrder } | { ok: false; message: string; refused?: boolean };
 
 /** Moves an order along. Any signed-in role may; the API checks the order's state and tenant (ADR 0006). */
 export async function orderStepAction(orderId: string, change: OrderStep): Promise<OrderStepResult> {
   const token = await tokenOrSignIn();
-  if (change.step !== "accept" && change.step !== "complete" && change.step !== "prep") return { ok: false, message: "Unknown step." };
-  return send(token, orderId, change.step, change.step === "prep" ? { lineIds: change.lineIds, to: change.to } : undefined);
+  const path = { accept: "accept", prep: "prep", send_out: "send-out", complete: "complete" }[change.step];
+  if (!path) return { ok: false, message: "Unknown step." };
+  return send(token, orderId, path, change.step === "prep" ? { lineIds: change.lineIds, to: change.to } : undefined);
 }
 
 /** Takes back a wrong tap. The API refuses if the order has moved on since. */

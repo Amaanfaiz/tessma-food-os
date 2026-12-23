@@ -12,7 +12,7 @@ import { CANCEL_REASONS, canCancel, type OrderDetail } from "@/lib/order-types";
 
 type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation">;
 
-/** Cancelling an order, and how that went. Nothing for an order that was collected or never paid. */
+/** Cancelling an order, and how that went. Nothing for an order that was handed over or never paid. */
 export function CancelOrder({ id, status, totalPence, customerPhone, cancellation }: Props) {
   const [state, action, pending] = useActionState(cancelOrderAction.bind(null, id), initialFormState);
   const [open, setOpen] = useState(false);

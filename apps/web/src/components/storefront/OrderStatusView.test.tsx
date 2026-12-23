@@ -41,6 +41,19 @@ describe("OrderStatusView", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/order/town/orders/order-1/status");
   });
 
+  it("a delivery goes on its way before it is there", async () => {
+    fetchMock.mockResolvedValueOnce(answer("out_for_delivery")).mockResolvedValueOnce(answer("completed"));
+    render(<OrderStatusView locationSlug="town" orderId="order-1" initial="ready" isDelivery pointsEarned={10} />);
+    expect(title()).toBe("Ready for the driver");
+    expect(screen.getByText("You’ll earn 10 points when it arrives.")).toBeTruthy();
+    await wait();
+    expect(title()).toBe("On its way");
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent).at(-1)).toBe("On its way");
+    await wait();
+    expect(title()).toBe("Delivered");
+    expect(screen.queryByText("Ready to collect")).toBeNull();
+  });
+
   it("asks less often once collected, and notices when the kitchen takes that back", async () => {
     fetchMock.mockResolvedValueOnce(answer("completed")).mockResolvedValueOnce(answer("ready"));
     show("ready");

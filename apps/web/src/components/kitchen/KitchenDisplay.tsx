@@ -10,13 +10,13 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
 import { ringNewOrder, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
-import { STATUS_LABEL, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
+import { statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
 import { useKitchenBoard } from "@/lib/use-kitchen-board";
 
 type LastTap = { orderId: string; text: string; undo: Undo };
 /** What a tap did, and how to take it back. */
 function lastTap(order: KitchenOrder, change: OrderStep): LastTap {
-  const did = change.step === "accept" ? "accepted" : change.step === "complete" ? "collected" : change.to === "ready" ? "ready" : "started";
+  const did = change.step === "prep" ? (change.to === "ready" ? "ready" : "started") : { accept: "accepted", send_out: "sent out", complete: order.isDelivery ? "delivered" : "collected" }[change.step];
   return {
     orderId: order.id,
     text: `Order ${order.reference}: ${did}`,
@@ -36,7 +36,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
   const { location, now } = board;
   const tabs = stationTabs(board);
   const view = tickets(board.orders, station);
-  const empty = view.fresh.length + view.cooking.length + view.ready.length === 0;
+  const empty = Object.values(view).every((list) => list.length === 0);
   const unassigned = tabs.find((t) => t.key === NO_STATION);
 
   // Rings for orders this screen hasn't had before, if there is something in them for this station.
@@ -150,7 +150,9 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
       {empty && <EmptyState title="Nothing to cook right now">New orders appear here by themselves.</EmptyState>}
       {section("New", view.fresh)}
       {section("Cooking", view.cooking)}
-      {section("Ready to collect", view.ready)}
+      {section("Ready to collect", view.collect)}
+      {section("Ready for the driver", view.send)}
+      {section("Out for delivery", view.out)}
 
       {/* At the bottom, so it never moves the orders under someone's finger. Always there, so changes are announced. */}
       <div role="status" className="sticky bottom-2 z-10">
@@ -183,7 +185,8 @@ function TicketCard({
   onStep: (change: OrderStep) => void;
 }) {
   const day = slotDay(order.collectionAt, timeZone);
-  const late = order.collectionAt < now && order.status !== "ready"; // both ISO UTC, so text order is time order
+  const status = statusLabel(order.status, order.isDelivery);
+  const late = order.collectionAt < now && order.status !== "ready" && order.status !== "out_for_delivery"; // both ISO UTC, so text order is time order
   const ids = (...states: PrepStatus[]) => lines.filter((l) => states.includes(l.prepStatus)).map((l) => l.id);
   const button = (label: string, change: OrderStep, variant: "primary" | "secondary" = "primary") => (
     <Button size="lg" fullWidth variant={variant} loading={busy} loadingLabel="Saving…" disabled={disabled} aria-label={`${label}: order ${order.reference}`} onClick={() => onStep(change)}>
@@ -198,9 +201,10 @@ function TicketCard({
           <p className="text-lg font-semibold text-ink">
             {slotTime(order.collectionAt, timeZone)}
             {day !== slotDay(now, timeZone) && <span className="font-normal"> {day}</span>}
+            {order.isDelivery && " · Delivery"}
           </p>
         </div>
-        {late ? <Badge tone="danger">Late</Badge> : <Badge tone={STATUS_LABEL[order.status].tone}>{STATUS_LABEL[order.status].label}</Badge>}
+        {late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
       </header>
       <ul className="flex flex-1 flex-col gap-2">
         {lines.map((line) => (
@@ -223,7 +227,8 @@ function TicketCard({
           {ids("waiting", "preparing").length > 0 && button("Ready", { step: "prep", lineIds: ids("waiting", "preparing"), to: "ready" })}
         </div>
       )}
-      {order.status === "ready" && button("Collected", { step: "complete" })}
+      {order.status === "ready" && (order.isDelivery ? button("Sent out", { step: "send_out" }) : button("Collected", { step: "complete" }))}
+      {order.status === "out_for_delivery" && button("Delivered", { step: "complete" })}
       <Link href={`/staff/orders/${order.id}`} className="inline-flex min-h-11 items-center self-center font-semibold text-ink underline">
         Details or cancel<span className="sr-only">: order {order.reference}</span>
       </Link>

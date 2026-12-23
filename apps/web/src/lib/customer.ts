@@ -1,4 +1,4 @@
-import type { OrderStatus } from "./storefront-types";
+import type { Arrival, OrderStatus } from "./storefront-types";
 
 /** A customer's own account, as the API returns it (no server-only code: the forms use these too). */
 export type Customer = {
@@ -15,10 +15,12 @@ export type CustomerOrders = {
     reference: string;
     status: OrderStatus;
     collectionAt: string;
+    /** null = collected. */
+    delivery: Arrival | null;
     location: { slug: string; name: string; timeZone: string };
     lines: { name: string; quantity: number }[];
     totalPence: number;
-    /** Theirs once the order is collected. */
+    /** Theirs once they have the order. */
     pointsEarned: number;
     pointsUsed: number;
   }[];

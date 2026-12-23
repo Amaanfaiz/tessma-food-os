@@ -1,5 +1,5 @@
 import { formatPence, parsePounds, penceToInput } from "./money";
-import type { DeliveryAnswer } from "./storefront-types";
+import type { Arrival, DeliveryAnswer, DeliveryQuote } from "./storefront-types";
 
 export type DeliveryAreaInput = {
   name: string;
@@ -43,6 +43,17 @@ export const timeText = ({ minMinutes, maxMinutes }: Pick<Terms, "minMinutes" | 
   minMinutes === maxMinutes ? `about ${minMinutes} minutes` : `${minMinutes}–${maxMinutes} minutes`;
 /** "£1.99 delivery · from £12.00 · 30–45 minutes" */
 export const termsText = (t: Terms) => [feeText(t), t.minOrderPence > 0 && `from ${formatPence(t.minOrderPence)}`, timeText(t)].filter(Boolean).join(" · ");
+
+/** Looks like a whole UK postcode, so it is worth asking the server about it. */
+export const isWholePostcode = (text: string) => /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(tidy(text));
+/** The same postcode however it is typed. */
+export const tidy = (text: string) => text.toUpperCase().replace(/\s/g, "");
+
+/** When a delivery arrives if the kitchen has it ready at `readyAt`. An estimate to show: the server decides. */
+export function arrivalAfter(readyAt: string, { travelMinutes, windowMinutes }: DeliveryQuote): Arrival {
+  const from = Date.parse(readyAt) + travelMinutes * 60_000;
+  return { from: new Date(from).toISOString(), until: new Date(from + windowMinutes * 60_000).toISOString() };
+}
 
 /** What to tell a customer about their postcode. */
 export function answerText(a: DeliveryAnswer): { title: string; text: string } {

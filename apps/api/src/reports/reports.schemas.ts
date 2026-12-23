@@ -17,6 +17,8 @@ export interface SalesTotals {
   vatPence: number;
   /** What discount codes, loyalty offers and points took off. Already left out of salesPence. */
   discountPence: number;
+  /** Delivery fees. Part of salesPence, but of no brand or dish. */
+  deliveryPence: number;
 }
 export interface SalesReport {
   /** First and last day, YYYY-MM-DD on the kitchen's calendar. The last one is today. */

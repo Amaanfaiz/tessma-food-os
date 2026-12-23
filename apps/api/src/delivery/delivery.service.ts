@@ -83,17 +83,24 @@ export class DeliveryService {
     });
   }
 
-  /** Does this kitchen deliver to a (tidy) postcode? The most exact match decides: "WA14 1" before "WA14". */
   async check(tenantSlug: string, locationSlug: string, postcode: string): Promise<DeliveryAnswer> {
     const location = await this.prisma.location.findFirst({
       where: { slug: locationSlug, isActive: true, tenant: { slug: tenantSlug } },
-      select: { id: true, tenantId: true, deliveryPaused: true, _count: { select: { deliveryAreas: true } } },
+      select: { id: true, tenantId: true },
     });
     if (!location) throw ApiError.notFound('Kitchen');
+    return this.answer(location.tenantId, location.id, postcode);
+  }
+
+  /** Does this kitchen deliver to a (tidy) postcode? The most exact match decides: "WA14 1" before "WA14". */
+  async answer(tenantId: string, locationId: string, postcode: string, db: Prisma.TransactionClient = this.prisma): Promise<DeliveryAnswer> {
+    const location = await db.location.findFirstOrThrow({
+      where: { tenantId, id: locationId },
+      select: { deliveryPaused: true, _count: { select: { deliveryAreas: true } } },
+    });
     if (location._count.deliveryAreas === 0) return { postcode, delivers: false, reason: 'no_delivery' };
-    const { tenantId, id: locationId } = location;
     const [sector, district] = codesFor(postcode);
-    const found = await this.prisma.deliveryPostcode.findMany({
+    const found = await db.deliveryPostcode.findMany({
       where: { tenantId, locationId, code: { in: [sector, district] } },
       select: { code: true, area: { select: terms } },
     });

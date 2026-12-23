@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ukPostcode } from '../delivery/delivery.schemas.js';
 import { basketSchema } from '../storefront/storefront.schemas.js';
 import { TEST_TOKENS } from '../payments/payment-provider.js';
 
@@ -16,7 +17,17 @@ export const checkoutSchema = basketSchema.extend({
     name: customerName,
     phone: ukPhone,
   }),
-  collectionAt: z.iso.datetime('Choose a collection time.'),
+  /** Left out = collected. */
+  delivery: z
+    .strictObject({
+      line1: z.string().trim().min(1, 'Enter your address.').max(120, 'Use 120 characters or fewer.'),
+      line2: z.string().trim().max(120, 'Use 120 characters or fewer.').default(''),
+      city: z.string().trim().min(1, 'Enter your town or city.').max(80, 'Use 80 characters or fewer.'),
+      postcode: ukPostcode,
+    })
+    .optional(),
+  /** When the kitchen should have it ready. A delivery arrives after that (ADR 0019). */
+  collectionAt: z.iso.datetime('Choose a time.'),
   /** The total the customer saw. If it is no longer right, nothing is ordered or charged. */
   expectedTotalPence: z.int().min(0),
   paymentToken: z.enum(TEST_TOKENS, 'Choose a test payment.'),

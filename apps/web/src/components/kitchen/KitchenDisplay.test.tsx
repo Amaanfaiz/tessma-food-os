@@ -12,6 +12,7 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   reference,
   status: "placed",
   collectionAt: "2026-12-15T13:00:00.000Z",
+  isDelivery: false,
   lines: [{ id: `${reference}-1`, name: "Fries", brandName: "B", options: [], quantity: 1, stationId: "fryer", prepStatus: "waiting" }],
   ...over,
 });
@@ -101,6 +102,25 @@ describe("KitchenDisplay", () => {
       await tap(/^Undo/);
       expect(undo).toHaveBeenCalledWith("AAA111", { step: "complete" });
       expect(screen.getAllByRole("article").map((a) => a.getAttribute("aria-label"))).toEqual(["Order AAA111", "Order BBB222"]);
+    });
+
+    it("a delivery is sent out, then delivered, and either can be taken back", async () => {
+      const ready = order("AAA111", { status: "ready", isDelivery: true });
+      const out = { ...ready, status: "out_for_delivery" as const };
+      step.mockResolvedValueOnce({ ok: true, order: out }).mockResolvedValueOnce({ ok: true, order: { ...ready, status: "completed" } });
+      undo.mockResolvedValueOnce({ ok: true, order: out });
+      render(<KitchenDisplay initial={board(ready)} station="all" />);
+      expect(screen.getByRole("region", { name: "Ready for the driver" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Collected/ })).toBeNull();
+      await tap("Sent out: order AAA111");
+      expect(step).toHaveBeenLastCalledWith("AAA111", { step: "send_out" });
+      expect(screen.getByRole("region", { name: "Out for delivery" })).toBeTruthy();
+      expect(screen.getByText("Order AAA111: sent out")).toBeTruthy();
+      await tap("Delivered: order AAA111");
+      expect(screen.queryByText("AAA111")).toBeNull();
+      await tap("Undo. Order AAA111: delivered");
+      expect(undo).toHaveBeenCalledWith("AAA111", { step: "complete" });
+      expect(screen.getByRole("region", { name: "Out for delivery" })).toBeTruthy();
     });
 
     it("stays after a lost connection, and goes when the order has moved on", async () => {

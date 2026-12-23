@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { CancelReason, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 
-/** open = the kitchen still has work; closed = collected or cancelled; unpaid = payment never finished. */
+/** open = not handed over yet; closed = handed over or cancelled; unpaid = payment never finished. */
 export const ORDER_VIEWS = {
-  open: ['placed', 'accepted', 'preparing', 'ready'],
+  open: ['placed', 'accepted', 'preparing', 'ready', 'out_for_delivery'],
   closed: ['completed', 'cancelled'],
   unpaid: ['pending_payment'],
 } as const satisfies Record<string, OrderStatus[]>;
@@ -26,6 +26,7 @@ export const prepSchema = z.strictObject({
  */
 export const undoSchema = z.discriminatedUnion('step', [
   z.strictObject({ step: z.literal('accept') }),
+  z.strictObject({ step: z.literal('send_out') }),
   z.strictObject({ step: z.literal('complete') }),
   z.strictObject({
     step: z.literal('prep'),
@@ -56,6 +57,8 @@ export interface OrderSummary {
   itemCount: number;
   totalPence: number;
   collectionAt: string;
+  /** null = collected. */
+  delivery: { from: string; until: string } | null;
   createdAt: string;
 }
 export interface KitchenLine {
@@ -68,12 +71,14 @@ export interface KitchenLine {
   stationId: string | null;
   prepStatus: PrepStatus;
 }
-/** For a screen on the kitchen wall: no customer name or phone. */
+/** For a screen on the kitchen wall: no customer name, phone or address. */
 export interface KitchenOrder {
   id: string;
   reference: string;
   status: OrderStatus;
+  /** When it must be ready. */
   collectionAt: string;
+  isDelivery: boolean;
   lines: KitchenLine[];
 }
 export interface KitchenBoard {
@@ -85,8 +90,9 @@ export interface KitchenBoard {
   /** Cancelled a moment ago while someone may be cooking it: it must not just vanish from the screen. */
   cancelled: { id: string; reference: string }[];
 }
-export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCount'> {
+export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCount' | 'delivery'> {
   customerPhone: string;
+  delivery: { from: string; until: string; line1: string; line2: string | null; city: string; postcode: string; feePence: number } | null;
   /** Before the discount. */
   subtotalPence: number;
   discount: { code: string; amountPence: number } | null;

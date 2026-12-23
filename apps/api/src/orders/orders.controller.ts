@@ -63,6 +63,13 @@ export class OrdersController {
     return { data: await this.orders.prep(auth, orderId, body) };
   }
 
+  /** A driver took it. Delivery orders only. */
+  @HttpCode(200)
+  @Post('orders/:orderId/send-out')
+  async sendOut(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {
+    return { data: await this.orders.sendOut(auth, orderId) };
+  }
+
   @HttpCode(200)
   @Post('orders/:orderId/complete')
   async complete(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {

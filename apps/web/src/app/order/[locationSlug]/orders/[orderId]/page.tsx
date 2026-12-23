@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
-import { slotDay, slotTime } from "@/lib/collection-text";
+import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { formatPence } from "@/lib/money";
 import { CANCELLED_TEXT } from "@/lib/order-status-text";
 import { takenOffOrder } from "@/lib/loyalty";
@@ -30,7 +30,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
   const { locationSlug, orderId } = await params;
   const order = await getCustomerOrder(orderId);
   if (!order || order.location.slug !== locationSlug) notFound();
-  const { location } = order;
+  const { location, delivery } = order;
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <OrderStatusView
@@ -38,6 +38,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         locationSlug={location.slug}
         orderId={order.id}
         initial={order.status}
+        isDelivery={delivery !== null}
         pointsEarned={order.pointsEarned}
         feedback={<FeedbackForm orderId={order.id} sent={order.feedbackSent} />}
       >
@@ -55,17 +56,31 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         ) : (
           <Card className="flex flex-col gap-4 p-6 group-data-ready/order:border-2 group-data-ready/order:border-success-700">
             <div>
-              <p className="font-semibold text-ink-muted">Say this code when you collect</p>
+              <p className="font-semibold text-ink-muted">{delivery ? "Your order code" : "Say this code when you collect"}</p>
               {/* The plain font, not the serif: this is read out loud at the counter. */}
               <p className="pt-1 text-[2.5rem] leading-none font-bold tracking-widest text-ink tabular-nums">{order.reference}</p>
             </div>
             <div className="flex flex-col gap-1 border-t border-border pt-4">
-              <p className="font-semibold text-ink">
-                Collect at {slotTime(order.collectionAt, location.timeZone)}, {slotDay(order.collectionAt, location.timeZone)}
-              </p>
-              <p className="text-sm text-ink-muted">
-                {location.name}, {location.addressLine1}, {location.city} {location.postcode}
-              </p>
+              {delivery ? (
+                <>
+                  <p className="font-semibold text-ink">
+                    Arrives {arrivalTime(delivery, location.timeZone)}, {slotDay(delivery.from, location.timeZone)}
+                  </p>
+                  {/* Not the whole address: anyone with the link can open this page. */}
+                  <p className="text-sm text-ink-muted">
+                    From {location.name} to your address in {delivery.postcode}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold text-ink">
+                    Collect at {slotTime(order.collectionAt, location.timeZone)}, {slotDay(order.collectionAt, location.timeZone)}
+                  </p>
+                  <p className="text-sm text-ink-muted">
+                    {location.name}, {location.addressLine1}, {location.city} {location.postcode}
+                  </p>
+                </>
+              )}
             </div>
           </Card>
         )}
@@ -84,7 +99,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
             </li>
           ))}
         </ul>
-        <DiscountLines subtotalPence={order.subtotalPence} taken={takenOffOrder(order)} />
+        <DiscountLines subtotalPence={order.subtotalPence} taken={takenOffOrder(order)} deliveryPence={delivery?.feePence} />
         <p className="flex items-baseline justify-between gap-4 font-heading text-lg font-semibold text-ink">
           Total <Price pence={order.totalPence} weight="bold" className="text-xl" />
         </p>

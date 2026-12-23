@@ -51,7 +51,8 @@ Always this shape, whatever went wrong:
 | 404 | `not_found` | Unknown route, or a record that doesn't exist **for this tenant** |
 | 409 | `conflict` | A unique value is already used (e.g. a brand slug), or a checkout key is in use for different details |
 | 409 | `basket_changed` | Checkout: the total or an item changed since the customer saw it |
-| 409 | `slot_unavailable` | Checkout: the collection time is no longer offered |
+| 409 | `slot_unavailable` | Checkout: the time is no longer offered |
+| 409 | `delivery_unavailable` | Checkout: we can't deliver this there now; the message says why |
 | 409 | `already_ordered` | Checkout: this key already placed a different order (`details` has its `orderId`) |
 | 402 | `payment_failed` | Checkout: the payment was declined; nothing was ordered |
 | 429 | `too_many_attempts` | 5 failed sign-ins for one email, or 5 wrong current passwords, in 15 minutes |
@@ -140,12 +141,12 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   (open: soonest collection first; the others: newest first), `GET /v1/orders/:orderId`.
 - Kitchen: `GET /v1/locations/:locationId/kitchen-board` (no personal data);
   `POST /v1/orders/:orderId/accept`, `.../prep` with `{ lineIds, to: "preparing" | "ready" }`,
-  `.../complete`. They answer 200 with the order, also when the step was already done; a step that
+  `.../send-out` (deliveries only, before `complete`), `.../complete`. They answer 200 with the order, also when the step was already done; a step that
   isn't allowed yet is a 409 `conflict`.
 - Cancel ([ADR 0017](../decisions/0017-cancelling-orders.md)): `POST /v1/orders/:orderId/cancel` with `{ reason }` (`sold_out`,
   `too_busy`, `kitchen_closed`, `customer_asked`, `other`) → the order, with `cancellation: { reason, refunded }`. `refunded: false` =
-  the refund failed; sending it again retries only that. Already collected or not paid yet → 409.
-- Undo: `POST /v1/orders/:orderId/undo` with `{ step: "accept" }`, `{ step: "complete" }` or
+  the refund failed; sending it again retries only that. Already handed over or not paid yet → 409.
+- Undo: `POST /v1/orders/:orderId/undo` with `{ step: "accept" }`, `{ step: "send_out" }`, `{ step: "complete" }` or
   `{ step: "prep", from: "preparing" | "ready", lines: [{ id, to: "waiting" | "preparing" }] }`. Already
   undone → 200; the order has moved on → 409. In an order's `history`, `undone: true` marks a step back.
 
@@ -155,6 +156,10 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   `{ name, postcodes: ["WA14", "WA14 9"], feePence, minOrderPence, minMinutes, maxMinutes }`.
 - Public: `POST /v1/storefront/:tenantSlug/locations/:locationSlug/delivery-check` with `{ postcode }` → `delivers: true` with the
   terms, or `delivers: false` with a `reason` (`outside`, `paused`, `no_delivery`).
+- Ordering ([ADR 0019](../decisions/0019-delivery-at-checkout.md)): the basket takes `delivery: { postcode }`, the checkout
+  `delivery: { line1, line2, city, postcode }`; left out = collected. A priced basket answers with `delivery: { postcode, feePence,
+  travelMinutes, windowMinutes, problem }`, and its total includes the fee. `collectionAt` is when the kitchen must have it ready.
+  Orders have `delivery: { from, until, … }` or null. Only `GET /v1/orders/:orderId` has the address.
 
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown

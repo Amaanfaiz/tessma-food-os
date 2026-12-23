@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { placeOrderAction, type CheckoutResult } from "@/app/order/actions";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { cx } from "@/components/ui/cx";
 import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
@@ -15,18 +16,20 @@ import { BackLink } from "./BackLink";
 import { EmptyCard } from "./EmptyCard";
 import { useBasket } from "@/lib/basket-store";
 import { checkoutKey, forgetCheckoutKey, isSettled } from "@/lib/checkout-key";
-import { slotDay, slotTime } from "@/lib/collection-text";
+import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { CUSTOMER_SIGN_IN_PATH, withNext } from "@/lib/customer";
+import { arrivalAfter, feeText, isWholePostcode, tidy } from "@/lib/delivery";
 import { useDiscountCode } from "@/lib/discount-code";
 import { pointsText, takenOff } from "@/lib/loyalty";
 import { formatPence } from "@/lib/money";
-import type { CollectionSlots } from "@/lib/storefront-types";
+import type { CollectionSlots, StorefrontLocation } from "@/lib/storefront-types";
 import { toLines, usePricedBasket } from "@/lib/use-priced-basket";
 
 type Props = {
   locationSlug: string;
   locationName: string;
   slots: CollectionSlots;
+  delivery?: StorefrontLocation["delivery"];
   /** Signed in: fills in the form. null = guest. */
   customer: { name: string; phone: string | null } | null;
 };
@@ -37,16 +40,19 @@ const PAYMENTS = [
 ];
 
 /**
- * Checkout, as a guest or signed in: name, phone, collection time, simulated payment. The details typed
+ * Checkout, as a guest or signed in: name, phone, collection or delivery, a time, simulated payment. The details typed
  * here are sent with the order only, never kept in the browser. The order button is safe to press again.
  */
-export function CheckoutView({ locationSlug, locationName, slots, customer }: Props) {
+export function CheckoutView({ locationSlug, locationName, slots, delivery = "none", customer }: Props) {
   const router = useRouter();
   const slotId = useId();
   const [items, updateBasket] = useBasket(locationSlug);
   const [code, setCode] = useDiscountCode(locationSlug);
   const [usePoints, setUsePoints] = useState(false);
-  const { current, last, retry } = usePricedBasket(locationSlug, items, code, usePoints);
+  const [isDelivery, setIsDelivery] = useState(false);
+  const [postcode, setPostcode] = useState("");
+  const [slot, setSlot] = useState("");
+  const { current, last, retry } = usePricedBasket(locationSlug, items, code, usePoints, isDelivery && isWholePostcode(postcode) ? tidy(postcode) : "");
   const [failure, setFailure] = useState<Extract<CheckoutResult, { ok: false }> | null>(null);
   const [sending, setSending] = useState(false);
   const [placed, setPlaced] = useState(false);
@@ -101,12 +107,20 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
   }
   const basket = current?.ok ? current.basket : null;
   const points = basket?.points ?? (last?.ok ? last.basket.points : null);
+  // Known once the postcode is whole and the server has answered.
+  const quote = isDelivery ? (basket ?? (last?.ok ? last.basket : null))?.delivery : null;
+  const times = !isDelivery || (quote && !quote.problem);
+  const slotChosen = slots.days.some((d) => d.slots.includes(slot)) ? slot : slots.days[0].slots[0];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!basket || sending) return;
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "");
+    if (isDelivery && !basket.delivery) {
+      setFailure({ ok: false, code: "validation_failed", message: "Check the highlighted fields.", fieldErrors: { postcode: "Enter a whole UK postcode, like WA14 1AB." } });
+      return;
+    }
     setSending(true);
     let result: CheckoutResult;
     try {
@@ -120,6 +134,7 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
         lines: toLines(items),
         discountCode: code,
         usePoints,
+        delivery: isDelivery ? { line1: text("line1"), line2: text("line2"), city: text("city"), postcode } : undefined,
       });
     } catch {
       // The connection dropped, so the order may exist: keep the key and let them press again.
@@ -134,7 +149,7 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
       return;
     }
     if (isSettled(result.code)) forgetCheckoutKey(locationSlug);
-    if (result.code === "basket_changed") retry();
+    if (result.code === "basket_changed" || result.code === "delivery_unavailable") retry();
     if (result.code === "slot_unavailable") router.refresh();
     setFailure(result);
     setSending(false);
@@ -184,15 +199,52 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
           name="phone"
           type="tel"
           autoComplete="tel"
-          hint="The kitchen only uses it if there’s a problem with your order. This is a demo: use 07700 900123."
+          hint="Only used if there’s a problem with your order. This is a demo: use 07700 900123."
           required
           maxLength={20}
           defaultValue={customer?.phone ?? undefined}
           error={errors.phone}
         />
-        <div className="flex flex-col gap-1.5">
+      </Card>
+
+      <Card role="group" aria-labelledby="where-title" className="flex flex-col gap-5">
+        <h2 id="where-title" className="text-xl font-bold text-ink">
+          {delivery === "on" || isDelivery ? "Collection or delivery" : "Collection"}
+        </h2>
+        {(delivery === "on" || isDelivery) && (
+          <div role="radiogroup" aria-labelledby="where-title" className="flex flex-col gap-2">
+            <ChoiceRow type="radio" name="fulfilment" label="I’ll collect it" checked={!isDelivery} onChange={() => setIsDelivery(false)} />
+            <ChoiceRow type="radio" name="fulfilment" label="Deliver it to me" checked={isDelivery} onChange={() => setIsDelivery(true)} />
+          </div>
+        )}
+        {delivery === "paused" && !isDelivery && <p className="text-ink-muted">Delivery is paused right now.</p>}
+        {isDelivery && (
+          <>
+            <div className="flex flex-col gap-2">
+              <TextField
+                label="Postcode"
+                name="postcode"
+                autoComplete="postal-code"
+                required
+                maxLength={10}
+                className="uppercase"
+                value={postcode}
+                onChange={(event) => setPostcode(event.target.value)}
+                error={errors.postcode && !quote ? errors.postcode : undefined}
+              />
+              <p role="status" className={cx("empty:hidden", quote?.problem ? "font-medium text-danger-700" : "text-ink")}>
+                {quote && (quote.problem ?? `${feeText(quote)} to ${quote.postcode}.`)}
+              </p>
+            </div>
+            <TextField label="Address" name="line1" autoComplete="address-line1" hint="House number and street. This is a demo: use a made-up address." required maxLength={120} error={errors.line1} />
+            <TextField label="Flat, building or floor (optional)" name="line2" autoComplete="address-line2" maxLength={120} error={errors.line2} />
+            <TextField label="Town or city" name="city" autoComplete="address-level2" required maxLength={80} error={errors.city} />
+          </>
+        )}
+        {!times && !quote && <p className="text-ink-muted">Enter your postcode to see the fee and delivery times.</p>}
+        {times && <div className="flex flex-col gap-1.5">
           <label htmlFor={slotId} className="font-semibold text-ink">
-            Collect from {locationName}
+            {isDelivery ? "Delivery time" : `Collect from ${locationName}`}
           </label>
           {slotError && (
             <p id={`${slotId}-error`} className="text-sm font-semibold text-danger-700">
@@ -203,6 +255,8 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
           <select
             id={slotId}
             name="collectionAt"
+            value={slotChosen}
+            onChange={(event) => setSlot(event.target.value)}
             required
             aria-invalid={slotError ? true : undefined}
             aria-describedby={slotError ? `${slotId}-error` : undefined}
@@ -212,13 +266,13 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
               <optgroup key={day.date} label={slotDay(day.slots[0], timeZone)}>
                 {day.slots.map((iso) => (
                   <option key={iso} value={iso}>
-                    {slotDay(iso, timeZone)}, {slotTime(iso, timeZone)}
+                    {slotDay(quote ? arrivalAfter(iso, quote).from : iso, timeZone)}, {quote ? arrivalTime(arrivalAfter(iso, quote), timeZone) : slotTime(iso, timeZone)}
                   </option>
                 ))}
               </optgroup>
             ))}
           </select>
-        </div>
+        </div>}
       </Card>
 
       <Card>
@@ -260,12 +314,13 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
                 </li>
               ))}
             </ul>
-            <DiscountLines subtotalPence={basket.subtotalPence} taken={takenOff(basket)} />
+            <DiscountLines subtotalPence={basket.subtotalPence} taken={takenOff(basket)} deliveryPence={quote && !(quote.problem && quote.feePence === 0) ? quote.feePence : null} />
             {basket.discount?.problem && (
               <p className="text-ink">
                 Code {basket.discount.code} isn’t used: {basket.discount.problem}
               </p>
             )}
+            {isDelivery && !quote && <p className="text-ink-muted">The delivery fee is added once we know your postcode.</p>}
             <p className="flex items-baseline justify-between gap-4 font-heading text-lg font-semibold text-ink">
               Total <Price pence={basket.totalPence} weight="bold" className="text-xl" />
             </p>
@@ -273,12 +328,13 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
         ) : (
           <LoadingState label="Checking prices…" rows={1} />
         )}
-        {basket && !basket.canCheckout && (
+        {quote?.problem && <p className="font-medium text-danger-700">{quote.problem}</p>}
+        {basket && !basket.canCheckout && basket.lines.some((l) => l.problem) && (
           <p className="font-medium text-danger-700">Some items can’t be ordered any more. Go back to your basket to remove them.</p>
         )}
       </Card>
       <Button type="submit" size="lg" fullWidth loading={sending} loadingLabel="Placing your order…" disabled={!basket?.canCheckout}>
-        {basket ? `Place order · ${formatPence(basket.totalPence)}` : "Place order"}
+        {basket && (!isDelivery || quote) ? `Place order · ${formatPence(basket.totalPence)}` : "Place order"}
       </Button>
     </form>,
   );

@@ -40,5 +40,5 @@ export function forgetCheckoutKey(locationSlug: string): void {
  * it ended": the customer changed the order while the first attempt was unresolved. The new key lets
  * them carry on; a real payment provider must settle the first attempt before that (ADR 0005, limits).
  */
-const SETTLED = new Set(["payment_failed", "basket_changed", "slot_unavailable", "already_ordered", "conflict"]);
+const SETTLED = new Set(["payment_failed", "basket_changed", "slot_unavailable", "delivery_unavailable", "already_ordered", "conflict"]);
 export const isSettled = (code: string) => SETTLED.has(code);

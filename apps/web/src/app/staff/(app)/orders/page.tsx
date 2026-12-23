@@ -5,13 +5,13 @@ import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { Price } from "@/components/ui/Price";
 import { EmptyState, LoadingState } from "@/components/ui/states";
-import { slotDay, slotTime } from "@/lib/collection-text";
-import { STATUS_LABEL, type OrderPage } from "@/lib/order-types";
+import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
+import { statusLabel, type OrderPage } from "@/lib/order-types";
 import { staffGet, unwrap } from "@/lib/session";
 
 const VIEWS = [
   { key: "open", label: "Open", empty: "No open orders" },
-  { key: "closed", label: "Collected and cancelled", empty: "No finished orders yet" },
+  { key: "closed", label: "Finished and cancelled", empty: "No finished orders yet" },
   { key: "unpaid", label: "Payment not finished", empty: "No unfinished payments" },
 ] as const;
 
@@ -61,7 +61,7 @@ async function Orders({ searchParams }: Props) {
             <caption className="sr-only">{view.label} orders</caption>
             <thead className="border-b border-border text-sm text-ink-muted">
               <tr>
-                {["Order", "Status", "Collect", "Customer", "Brands", "Total"].map((h) => (
+                {["Order", "Status", "Collect or deliver", "Customer", "Brands", "Total"].map((h) => (
                   <th key={h} scope="col" className={cx("px-4 py-3 font-semibold", h === "Total" && "text-right")}>
                     {h}
                   </th>
@@ -77,11 +77,11 @@ async function Orders({ searchParams }: Props) {
                     </Link>
                   </th>
                   <td className="px-4 py-4">
-                    <Badge tone={STATUS_LABEL[o.status].tone}>{STATUS_LABEL[o.status].label}</Badge>
+                    <Badge tone={statusLabel(o.status, o.delivery !== null).tone}>{statusLabel(o.status, o.delivery !== null).label}</Badge>
                   </td>
                   <td className="px-4 py-4">
-                    <span className="font-semibold">{slotTime(o.collectionAt, o.timeZone)}</span>
-                    <span className="block text-sm text-ink-muted">{slotDay(o.collectionAt, o.timeZone)}</span>
+                    <span className="font-semibold whitespace-nowrap">{o.delivery ? `Delivery ${arrivalTime(o.delivery, o.timeZone)}` : slotTime(o.collectionAt, o.timeZone)}</span>
+                    <span className="block text-sm text-ink-muted">{slotDay(o.delivery?.from ?? o.collectionAt, o.timeZone)}</span>
                     <span className="block text-sm text-ink-muted">{o.locationName}</span>
                   </td>
                   <td className="px-4 py-4">{o.customerName}</td>

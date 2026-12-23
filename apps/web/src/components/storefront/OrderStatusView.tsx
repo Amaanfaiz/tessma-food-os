@@ -4,18 +4,29 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { pointsText } from "@/lib/loyalty";
-import { STATUS_TEXT } from "@/lib/order-status-text";
+import { statusText } from "@/lib/order-status-text";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { useOrderStatus } from "@/lib/use-order-status";
 import { OrderProgress } from "./OrderProgress";
 
-type Props = { locationSlug: string; orderId: string; initial: OrderStatus; /** 0 = none. */ pointsEarned: number; /** The collection code card. */ children?: ReactNode; /** Shown once the order is collected. */ feedback?: ReactNode };
+type Props = {
+  locationSlug: string;
+  orderId: string;
+  initial: OrderStatus;
+  isDelivery?: boolean;
+  /** 0 = none. */
+  pointsEarned: number;
+  /** The card with the code, time and place. */
+  children?: ReactNode;
+  /** Shown once they have the order. */
+  feedback?: ReactNode;
+};
 
 /**
  * The top of the order page. It changes by itself, and screen readers announce each change.
- * Once the food is ready, the collection code moves above the progress: it is what they need at the counter.
+ * Once they have to do something (come to the counter, or the door), the code moves above the progress.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, pointsEarned, children, feedback }: Props) {
+export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = false, pointsEarned, children, feedback }: Props) {
   const { status, offline, finished } = useOrderStatus(locationSlug, orderId, initial);
   const router = useRouter();
   const justCancelled = status === "cancelled" && initial !== "cancelled";
@@ -23,8 +34,9 @@ export function OrderStatusView({ locationSlug, orderId, initial, pointsEarned, 
   useEffect(() => {
     if (justCancelled) router.refresh();
   }, [justCancelled, router]);
-  const ready = status === "ready";
-  const progress = <OrderProgress key="progress" status={status} />;
+  const ready = status === (isDelivery ? "out_for_delivery" : "ready");
+  const words = statusText(status, isDelivery);
+  const progress = <OrderProgress key="progress" status={status} isDelivery={isDelivery} />;
   const code = <div key="code">{children}</div>;
   return (
     <div data-ready={ready || undefined} className="group/order flex flex-col gap-6">
@@ -39,13 +51,13 @@ export function OrderStatusView({ locationSlug, orderId, initial, pointsEarned, 
             </span>
           )}
           <div className="flex flex-col gap-1">
-            <h1 className="text-3xl font-bold text-ink">{STATUS_TEXT[status].title}</h1>
-            <p className={ready ? "font-semibold text-success-700" : "text-ink"}>{STATUS_TEXT[status].text}</p>
+            <h1 className="text-3xl font-bold text-ink">{words.title}</h1>
+            <p className={ready ? "font-semibold text-success-700" : "text-ink"}>{words.text}</p>
           </div>
         </div>
         {pointsEarned > 0 && status !== "cancelled" && (
           <p role="status" className="font-semibold text-primary-700">
-            {status === "completed" ? `You earned ${pointsText(pointsEarned)}.` : `You’ll earn ${pointsText(pointsEarned)} when you collect it.`}
+            {status === "completed" ? `You earned ${pointsText(pointsEarned)}.` : `You’ll earn ${pointsText(pointsEarned)} when ${isDelivery ? "it arrives" : "you collect it"}.`}
           </p>
         )}
         {!finished &&
