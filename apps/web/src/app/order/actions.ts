@@ -1,6 +1,7 @@
 "use server";
 
 import { apiRequest } from "@/lib/api";
+import { getCustomerToken } from "@/lib/customer-session";
 import { TENANT } from "@/lib/storefront";
 import type { BasketLineInput, CustomerOrder, PricedBasket } from "@/lib/storefront-types";
 
@@ -49,6 +50,7 @@ export async function placeOrderAction(locationSlug: string, input: CheckoutInpu
   const { idempotencyKey, name, phone, collectionAt, paymentToken, expectedTotalPence, lines, discountCode } = input;
   const result = await apiRequest<CustomerOrder>(`/v1/storefront/${TENANT()}/locations/${locationSlug}/orders`, {
     method: "POST",
+    token: await getCustomerToken(), // keeps the order with their account
     body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines, discountCode: discountCode || undefined },
   });
   if (result.ok) return { ok: true, orderId: result.data.id };

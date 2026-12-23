@@ -2,19 +2,10 @@
 
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { STATUS_TEXT } from "@/lib/order-status-text";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { useOrderStatus } from "@/lib/use-order-status";
 import { OrderProgress } from "./OrderProgress";
-
-const STATUS: Record<OrderStatus, { title: string; text: string }> = {
-  pending_payment: { title: "Waiting for payment", text: "We haven’t confirmed the payment yet." },
-  placed: { title: "Order placed", text: "The kitchen has your order." },
-  accepted: { title: "Order accepted", text: "The kitchen has accepted your order." },
-  preparing: { title: "Being prepared", text: "The kitchen is cooking your order." },
-  ready: { title: "Ready to collect", text: "Your order is ready." },
-  completed: { title: "Collected", text: "Enjoy your meal." },
-  cancelled: { title: "Order cancelled", text: "This order won’t be cooked." },
-};
 
 type Props = { locationSlug: string; orderId: string; initial: OrderStatus; /** The collection code card. */ children?: ReactNode; /** Shown once the order is collected. */ feedback?: ReactNode };
 
@@ -40,8 +31,8 @@ export function OrderStatusView({ locationSlug, orderId, initial, children, feed
             </span>
           )}
           <div className="flex flex-col gap-1">
-            <h1 className="text-3xl font-bold text-ink">{STATUS[status].title}</h1>
-            <p className={ready ? "font-semibold text-success-700" : "text-ink"}>{STATUS[status].text}</p>
+            <h1 className="text-3xl font-bold text-ink">{STATUS_TEXT[status].title}</h1>
+            <p className={ready ? "font-semibold text-success-700" : "text-ink"}>{STATUS_TEXT[status].text}</p>
           </div>
         </div>
         {!finished &&

@@ -48,5 +48,5 @@ the manager's approval. Phase 1 needs something secure now, with no new accounts
 - Demo accounts are created by the seed only when passwords are set in the git-ignored `.env`
   (`SEED_ADMIN_PASSWORD`, `SEED_KITCHEN_PASSWORD`); no password is ever committed.
 - Added later: accounts made by an admin, temporary passwords and changing your own ([ADR 0009](0009-staff-accounts-and-kitchen-access.md)).
-- Not yet: resetting your own forgotten password, MFA, account lockout emails, sign-in for customers. These come with
-  the identity provider.
+- Not yet: resetting your own forgotten password, MFA, account lockout emails. These come with
+  the identity provider. Customers have their own accounts ([ADR 0015](0015-customer-accounts.md)).

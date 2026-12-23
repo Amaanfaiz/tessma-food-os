@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators.js';
+import { CustomersService } from '../customers/customers.service.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { slug } from '../storefront/storefront.schemas.js';
 import { checkoutSchema, type CheckoutRequest } from './checkout.schemas.js';
@@ -11,17 +12,25 @@ import { CheckoutService, type CustomerOrder } from './checkout.service.js';
 @Public()
 @Controller('storefront/:tenantSlug')
 export class CheckoutController {
-  constructor(private readonly checkoutService: CheckoutService) {}
+  constructor(
+    private readonly checkoutService: CheckoutService,
+    private readonly customers: CustomersService,
+  ) {}
 
-  /** 200, not 201: a repeated request answers with the same order. */
+  /**
+   * 200, not 201: a repeated request answers with the same order. With a customer's token the order is
+   * kept with their account; without one, or once it has expired, it is a guest order.
+   */
   @Post('locations/:locationSlug/orders')
   @HttpCode(200)
   async checkout(
     @Param('tenantSlug', { schema: slug }) tenantSlug: string,
     @Param('locationSlug', { schema: slug }) locationSlug: string,
     @Body({ schema: checkoutSchema }) body: CheckoutRequest,
+    @Headers('authorization') authorization?: string,
   ): Promise<{ data: CustomerOrder }> {
-    return { data: await this.checkoutService.checkout(tenantSlug, locationSlug, body) };
+    const customer = await this.customers.resolve(tenantSlug, authorization);
+    return { data: await this.checkoutService.checkout(tenantSlug, locationSlug, body, customer?.customerId ?? null) };
   }
 
   @Get('orders/:orderId')

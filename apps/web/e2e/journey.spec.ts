@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 /**
@@ -442,4 +443,82 @@ test("an admin makes a discount code, and it works until it is switched off", as
   });
 
   expect([...adminProblems, ...customerProblems]).toEqual([]);
+});
+
+test("a customer makes an account at checkout and finds the order there", async ({ browser }) => {
+  const { page: customer, problems } = await openWindow(browser);
+  const email = "sam.browser-test@example.com";
+  const secret = randomBytes(18).toString("base64url"); // used in this run only
+  let reference = "";
+
+  await test.step("signs up on the way to paying; the basket is still there", async () => {
+    await customer.goto("/order/altrincham/biryanism");
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
+    await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+    await customer.getByRole("link", { name: /View basket/ }).click();
+    await customer.getByRole("link", { name: "Go to checkout" }).click();
+    await customer.getByRole("link", { name: "Sign in", exact: true }).filter({ visible: true }).click();
+    await expect(customer.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await customer.getByRole("link", { name: "Create an account" }).click();
+    await field(customer, "Name").fill("Sam Example");
+    await field(customer, "Email").fill(email);
+    await field(customer, "Password").fill("too short");
+    await customer.getByRole("button", { name: "Create account" }).click();
+    await expect(text(customer, "Use at least 12 characters.")).toBeVisible();
+    await expect(field(customer, "Email")).toHaveValue(email);
+    await expect(field(customer, "Password")).toHaveValue("");
+    await field(customer, "Password").fill(secret);
+    await customer.getByRole("button", { name: "Create account" }).click();
+    await expect(customer.getByRole("heading", { name: "Checkout" })).toBeVisible();
+    await expect(text(customer, /You’re signed in/)).toBeVisible();
+    await expect(field(customer, "Name")).toHaveValue("Sam Example");
+  });
+
+  await test.step("the order is in the account", async () => {
+    await field(customer, "Phone number").fill("07700 900123");
+    const times = customer.getByLabel(/^Collect from/).filter({ visible: true });
+    await times.selectOption((await times.locator("option").last().getAttribute("value")) ?? "");
+    await customer.getByRole("button", { name: /^Place order/ }).click();
+    await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
+    await customer.getByRole("link", { name: "Your account" }).filter({ visible: true }).click();
+    await expect(customer.getByRole("heading", { name: "Hello, Sam Example" })).toBeVisible();
+    await expect(customer.getByRole("listitem").filter({ hasText: `Order ${reference}`, visible: true })).toContainText("1 × Chicken Dum Biryani");
+  });
+
+  await test.step("saves details; staff pages stay closed; signing out hides everything", async () => {
+    await field(customer, "Phone number (optional)").fill("07700 900123");
+    await field(customer, "Day").selectOption("5");
+    await customer.getByRole("button", { name: "Save details" }).click();
+    await expect(text(customer, "Choose a month too, or no day.")).toBeVisible();
+    await field(customer, "Month").selectOption({ label: "June" });
+    await customer.getByRole("button", { name: "Save details" }).click();
+    await expect(text(customer, "Details saved.")).toBeVisible();
+    await customer.goto("/staff");
+    await expect(customer.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+    await customer.goto("/account");
+    await expect(field(customer, "Month")).toHaveValue("6");
+    await customer.getByRole("button", { name: "Sign out" }).click();
+    await expect(customer.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await customer.goto("/account");
+    await expect(customer.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(customer.getByText(reference)).toHaveCount(0);
+  });
+
+  await test.step("signs in again and deletes the account", async () => {
+    await signIn(customer, email, secret);
+    await expect(customer.getByRole("link", { name: `Order ${reference}` })).toBeVisible();
+    await text(customer, "Delete account").click();
+    await field(customer, "Your password").fill("not my password");
+    await customer.getByRole("button", { name: "Delete my account" }).click();
+    await expect(text(customer, "That isn’t your current password.")).toBeVisible();
+    await field(customer, "Your password").fill(secret);
+    await customer.getByRole("button", { name: "Delete my account" }).click();
+    await expect(customer.getByRole("heading", { name: "Your account is deleted" })).toBeVisible();
+    await customer.goto("/account/sign-in");
+    await signIn(customer, email, secret);
+    await expect(text(customer, "Email or password is incorrect.")).toBeVisible();
+  });
+
+  expect(problems).toEqual([]);
 });

@@ -69,7 +69,7 @@ export class CheckoutService {
     private readonly discounts: DiscountsService,
   ) {}
 
-  async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest): Promise<CustomerOrder> {
+  async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest, customerId: string | null): Promise<CustomerOrder> {
     const tenant = await this.prisma.tenant.findUnique({ where: { slug: tenantSlug }, select: { id: true } });
     if (!tenant) throw ApiError.notFound('Kitchen');
     const tenantId = tenant.id;
@@ -77,7 +77,7 @@ export class CheckoutService {
 
     const order =
       (await this.findByKey(tenantId, request.idempotencyKey)) ??
-      (await this.createPending(tenantId, tenantSlug, locationSlug, request, requestHash));
+      (await this.createPending(tenantId, tenantSlug, locationSlug, request, requestHash, customerId));
 
     if (order.status === 'pending_payment') {
       if (order.requestHash !== requestHash) {
@@ -133,6 +133,7 @@ export class CheckoutService {
     locationSlug: string,
     request: CheckoutRequest,
     requestHash: string,
+    customerId: string | null,
   ): Promise<Existing> {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -172,6 +173,7 @@ export class CheckoutService {
             totalPence: basket.totalPence,
             idempotencyKey: request.idempotencyKey,
             requestHash,
+            customerId,
           },
           select: existingSelect,
         });

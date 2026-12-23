@@ -5,7 +5,7 @@ import { CustomerTheme } from "@/components/ui/CustomerTheme";
 
 export const metadata: Metadata = { title: { default: "Order · Tessma Food OS", template: "%s · Order · Tessma Food OS" } };
 
-/** Customer site. No sign-in, no cookies: everything here is public and cached. */
+/** Customer site. The frame is the same for everyone, signed in or not, so it can be cached. */
 export default function OrderLayout({ children }: { children: ReactNode }) {
   return (
     <CustomerTheme className="flex min-h-full flex-1 flex-col">
@@ -14,7 +14,9 @@ export default function OrderLayout({ children }: { children: ReactNode }) {
           <Link href="/order" className="inline-flex min-h-11 items-center font-heading text-lg font-bold text-ink hover:underline">
             Tessma kitchens
           </Link>
-          <p className="text-sm text-ink-muted">Collection</p>
+          <Link href="/account" className="inline-flex min-h-11 items-center font-semibold text-primary-700 hover:underline">
+            Your account
+          </Link>
         </div>
       </header>
       <p className="bg-warning-50 px-4 py-2 text-center text-sm text-warning-800">

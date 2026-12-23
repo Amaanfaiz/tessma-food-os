@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CheckoutView } from "@/components/storefront/CheckoutView";
 import { LoadingState } from "@/components/ui/states";
+import { getCustomer } from "@/lib/customer-session";
 import { getCollectionSlots, getStorefrontLocation } from "@/lib/storefront";
 
 export const metadata = { title: "Checkout" };
@@ -16,7 +17,15 @@ export default function CheckoutPage({ params }: PageProps<"/order/[locationSlug
 
 async function Checkout({ params }: { params: Promise<{ locationSlug: string }> }) {
   const { locationSlug } = await params;
-  const [found, slots] = await Promise.all([getStorefrontLocation(locationSlug), getCollectionSlots(locationSlug)]);
+  const [found, slots, customer] = await Promise.all([getStorefrontLocation(locationSlug), getCollectionSlots(locationSlug), getCustomer()]);
   if (!found || !slots) notFound();
-  return <CheckoutView locationSlug={found.location.slug} locationName={found.location.name} slots={slots} />;
+  return (
+    <CheckoutView
+      key={customer?.id ?? "guest"} // never one person's details in another's form
+      locationSlug={found.location.slug}
+      locationName={found.location.name}
+      slots={slots}
+      customer={customer && { name: customer.name, phone: customer.phone }}
+    />
+  );
 }

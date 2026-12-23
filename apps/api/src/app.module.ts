@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CateringModule } from './catering/catering.module.js';
 import { CheckoutModule } from './checkout/checkout.module.js';
 import { CollectionModule } from './collection/collection.module.js';
+import { CustomersModule } from './customers/customers.module.js';
 import { HealthController } from './health/health.controller.js';
 import { DiscountsModule } from './discounts/discounts.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
@@ -27,6 +28,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     StorefrontModule,
     CollectionModule,
     StationsModule,
+    CustomersModule,
     CheckoutModule,
     OrdersModule,
     ReportsModule,

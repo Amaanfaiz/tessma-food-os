@@ -1,0 +1,37 @@
+import type { OrderStatus } from "./storefront-types";
+
+/** A customer's own account, as the API returns it (no server-only code: the forms use these too). */
+export type Customer = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  birthday: { day: number; month: number } | null;
+};
+export type CustomerSession = { token: string; expiresAt: string; customer: Customer };
+export type CustomerOrders = {
+  orders: {
+    id: string;
+    reference: string;
+    status: OrderStatus;
+    collectionAt: string;
+    location: { slug: string; name: string; timeZone: string };
+    lines: { name: string; quantity: number }[];
+    totalPence: number;
+  }[];
+  nextCursor: string | null;
+};
+
+export const ACCOUNT_PATH = "/account";
+export const CUSTOMER_SIGN_IN_PATH = "/account/sign-in";
+export const CUSTOMER_SIGN_UP_PATH = "/account/sign-up";
+
+/**
+ * Where to go after signing in. It comes from the address bar, so only our own checkout is accepted:
+ * anything else (another site, for one) goes to the account.
+ */
+export const afterSignIn = (next: unknown): string =>
+  typeof next === "string" && /^\/order\/[a-z0-9-]{1,60}\/checkout$/.test(next) ? next : ACCOUNT_PATH;
+
+/** Keeps the destination when switching between signing in and signing up. */
+export const withNext = (path: string, next: string) => (next === ACCOUNT_PATH ? path : `${path}?next=${encodeURIComponent(next)}`);
