@@ -7,7 +7,11 @@ export type Customer = {
   email: string;
   phone: string | null;
   birthday: { day: number; month: number } | null;
+  /** May we send offers this way? */
+  offers: { email: boolean; sms: boolean };
 };
+/** The text next to the boxes for offers. It comes from the API, which keeps the words someone agreed to (ADR 0023). */
+export type OfferWording = { version: string; email: string; sms: string };
 export type CustomerSession = { token: string; expiresAt: string; customer: Customer };
 export type CustomerOrders = {
   orders: {

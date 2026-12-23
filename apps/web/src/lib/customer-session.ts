@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { apiRequest, type ApiResult } from "./api";
-import { CUSTOMER_SIGN_IN_PATH, type Customer, type CustomerSession } from "./customer";
+import { CUSTOMER_SIGN_IN_PATH, type Customer, type CustomerSession, type OfferWording } from "./customer";
 import { TENANT } from "./storefront";
 
 /** A customer's session (ADR 0015): its own cookie, kept the same way as the staff one, and worth nothing on staff pages. */
@@ -43,6 +43,12 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
 
 export async function requireCustomer(): Promise<Customer> {
   return (await getCustomer()) ?? redirect(CUSTOMER_SIGN_IN_PATH);
+}
+
+/** null = not available just now. The page still works, without the boxes. */
+export async function getOfferWording(): Promise<OfferWording | null> {
+  const result = await apiRequest<OfferWording>(accountPath("/offer-wording"));
+  return result.ok ? result.data : null;
 }
 
 export async function customerGet<T>(rest: string): Promise<ApiResult<T>> {

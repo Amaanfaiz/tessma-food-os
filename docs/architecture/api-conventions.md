@@ -131,6 +131,13 @@ Under `/v1/storefront/:tenantSlug/account`. Public: `POST sign-up` `{ name, emai
 `{ name, phone | null, birthday: { day, month } | null }`, `GET orders?cursor=&limit=`, `POST sign-out`,
 `POST change-password`, `POST delete` `{ password }`. Basket and checkout take the same token, but don't need it.
 
+Offers ([ADR 0023](../decisions/0023-customer-list-and-offers.md)): public `GET offer-wording` → `{ version, email, sms }`, the texts next to
+the boxes. `sign-up` takes `offers: { version, email, sms }` (left out = no), and the customer's `PUT offers` takes the same. A yes to an
+old `version` is a 409 `conflict`. A customer has `offers: { email, sms }`.
+
+Customer list, admins only: `POST /v1/customers/search` `{ view, search, cursor, limit }` (`view`: `all`, `regular`, `new`, `away`, `email`,
+`sms`) → `{ customers, nextCursor, rules }`; `GET /v1/customers/:customerId`; `POST /v1/customers/:customerId/stop-offers` `{ channel }`.
+
 Loyalty ([ADR 0016](../decisions/0016-loyalty.md)): admins `GET` and `PUT /v1/loyalty`; the customer `GET rewards` (null = no loyalty
 here). `usePoints: true` in the basket and checkout uses as many points as possible. A priced basket has `offer`, `points` and
 `pointsToEarn`.

@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiRequest, type ApiFailure } from "@/lib/api";
 import { afterSignIn, CUSTOMER_SIGN_IN_PATH, type Customer, type CustomerSession } from "@/lib/customer";
@@ -16,6 +17,20 @@ const problem = (fieldErrors: Record<string, string>, values: Record<string, str
   attempt: prev.attempt + 1,
 });
 
+/** The boxes for offers. An empty box isn't sent by the browser, so it counts as no. */
+const offersFrom = (formData: FormData) => ({
+  version: String(formData.get("offersVersion") ?? ""),
+  email: formData.get("offersEmail") === "yes",
+  sms: formData.get("offersSms") === "yes",
+});
+const ticked = ({ email, sms }: { email: boolean; sms: boolean }) => ({ offersEmail: email ? "yes" : "", offersSms: sms ? "yes" : "" });
+
+/** The text changed while the form was open: show the new one, with empty boxes. */
+function wordingChanged(failure: ApiFailure, values: Record<string, string>, prev: FormState): FormState {
+  refresh();
+  return { status: "error", message: failure.message, values, attempt: prev.attempt + 1 };
+}
+
 async function tokenOrSignIn(): Promise<string> {
   return (await getCustomerToken()) ?? redirect(CUSTOMER_SIGN_IN_PATH);
 }
@@ -31,8 +46,9 @@ function failed(failure: ApiFailure, values: Record<string, string>, prev: FormS
 export async function signUpAction(prev: FormState, formData: FormData): Promise<FormState> {
   const values = textValues(formData, ["name", "email"]);
   const password = secret(formData, "password");
-  const result = await apiRequest<CustomerSession>(accountPath("/sign-up"), { method: "POST", body: { ...values, password } });
-  if (!result.ok) return failed(result, values, prev);
+  const offers = offersFrom(formData);
+  const result = await apiRequest<CustomerSession>(accountPath("/sign-up"), { method: "POST", body: { ...values, password, offers } });
+  if (!result.ok) return result.code === "conflict" ? wordingChanged(result, values, prev) : failed(result, { ...values, ...ticked(offers) }, prev);
   await setCustomerCookie(result.data);
   redirect(afterSignIn(formData.get("next")));
 }
@@ -68,6 +84,14 @@ export async function saveDetailsAction(prev: FormState, formData: FormData): Pr
     return failed({ ...result, details }, values, prev);
   }
   return { status: "saved", message: "Details saved.", values, attempt: prev.attempt + 1 };
+}
+
+export async function saveOffersAction(prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const offers = offersFrom(formData);
+  const result = await apiRequest<Customer>(accountPath("/offers"), { method: "PUT", token, body: offers });
+  if (!result.ok) return result.code === "conflict" ? wordingChanged(result, {}, prev) : failed(result, ticked(offers), prev);
+  return { status: "saved", message: "Your choice is saved.", values: ticked(offers), attempt: prev.attempt + 1 };
 }
 
 export async function changeCustomerPasswordAction(prev: FormState, formData: FormData): Promise<FormState> {

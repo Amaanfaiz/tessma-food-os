@@ -11,7 +11,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 4 | Rate limiting on the public endpoints | Anyone can send orders without signing in | With 5 |
 | 5 | Hosting, HTTPS, backups, monitoring, secrets management | Runs on one computer only | Yes |
 | 6 | Staff sign-in provider with MFA and self-service password reset (ADR 0003, 0009) | Passwords only; an admin has to reset a forgotten one | Yes |
-| 7 | How long to keep names, phone numbers, addresses and allergies, and deleting them; privacy notice | Personal data is kept forever | Yes |
+| 7 | How long to keep names, phone numbers, addresses, allergies and unused accounts, and deleting them; privacy notice; wording of the permission for offers (ADR 0023) | Personal data is kept forever | Yes |
 | 8 | Real menus and allergens, confirmed by the business | All menus are made up | Yes |
 | 9 | Independent security and accessibility review | Only self-checked so far | Yes |
 
@@ -25,6 +25,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 20 | Feedback: tell staff about a low rating, reply to the customer, ratings over time (ADR 0013) | Admins have to look for it |
 | 21 | Customer accounts: verify the email, reset a forgotten password (ADR 0015) | Needs an email or SMS service, so approval first |
 | 22 | Loyalty: messages by email or phone, points that expire, correcting points by hand, points still owed in total (ADR 0016) | Works on the site only, and the manager hasn't confirmed the numbers |
+| 23 | Sending offers by email and text, with an unsubscribe link; own rules for the customer lists (ADR 0023) | Permission is collected, nothing is sent; needs an email or SMS service, so approval first |
 
 ## Later (Phase 2 and on)
 Delivery tracking and a map (areas, delivery at checkout and drivers are done, ADR 0018 to 0020), push updates for many kitchen screens, and the modules

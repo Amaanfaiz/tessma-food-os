@@ -7,9 +7,10 @@ import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { orderReference } from '../common/order-reference.js';
 import { arrival } from '../delivery/delivery-times.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { OrderStatus } from '../generated/prisma/enums.js';
+import type { ConsentSource, OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CustomerOrdersQuery, Details, SignUp } from './customers.schemas.js';
+import type { CustomerOrdersQuery, Details, Offers, SignUp } from './customers.schemas.js';
+import { offerWording, setConsent, type OfferWording } from './offer-consent.js';
 
 export const CUSTOMER_SESSION_DAYS = 30;
 
@@ -24,6 +25,8 @@ export interface CustomerDto {
   email: string;
   phone: string | null;
   birthday: { day: number; month: number } | null;
+  /** May we send offers this way (ADR 0023)? */
+  offers: { email: boolean; sms: boolean };
 }
 export interface CustomerSessionDto {
   token: string;
@@ -48,11 +51,12 @@ export interface CustomerOrdersPage {
   nextCursor: string | null;
 }
 
-const customerSelect = { id: true, name: true, email: true, phone: true, birthDay: true, birthMonth: true } as const;
+const customerSelect = { id: true, name: true, email: true, phone: true, birthDay: true, birthMonth: true, offersEmail: true, offersSms: true } as const;
 type Row = Prisma.CustomerGetPayload<{ select: typeof customerSelect }>;
-const toDto = ({ birthDay, birthMonth, ...rest }: Row): CustomerDto => ({
+const toDto = ({ birthDay, birthMonth, offersEmail, offersSms, ...rest }: Row): CustomerDto => ({
   ...rest,
   birthday: birthDay && birthMonth ? { day: birthDay, month: birthMonth } : null,
+  offers: { email: offersEmail, sms: offersSms },
 });
 
 const invalidField = (path: string, message: string) =>
@@ -70,13 +74,15 @@ export class CustomersService {
     private readonly throttle: LoginThrottle,
   ) {}
 
-  async signUp(tenantSlug: string, { name, email, password }: SignUp): Promise<CustomerSessionDto> {
-    const tenantId = await this.tenantId(tenantSlug);
+  async signUp(tenantSlug: string, { name, email, password, offers }: SignUp): Promise<CustomerSessionDto> {
+    const { id: tenantId, name: business } = await this.tenant(tenantSlug);
     const passwordHash = await hashPassword(password);
     try {
       return await this.prisma.$transaction(async (tx) => {
         const customer = await tx.customer.create({ data: { tenantId, name, email: normaliseEmail(email), passwordHash }, select: customerSelect });
-        return this.startSession(tx, tenantId, customer);
+        if (offers) await this.saveOffers(tx, { tenantId, customerId: customer.id }, business, offers, 'sign_up');
+        const now = await tx.customer.findFirstOrThrow({ where: { tenantId, id: customer.id }, select: customerSelect });
+        return this.startSession(tx, tenantId, now);
       });
     } catch (error) {
       if (prismaErrorCode(error) !== 'P2002') throw error;
@@ -87,7 +93,7 @@ export class CustomersService {
   }
 
   async signIn(tenantSlug: string, rawEmail: string, password: string): Promise<CustomerSessionDto> {
-    const tenantId = await this.tenantId(tenantSlug);
+    const { id: tenantId } = await this.tenant(tenantSlug);
     const email = normaliseEmail(rawEmail);
     const key = `${tenantId}:${email}`;
     if (this.throttle.retryAfterMs(key) > 0) throw tooMany();
@@ -129,6 +135,30 @@ export class CustomersService {
       select: customerSelect,
     });
     return toDto(customer);
+  }
+
+  /** What to show next to the boxes. Public: people read it before they have an account. */
+  async offerWording(tenantSlug: string): Promise<OfferWording> {
+    return offerWording((await this.tenant(tenantSlug)).name);
+  }
+
+  async setOffers({ tenantId, customerId }: CustomerContext, offers: Offers): Promise<CustomerDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const { name } = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true } });
+      await this.saveOffers(tx, { tenantId, customerId }, name, offers, 'account');
+      return toDto(await tx.customer.findFirstOrThrow({ where: { tenantId, id: customerId }, select: customerSelect }));
+    });
+  }
+
+  private async saveOffers(tx: Prisma.TransactionClient, customer: { tenantId: string; customerId: string }, business: string, offers: Offers, source: ConsentSource): Promise<void> {
+    const wording = offerWording(business);
+    // Saying no always works; saying yes only to words that they have read.
+    if ((offers.email || offers.sms) && offers.version !== wording.version) {
+      throw ApiError.conflict('The text about offers has changed. Read it again before you save.');
+    }
+    for (const channel of ['email', 'sms'] as const) {
+      await setConsent(tx, customer, { channel, granted: offers[channel], wording: wording[channel], source });
+    }
   }
 
   async orders({ tenantId, customerId }: CustomerContext, { cursor, limit }: CustomerOrdersQuery): Promise<CustomerOrdersPage> {
@@ -190,7 +220,7 @@ export class CustomersService {
     await this.confirmPassword(customer, password, 'password');
     await this.prisma.$transaction([
       this.prisma.order.updateMany({ where: { tenantId, customerId }, data: { customerId: null } }),
-      this.prisma.customer.deleteMany({ where: { tenantId, id: customerId } }), // sessions go with it
+      this.prisma.customer.deleteMany({ where: { tenantId, id: customerId } }), // sessions and permissions go with it
     ]);
   }
 
@@ -206,10 +236,10 @@ export class CustomersService {
     return passwordHash;
   }
 
-  private async tenantId(slug: string): Promise<string> {
-    const tenant = await this.prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+  private async tenant(slug: string): Promise<{ id: string; name: string }> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { slug }, select: { id: true, name: true } });
     if (!tenant) throw ApiError.notFound('Kitchen');
-    return tenant.id;
+    return tenant;
   }
 
   private async startSession(tx: Prisma.TransactionClient, tenantId: string, customer: Row): Promise<CustomerSessionDto> {

@@ -26,5 +26,5 @@ Points, birthday offers and "every fifth order" need to know who is ordering. Un
 - Signing up tells you that an email already has an account. Avoiding that also needs email.
 - If a session ends while someone is at the checkout, the order goes through as a guest order.
 - A birthday can be changed at any time. A birthday offer must allow for that, for example once a year.
-- No consent for marketing yet, because nothing is sent.
+- Permission for offers came later: [ADR 0023](0023-customer-list-and-offers.md).
 - How long to keep unused accounts isn't decided (backlog 7).

@@ -15,7 +15,7 @@ const IN_AREA: Record<Area, Prisma.AuditEventWhereInput> = {
   locations: startsWith('location.', 'station.'),
   team: startsWith('staff.', 'auth.password'),
   discounts: startsWith('discount.', 'loyalty.'),
-  customers: startsWith('catering_enquiry.', 'feedback.'),
+  customers: startsWith('catering_enquiry.', 'feedback.', 'customer.'),
   orders: ORDERS,
   sign_ins: SIGN_INS,
 };
@@ -65,6 +65,8 @@ export class AuditLogService {
       discount: async (where) => (await this.prisma.discount.findMany({ where, select: { id: true, code: true } })).map((d) => ({ id: d.id, name: d.code })),
       order_feedback: async (where) =>
         (await this.prisma.orderFeedback.findMany({ where, select: { id: true, orderId: true } })).map((f) => ({ id: f.id, name: orderReference(f.orderId) })),
+      // Looked up, never stored: someone who deleted their account is gone from here too.
+      customer: (where) => this.prisma.customer.findMany({ where, select }),
       // Known by a reference made from the id.
       order: async (where) => where.id.in.map((id) => ({ id, name: orderReference(id) })),
       catering_enquiry: async (where) => where.id.in.map((id) => ({ id, name: orderReference(id) })),
