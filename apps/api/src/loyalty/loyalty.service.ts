@@ -72,6 +72,12 @@ export class LoyaltyService {
     };
   }
 
+  /** For staff: only the points, not a birthday offer, which would give the birthday away. null = no loyalty here. */
+  async balance(tenantId: string, customerId: string): Promise<number | null> {
+    const rules = await this.rules(tenantId);
+    return rules.isActive ? (await this.standing(tenantId, customerId, 'Europe/London', rules, this.prisma)).balance : null;
+  }
+
   private async standing(tenantId: string, customerId: string, timeZone: string, rules: LoyaltyRules, db: Prisma.TransactionClient) {
     const now = this.clock.now();
     const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);

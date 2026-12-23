@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { customerSignOutAction } from "@/app/account/actions";
-import { CustomerPasswordForm, DeleteAccountForm, DetailsForm } from "@/components/storefront/AccountForms";
+import { CustomerPasswordForm, DeleteAccountForm, DetailsForm, OffersForm } from "@/components/storefront/AccountForms";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -10,7 +10,7 @@ import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { CUSTOMER_SIGN_IN_PATH, type CustomerOrders } from "@/lib/customer";
-import { customerGet, requireCustomer } from "@/lib/customer-session";
+import { customerGet, getOfferWording, requireCustomer } from "@/lib/customer-session";
 import { pointsText, rewardMessages, type RewardsView } from "@/lib/loyalty";
 import { statusText } from "@/lib/order-status-text";
 
@@ -27,9 +27,10 @@ export default function AccountPage(props: Props) {
 async function Account({ searchParams }: Props) {
   const customer = await requireCustomer();
   const { cursor } = await searchParams;
-  const [result, rewards] = await Promise.all([
+  const [result, rewards, wording] = await Promise.all([
     customerGet<CustomerOrders>(`/orders${typeof cursor === "string" ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
     customerGet<RewardsView | null>("/rewards"),
+    getOfferWording(),
   ]);
   if (!result.ok) {
     if (result.status === 401) redirect(CUSTOMER_SIGN_IN_PATH);
@@ -127,6 +128,19 @@ async function Account({ searchParams }: Props) {
         </Card>
       </section>
 
+      <section aria-labelledby="offers-title">
+        <Card className="flex flex-col gap-4 p-6">
+          <h2 id="offers-title" className="text-xl font-bold text-ink">
+            Offers and news
+          </h2>
+          {wording ? (
+            <OffersForm key={`${customer.id} ${customer.offers.email} ${customer.offers.sms}`} customer={customer} wording={wording} />
+          ) : (
+            <p className="text-ink-muted">We can’t show your choice just now. Please try again later.</p>
+          )}
+        </Card>
+      </section>
+
       <details className="rounded-lg border border-border bg-surface p-6">
         <summary className="min-h-6 cursor-pointer font-semibold text-ink">Change password</summary>
         <div className="pt-4">
@@ -138,7 +152,7 @@ async function Account({ searchParams }: Props) {
         <summary className="min-h-6 cursor-pointer font-semibold text-ink">Delete account</summary>
         <div className="flex flex-col gap-4 pt-4">
           <p className="text-pretty text-ink">
-            This can’t be undone. Your account, saved details and points are deleted. The kitchen keeps its record of past orders, with the name and phone number you gave for
+            This can’t be undone. Your account, saved details, points and choices about offers are deleted. The kitchen keeps its record of past orders, with the name and phone number you gave for
             them.
           </p>
           <DeleteAccountForm />

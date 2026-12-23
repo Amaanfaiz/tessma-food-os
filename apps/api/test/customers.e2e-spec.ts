@@ -75,7 +75,7 @@ describe('customer accounts (e2e)', () => {
     const who = person();
     const res = await http().post(`${base(a)}/sign-up`).send({ ...who, email: ` ${who.email.toUpperCase()} ` }).expect(201);
     const { token, expiresAt, customer } = res.body.data;
-    expect(customer).toEqual({ id: expect.any(String), name: who.name, email: who.email, phone: null, birthday: null });
+    expect(customer).toEqual({ id: expect.any(String), name: who.name, email: who.email, phone: null, birthday: null, offers: { email: false, sms: false } });
     expect(new Date(expiresAt).getTime() - Date.now()).toBeGreaterThan(29.9 * 86_400_000);
     const row = await prisma.customer.findUniqueOrThrow({ where: { tenantId_id: { tenantId: a.tenant.id, id: customer.id } }, include: { sessions: true } });
     expect(row.passwordHash).toMatch(/^scrypt\$/);

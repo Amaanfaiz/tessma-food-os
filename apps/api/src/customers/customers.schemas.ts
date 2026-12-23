@@ -15,7 +15,12 @@ const birthday = z
   .strictObject({ day: z.int('Choose a day.').min(1, 'Choose a day.').max(31, 'Choose a day.'), month: z.int('Choose a month.').min(1, 'Choose a month.').max(12, 'Choose a month.') })
   .refine((b) => b.day <= DAYS_IN_MONTH[b.month - 1], { path: ['day'], message: 'That month has fewer days.' });
 
-export const signUpSchema = z.strictObject({ name: customerName, email, password: newPassword });
+/** Which boxes are ticked, and which wording was next to them (GET …/account/offer-wording). */
+export const offersSchema = z.strictObject({ version: z.string().max(40), email: z.boolean(), sms: z.boolean() });
+export type Offers = z.infer<typeof offersSchema>;
+
+/** No `offers` = no permission: never assumed. */
+export const signUpSchema = z.strictObject({ name: customerName, email, password: newPassword, offers: offersSchema.optional() });
 export type SignUp = z.infer<typeof signUpSchema>;
 
 export const customerSignInSchema = z.strictObject({ email, password: currentPassword });

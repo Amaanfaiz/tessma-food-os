@@ -15,6 +15,7 @@ const LINKS: NavLink[] = [
   { href: "/staff/locations", label: "Locations" },
 ];
 const ADMIN_LINKS: NavLink[] = [
+  { href: "/staff/customers", label: "Customers" },
   { href: "/staff/catering", label: "Catering" },
   { href: "/staff/discounts", label: "Discounts" },
   { href: "/staff/loyalty", label: "Loyalty" },

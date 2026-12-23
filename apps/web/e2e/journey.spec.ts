@@ -893,3 +893,78 @@ test("staff take orders on the till: a table in cash, and a phone order paid at 
   await expect(ticket(table)).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test("a customer says yes to offers, and an admin finds them and stops the emails", async ({ browser }) => {
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const box = (name: RegExp) => customer.getByRole("checkbox", { name });
+  let reference = "";
+
+  await test.step("the boxes start empty; the customer ticks one", async () => {
+    await customer.goto("/account/sign-up");
+    await field(customer, "Name").fill("Olive Example");
+    await field(customer, "Email").fill("olive.browser-test@example.com");
+    await field(customer, "Password").fill(randomBytes(18).toString("base64url"));
+    await expect(box(/may email me/)).not.toBeChecked();
+    await expect(box(/may text me/)).not.toBeChecked();
+    await box(/may email me/).check();
+    await customer.getByRole("button", { name: "Create account" }).click();
+    await expect(customer.getByRole("heading", { name: "Hello, Olive Example" })).toBeVisible();
+    await expect(box(/may email me/)).toBeChecked();
+    await expect(box(/may text me/)).not.toBeChecked();
+  });
+
+  await test.step("orders, and says yes to texts as well", async () => {
+    await customer.goto("/order/altrincham/biryanism");
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click(); // £10.95
+    await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+    await customer.getByRole("link", { name: /View basket/ }).click();
+    await customer.getByRole("link", { name: "Go to checkout" }).click();
+    await field(customer, "Phone number").fill("07700 900123");
+    const times = customer.getByLabel(/^Collect from/).filter({ visible: true });
+    await times.selectOption((await times.locator("option").last().getAttribute("value")) ?? "");
+    await customer.getByRole("button", { name: /^Place order/ }).click();
+    await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
+    await customer.goto("/account");
+    await box(/may text me/).check();
+    await customer.getByRole("button", { name: "Save my choice" }).click();
+    await expect(text(customer, "Your choice is saved.")).toBeVisible();
+  });
+
+  await test.step("an admin finds the customer, without the name in the address", async () => {
+    await admin.goto("/staff/sign-in");
+    await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await admin.getByRole("link", { name: "Customers", exact: true }).click();
+    await admin.getByRole("link", { name: "Email offers", exact: true }).click();
+    await expect(text(admin, "Said yes to offers by email.")).toBeVisible();
+    await field(admin, "Name, email or phone").fill("nobody like this");
+    await admin.getByRole("button", { name: "Search" }).click();
+    await expect(text(admin, "Nobody found")).toBeVisible();
+    await field(admin, "Name, email or phone").fill("olive");
+    await admin.getByRole("button", { name: "Search" }).click();
+    await expect(admin.getByRole("row").filter({ hasText: "Olive Example", visible: true })).toContainText("£10.95");
+    expect(admin.url()).not.toContain("olive");
+    await admin.getByRole("link", { name: "Olive Example" }).click();
+    await expect(admin.getByRole("heading", { name: "Olive Example" })).toBeVisible();
+    await expect(admin.getByRole("link", { name: reference }).filter({ visible: true })).toBeVisible();
+    await expect(text(admin, "Said yes to email offers when signing up")).toBeVisible();
+  });
+
+  await test.step("the admin stops the emails; the customer sees it, and the log keeps it", async () => {
+    await admin.getByRole("button", { name: "Stop email offers…" }).click();
+    await admin.getByRole("button", { name: "Yes, stop them" }).click();
+    await expect(text(admin, "Email offers stopped.")).toBeVisible();
+    await expect(text(admin, /stopped email offers for them$/)).toBeVisible();
+    await expect(admin.getByRole("button", { name: "Stop email offers…" })).toHaveCount(0);
+    await expect(admin.getByRole("button", { name: "Stop text offers…" })).toBeVisible();
+    await customer.goto("/account");
+    await expect(box(/may email me/)).not.toBeChecked();
+    await expect(box(/may text me/)).toBeChecked();
+    await admin.goto("/staff/activity?area=customers");
+    await expect(text(admin, /Stopped sending offers to/)).toBeVisible();
+  });
+
+  expect(customerProblems).toEqual([]);
+  expect(adminProblems).toEqual([]);
+});

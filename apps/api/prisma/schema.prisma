@@ -56,6 +56,7 @@ model Tenant {
   feedback          OrderFeedback[]
   customers         Customer[]
   customerSessions  CustomerSession[]
+  offerConsents     OfferConsent[]
   loyaltySettings   LoyaltySettings?
 
   @@map("tenants")
@@ -669,6 +670,7 @@ model StaffUser {
   orderEvents     OrderStatusEvent[]
   cateringEvents  CateringEnquiryEvent[]
   handledFeedback OrderFeedback[]
+  offerConsents   OfferConsent[]
   deliveries      Order[]
 
   @@unique([tenantId, id])
@@ -718,8 +720,12 @@ model Customer {
   birthDay     Int?     @map("birth_day")
   birthMonth   Int?     @map("birth_month")
   passwordHash String   @map("password_hash") @db.VarChar(255)
+  /// May we send offers? How it stands now; `offer_consents` is the proof (ADR 0023).
+  offersEmail  Boolean  @default(false) @map("offers_email")
+  offersSms    Boolean  @default(false) @map("offers_sms")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  consents OfferConsent[]
   tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   sessions CustomerSession[]
   orders   Order[]
@@ -915,4 +921,42 @@ model OrderFeedback {
   @@unique([tenantId, id])
   @@unique([tenantId, orderId])
   @@map("order_feedback")
+}
+
+/// How offers may be sent.
+enum OfferChannel {
+  email
+  sms
+
+  @@map("offer_channel")
+}
+
+enum ConsentSource {
+  sign_up
+  account
+  staff
+
+  @@map("consent_source")
+}
+
+/// Every time someone said yes or no to offers (ADR 0023). Only added to, until the account is deleted.
+model OfferConsent {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  customerId  String        @map("customer_id") @db.Uuid
+  channel     OfferChannel
+  granted     Boolean
+  /// The exact words next to the box.
+  wording     String        @db.VarChar(400)
+  source      ConsentSource
+  /// The member of staff who turned it off. Null = the customer.
+  actorUserId String?       @map("actor_user_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer Customer   @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+  actor    StaffUser? @relation(fields: [tenantId, actorUserId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, customerId])
+  @@map("offer_consents")
 }

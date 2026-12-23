@@ -4,6 +4,7 @@ import { SignUpForm } from "@/components/storefront/AccountForms";
 import { Card } from "@/components/ui/Card";
 import { LoadingState } from "@/components/ui/states";
 import { afterSignIn, CUSTOMER_SIGN_IN_PATH, withNext } from "@/lib/customer";
+import { getOfferWording } from "@/lib/customer-session";
 
 export const metadata = { title: "Create your account" };
 
@@ -23,10 +24,11 @@ export default function SignUpPage({ searchParams }: PageProps<"/account/sign-up
 
 async function Form({ searchParams }: Pick<PageProps<"/account/sign-up">, "searchParams">) {
   const next = afterSignIn((await searchParams).next);
+  const wording = await getOfferWording();
   return (
     <>
       <Card className="p-6">
-        <SignUpForm next={next} />
+        <SignUpForm next={next} wording={wording} />
       </Card>
       <p className="text-ink">
         Already have an account?{" "}

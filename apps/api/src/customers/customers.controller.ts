@@ -10,11 +10,14 @@ import {
   customerSignInSchema,
   deleteAccountSchema,
   detailsSchema,
+  offersSchema,
   signUpSchema,
   type CustomerOrdersQuery,
   type Details,
+  type Offers,
   type SignUp,
 } from './customers.schemas.js';
+import type { OfferWording } from './offer-consent.js';
 import { CustomersService, type CustomerContext, type CustomerDto, type CustomerOrdersPage, type CustomerSessionDto } from './customers.service.js';
 
 /** Getting in: no session yet. */
@@ -28,6 +31,12 @@ export class CustomerSignInController {
   @Post('sign-up')
   async signUp(@Param('tenantSlug', { schema: slug }) tenantSlug: string, @Body({ schema: signUpSchema }) body: SignUp): Promise<{ data: CustomerSessionDto }> {
     return { data: await this.customers.signUp(tenantSlug, body) };
+  }
+
+  /** The exact text next to the boxes for offers, and its version (ADR 0023). */
+  @Get('offer-wording')
+  async offerWording(@Param('tenantSlug', { schema: slug }) tenantSlug: string): Promise<{ data: OfferWording }> {
+    return { data: await this.customers.offerWording(tenantSlug) };
   }
 
   @Post('sign-in')
@@ -57,6 +66,12 @@ export class CustomerAccountController {
   @Put()
   async update(@CurrentCustomer() customer: CustomerContext, @Body({ schema: detailsSchema }) body: Details): Promise<{ data: CustomerDto }> {
     return { data: await this.customers.update(customer, body) };
+  }
+
+  /** Yes or no to offers by email and by text. */
+  @Put('offers')
+  async setOffers(@CurrentCustomer() customer: CustomerContext, @Body({ schema: offersSchema }) body: Offers): Promise<{ data: CustomerDto }> {
+    return { data: await this.customers.setOffers(customer, body) };
   }
 
   /** Orders made with this account, newest first. */
