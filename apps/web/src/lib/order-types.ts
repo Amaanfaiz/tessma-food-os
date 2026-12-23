@@ -11,7 +11,20 @@ export type KitchenLine = {
   stationId: string | null;
   prepStatus: PrepStatus;
 };
-export type KitchenOrder = { id: string; reference: string; status: OrderStatus; /** When it must be ready. */ collectionAt: string; isDelivery: boolean; lines: KitchenLine[] };
+/** Why a driver brought an order back. */
+export type DeliveryProblem = "nobody_home" | "wrong_address" | "refused" | "other";
+export type KitchenOrder = {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  /** When it must be ready. */
+  collectionAt: string;
+  isDelivery: boolean;
+  /** Null = no driver has it, or the kitchen sent it out itself. */
+  driverName: string | null;
+  deliveryProblem: DeliveryProblem | null;
+  lines: KitchenLine[];
+};
 /** Takes back one tap. It names the tap, so pressing it twice can't take back anything else. */
 export type Undo =
   | { step: "accept" }
@@ -53,6 +66,8 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   paymentStatus: "pending" | "succeeded" | "failed" | null;
   cancellation: Cancellation | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
+  driverName: string | null;
+  deliveryProblem: DeliveryProblem | null;
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];
 };
 export type StationSetup = {
@@ -66,6 +81,13 @@ export const CANCEL_REASONS: Record<CancelReason, string> = {
   too_busy: "Too busy to make it in time",
   kitchen_closed: "The kitchen has to close",
   customer_asked: "The customer asked",
+  other: "Something else",
+};
+/** In the driver's words, for the driver's choice and for the kitchen. */
+export const DELIVERY_PROBLEMS: Record<DeliveryProblem, string> = {
+  nobody_home: "Nobody came to the door",
+  wrong_address: "The address is wrong",
+  refused: "The customer didn’t want it",
   other: "Something else",
 };
 /** Cancelling is possible until the food is handed over. */

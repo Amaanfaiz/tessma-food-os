@@ -33,7 +33,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `tax_rates` | The VAT rates the business uses ("Standard rate" 2000 = 20%). Products point at one. |
 | `categories`, `products` | A brand's menu. Price in pence, a tax rate, confirmed allergens, available on/off. |
 | `modifier_groups`, `modifiers`, `product_modifier_groups` | Option groups such as size and extras, with min/max choices and extra cost in pence. |
-| `orders` | One customer order at one location, with a name, phone, the time it must be ready, totals and an idempotency key. A delivery also has its address, arrival times and fee ([ADR 0019](../decisions/0019-delivery-at-checkout.md)). |
+| `orders` | One customer order at one location, with a name, phone, the time it must be ready, totals and an idempotency key. A delivery also has its address, arrival times and fee ([ADR 0019](../decisions/0019-delivery-at-checkout.md)), and its driver ([ADR 0020](../decisions/0020-drivers.md)). |
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
 | `payments` | The payment of an order: provider, its reference, amount, status, and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). Never card details. |
@@ -44,8 +44,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `customers` | A customer's account: email, scrypt password hash, name, optional phone and birthday (no year). Orders made while signed in point to it ([ADR 0015](../decisions/0015-customer-accounts.md)). |
 | `loyalty_settings` | The loyalty rules of a tenant. Points aren't stored: they are added up from `orders` ([ADR 0016](../decisions/0016-loyalty.md)). |
 | `customer_sessions` | A signed-in customer: SHA-256 hash of the token, expiry. Separate from staff sessions. |
-| `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag, and whether the password is still temporary. |
-| `staff_locations` | The kitchens a member of the kitchen staff may open. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
+| `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `kitchen` or `driver`), active flag, and whether the password is still temporary. |
+| `staff_locations` | The kitchens a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |
 | `audit_events` | Who changed what and when: action, record, new values. Append-only. |
 

@@ -8,8 +8,9 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { ForgetOnLeave } from "@/components/ui/ForgetOnLeave";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { TextField } from "@/components/ui/TextField";
-import type { StaffAccount, StaffRole } from "@/lib/api";
+import type { StaffAccount } from "@/lib/api";
 import { initialFormState, type FormState } from "@/lib/forms";
+import { STAFF_ROLES } from "@/lib/staff-roles";
 
 type Kitchen = { id: string; name: string };
 
@@ -93,11 +94,6 @@ export function EditStaffForm({ staff, kitchens, isSelf }: { staff: StaffAccount
   );
 }
 
-const ROLES: { role: StaffRole; label: string; description: string }[] = [
-  { role: "kitchen", label: "Kitchen", description: "Sees and moves along the orders of their own kitchens." },
-  { role: "admin", label: "Admin", description: "Sees every kitchen, and changes menus, locations and staff." },
-];
-
 /** Role, and which kitchens. Admins have them all, so then there is nothing to choose. */
 function Access({ state, kitchens, staff }: { state: FormState; kitchens: Kitchen[]; staff?: StaffAccount }) {
   const { values: v, fieldErrors: e = {} } = state;
@@ -108,14 +104,14 @@ function Access({ state, kitchens, staff }: { state: FormState; kitchens: Kitche
       <fieldset className="flex flex-col gap-1" aria-describedby={e.role ? "role-error" : undefined}>
         <legend className="mb-1 font-semibold text-ink">Role</legend>
         <FieldError id="role-error" message={e.role} />
-        {ROLES.map((r) => (
-          <label key={r.role} className="flex min-h-11 items-start gap-3 py-1">
+        {Object.entries(STAFF_ROLES).map(([key, r]) => (
+          <label key={key} className="flex min-h-11 items-start gap-3 py-1">
             <input
               type="radio"
               name="role"
-              value={r.role}
-              checked={role === r.role}
-              onChange={() => setRole(r.role)}
+              value={key}
+              checked={role === key}
+              onChange={() => setRole(key)}
               className="mt-1 size-5 shrink-0 accent-primary-600"
             />
             <span>
@@ -125,9 +121,9 @@ function Access({ state, kitchens, staff }: { state: FormState; kitchens: Kitche
           </label>
         ))}
       </fieldset>
-      {role === "kitchen" && (
+      {role !== "admin" && (
         <fieldset className="flex flex-col gap-1" aria-describedby={e.locationIds ? "kitchens-error" : undefined}>
-          <legend className="mb-1 font-semibold text-ink">Kitchens they can open</legend>
+          <legend className="mb-1 font-semibold text-ink">{role === "driver" ? "Kitchens they deliver for" : "Kitchens they can open"}</legend>
           <FieldError id="kitchens-error" message={e.locationIds} />
           {kitchens.length === 0 && <p className="text-ink-muted">Add a location first.</p>}
           {kitchens.map((k) => (

@@ -20,7 +20,7 @@ import {
 import { OrdersService } from './orders.service.js';
 
 /**
- * Any signed-in role may move an order along: that is the kitchen's job, so these writes are the
+ * Admins and kitchen staff may move an order along: that is the kitchen's job, so these writes are the
  * exception to "writes are admin only" (ADR 0006). Repeating a step that is done answers 200.
  */
 @ApiTags('orders')
@@ -63,7 +63,7 @@ export class OrdersController {
     return { data: await this.orders.prep(auth, orderId, body) };
   }
 
-  /** A driver took it. Delivery orders only. */
+  /** Sent out by the kitchen itself. Delivery orders only; drivers use /v1/driver. */
   @HttpCode(200)
   @Post('orders/:orderId/send-out')
   async sendOut(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {

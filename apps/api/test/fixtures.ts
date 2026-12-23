@@ -41,14 +41,14 @@ export interface TestStaff {
   password: string;
 }
 
-/** A member of staff with a random password (synthetic, never reused). Kitchen staff get every kitchen the tenant has, unless told. */
+/** A member of staff with a random password (synthetic, never reused). Kitchen staff and drivers get every kitchen the tenant has, unless told. */
 export async function createStaff(prisma: PrismaService, tenantId: string, role: StaffRole, locationIds?: string[]): Promise<TestStaff> {
   const email = `${role}-${randomUUID().slice(0, 8)}@example.test`;
   const password = randomBytes(18).toString('base64url');
   const user = await prisma.staffUser.create({
     data: { tenantId, email, name: `Test ${role}`, role, passwordHash: await hashPassword(password) },
   });
-  if (role === 'kitchen') {
+  if (role !== 'admin') {
     const ids = locationIds ?? (await prisma.location.findMany({ where: { tenantId }, select: { id: true } })).map((l) => l.id);
     await prisma.staffLocation.createMany({ data: ids.map((locationId) => ({ tenantId, userId: user.id, locationId })) });
   }

@@ -10,6 +10,7 @@ import { bearerToken } from './session-token.js';
 /**
  * Registered globally: secure by default. Every route needs "Authorization: Bearer <token>" from
  * a live session of an active account, unless marked @Public(). @Roles() then limits by role.
+ * Drivers are the other way round: refused unless @Roles() names them (ADR 0020), or it is about their own account.
  * Any route with a `:locationId` also needs that kitchen to be one of the person's own (ADR 0009).
  */
 @Injectable()
@@ -31,12 +32,13 @@ export class AuthGuard implements CanActivate {
     }
     req.auth = auth;
 
-    if (auth.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(TEMPORARY_PASSWORD_OK, targets)) {
+    const ownAccount = this.reflector.getAllAndOverride<boolean>(TEMPORARY_PASSWORD_OK, targets);
+    if (auth.mustChangePassword && !ownAccount) {
       throw new ApiError(HttpStatus.FORBIDDEN, 'password_change_required', 'Choose your own password first.');
     }
 
     const roles = this.reflector.getAllAndOverride<StaffRole[] | undefined>(ROLES, targets);
-    if (roles && !roles.includes(auth.role)) {
+    if (roles ? !roles.includes(auth.role) : auth.role === 'driver' && !ownAccount) {
       throw new ApiError(HttpStatus.FORBIDDEN, 'forbidden', 'Your role does not allow this.');
     }
     // Same answer as a kitchen that doesn't exist, as for another tenant's.

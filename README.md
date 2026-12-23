@@ -24,7 +24,7 @@ Needs Node 24 and Docker Desktop.
 
 ```bash
 cp .env.example .env   # replace both "change-me" values with one long random password,
-                       # and set SEED_ADMIN_PASSWORD / SEED_KITCHEN_PASSWORD (12+ characters)
+                       # and set SEED_ADMIN_PASSWORD / SEED_KITCHEN_PASSWORD / SEED_DRIVER_PASSWORD (12+ characters)
 npm install
 npm run db:up          # Postgres on 127.0.0.1:5433 (dev + test databases)
 npm run db:migrate     # create the tables

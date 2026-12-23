@@ -9,6 +9,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus, PrepStatus } from '../generated/prisma/enums.js';
 import { PaymentProvider } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { lockOrder, setStatus } from './order-status.js';
 import { ORDER_VIEWS, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
@@ -27,6 +28,8 @@ const kitchenSelect = {
   status: true,
   collectionAt: true,
   fulfilment: true,
+  driver: { select: { name: true } },
+  deliveryProblem: true,
   lines: { select: lineSelect, orderBy: { id: 'asc' } },
 } as const satisfies Prisma.OrderSelect;
 
@@ -45,6 +48,8 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   status: o.status,
   collectionAt: o.collectionAt.toISOString(),
   isDelivery: o.fulfilment === 'delivery',
+  driverName: o.driver?.name ?? null,
+  deliveryProblem: o.deliveryProblem,
   lines: o.lines.map(toLine),
 });
 
@@ -225,7 +230,7 @@ export class OrdersService {
     return this.step(auth, orderId, 'accepted', () => ['placed', 'Only a new order can be accepted.']);
   }
 
-  /** A driver took it. */
+  /** It left with someone who isn't using the driver page. Drivers take orders themselves (ADR 0020). */
   sendOut(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
     return this.step(auth, orderId, 'out_for_delivery', (isDelivery) => {
       if (!isDelivery) throw ApiError.conflict('This order will be collected, so it can’t be sent out.');
@@ -265,7 +270,7 @@ export class OrdersService {
       const changed = new Set(behind.map((l) => l.id));
       const allReady = lines.every((l) => (changed.has(l.id) ? to : l.prepStatus) === 'ready');
       const next = allReady ? 'ready' : 'preparing';
-      if (next !== status) await this.setStatus(tx, auth, orderId, status, next);
+      if (next !== status) await setStatus(tx, auth, orderId, status, next);
     });
   }
 
@@ -279,8 +284,7 @@ export class OrdersService {
       if (status === 'cancelled') return; // the first reason stays
       if (status === 'completed') throw ApiError.conflict(`This order has been ${isDelivery ? 'delivered' : 'collected'}, so it can’t be cancelled.`);
       if (status === 'pending_payment') throw ApiError.conflict('This order hasn’t been paid, so there is nothing to cancel.');
-      await tx.order.update({ where: { tenantId_id: { tenantId, id: orderId } }, data: { cancelReason: reason, status: 'cancelled' } });
-      await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: status, toStatus: 'cancelled', actorUserId } });
+      await setStatus(tx, auth, orderId, status, 'cancelled', { cancelReason: reason });
       await this.audit.record({ tenantId, actorUserId, action: 'order.cancelled', entityType: 'order', entityId: orderId, changes: { reason } }, tx);
     });
     await this.refund(auth, orderId);
@@ -332,7 +336,7 @@ export class OrdersService {
           const recent = await tx.orderStatusEvent.count({ where: { tenantId, orderId, toStatus: 'completed', createdAt: { gte: since } } });
           if (recent === 0) throw ApiError.conflict(`Handed over more than ${UNDO_COLLECTED_MINUTES} minutes ago, so it can’t be undone.`);
         }
-        await this.setStatus(tx, auth, orderId, from, to);
+        await setStatus(tx, auth, orderId, from, to, undo.step === 'send_out' ? { driverId: null } : {});
         return record();
       }
 
@@ -347,7 +351,7 @@ export class OrdersService {
         now.set(id, to);
       }
       const next = [...now.values()].every((s) => s === 'waiting') ? 'accepted' : 'preparing';
-      if (next !== status) await this.setStatus(tx, auth, orderId, status, next);
+      if (next !== status) await setStatus(tx, auth, orderId, status, next);
       return record({ from: undo.from, lines: back });
     });
   }
@@ -358,7 +362,7 @@ export class OrdersService {
       const [from, refusal] = rule(isDelivery);
       if (PROGRESS.indexOf(status) >= PROGRESS.indexOf(to)) return; // already done
       if (status !== from) throw ApiError.conflict(status === 'cancelled' ? 'This order was cancelled.' : refusal);
-      await this.setStatus(tx, auth, orderId, from, to);
+      await setStatus(tx, auth, orderId, from, to, to === 'out_for_delivery' ? { deliveryProblem: null } : {});
       await this.audit.record(
         { tenantId: auth.tenantId, actorUserId: auth.userId, action: `order.${to}`, entityType: 'order', entityId: orderId },
         tx,
@@ -374,16 +378,11 @@ export class OrdersService {
     const { tenantId } = auth;
     return this.prisma.$transaction(async (tx) => {
       // Without this lock, two stations finishing at once would each see the other's dish unfinished.
-      await tx.$queryRaw`SELECT 1 FROM orders WHERE tenant_id = ${tenantId}::uuid AND id = ${orderId}::uuid FOR UPDATE`;
+      await lockOrder(tx, tenantId, orderId);
       const order = await tx.order.findFirst({ where: { ...ownOrders(auth), id: orderId }, select: { status: true, fulfilment: true } });
       if (!order) throw ApiError.notFound('Order');
       await work(tx, order.status, order.fulfilment === 'delivery');
       return toKitchenOrder(await tx.order.findFirstOrThrow({ where: { tenantId, id: orderId }, select: kitchenSelect }));
     });
-  }
-
-  private async setStatus(tx: Prisma.TransactionClient, { tenantId, userId }: AuthContext, orderId: string, from: OrderStatus, to: OrderStatus) {
-    await tx.order.update({ where: { tenantId_id: { tenantId, id: orderId } }, data: { status: to } });
-    await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: from, toStatus: to, actorUserId: userId } });
   }
 }

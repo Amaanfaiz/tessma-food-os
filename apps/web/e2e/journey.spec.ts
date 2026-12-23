@@ -665,8 +665,11 @@ test("the kitchen cancels an order and the customer gets the money back", async 
 test("a customer has an order delivered", async ({ browser }) => {
   const { page: staff, problems: staffProblems } = await openWindow(browser);
   const { page: customer, problems: customerProblems } = await openWindow(browser);
+  const { page: driver, problems: driverProblems } = await openWindow(browser);
+  await driver.setViewportSize({ width: 390, height: 844 }); // a phone
   let reference = "";
   const ticket = () => staff.getByRole("article", { name: `Order ${reference}` });
+  const delivery = () => driver.getByRole("article", { name: `Order ${reference}` });
   const chooseDelivery = async () => {
     await customer.getByRole("link", { name: "Go to checkout" }).click();
     await customer.getByRole("radio", { name: "Deliver it to me" }).check();
@@ -699,24 +702,60 @@ test("a customer has an order delivered", async ({ browser }) => {
     reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
   });
 
-  await test.step("the kitchen cooks it, sends it out and marks it delivered", async () => {
+  await test.step("the kitchen cooks it", async () => {
     await staff.goto("/staff/sign-in");
     await signIn(staff, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
     await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
     await ticket().getByRole("button", { name: /^Accept/ }).click();
     await ticket().getByRole("button", { name: /^Ready/ }).click();
     await expect(customer.getByRole("heading", { name: "Ready for the driver" })).toBeVisible();
-    await ticket().getByRole("button", { name: /^Sent out/ }).click();
+  });
+
+  await test.step("a driver signs in and only has deliveries", async () => {
+    await driver.goto("/staff/sign-in");
+    await signIn(driver, "driver@tessma.example.test", password("BROWSER_TEST_DRIVER_PASSWORD"));
+    await expect(driver.getByRole("heading", { name: "Deliveries", exact: true })).toBeVisible();
+    await expect(driver.getByRole("navigation", { name: "Staff" }).getByRole("link")).toHaveText(["Deliveries"]);
+    await driver.goto("/staff/orders");
+    await expect(driver.getByRole("heading", { name: "Deliveries", exact: true })).toBeVisible();
+    await expect(delivery()).toContainText("WA14 · 2 items");
+    await expect(delivery()).not.toContainText("Example Road");
+  });
+
+  await test.step("the driver takes it, and nobody is at home", async () => {
+    await delivery().getByRole("button", { name: /^Take it/ }).click();
+    await expect(delivery()).toContainText("2 Example Road");
+    await expect(delivery().getByRole("link", { name: /^Open map/ })).toHaveAttribute("href", /2\+Example\+Road/);
     await expect(customer.getByRole("heading", { name: "On its way" })).toBeVisible();
+    await expect(ticket()).toContainText("Driver: Demo Driver");
+    await delivery().getByRole("button", { name: /^Couldn’t deliver/ }).click();
+    await delivery().getByRole("radio", { name: "Nobody came to the door" }).check();
+    await delivery().getByRole("button", { name: "Give it back to the kitchen" }).click();
+    await expect(delivery()).not.toContainText("Example Road");
+    await expect(ticket()).toContainText("Brought back: Nobody came to the door");
+  });
+
+  await test.step("the kitchen can send it out itself, and take that back", async () => {
+    await ticket().getByRole("button", { name: /^Sent out/ }).click();
+    await expect(delivery()).toHaveCount(0);
+    await staff.getByRole("button", { name: /^Undo/ }).click();
+    await expect(delivery()).toBeVisible();
+  });
+
+  await test.step("the driver takes it again and delivers it", async () => {
+    await delivery().getByRole("button", { name: /^Take it/ }).click();
     await ticket().getByRole("link", { name: /^Details or cancel/ }).click();
     await expect(text(staff, "2 Example Road, Altrincham, WA14 1AB")).toBeVisible();
+    await expect(text(staff, "Demo Driver").first()).toBeVisible();
     await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
-    await ticket().getByRole("button", { name: /^Delivered/ }).click();
+    await delivery().getByRole("button", { name: /^Delivered/ }).click();
+    await driver.getByRole("button", { name: "Yes, delivered" }).click();
+    await expect(text(driver, "You have no deliveries")).toBeVisible();
     await expect(customer.getByRole("heading", { name: "Delivered" })).toBeVisible();
     await expect(ticket()).toHaveCount(0);
   });
 
-  expect([...staffProblems, ...customerProblems]).toEqual([]);
+  expect([...staffProblems, ...customerProblems, ...driverProblems]).toEqual([]);
 });
 
 test("an admin sets where a kitchen delivers, and customers check their postcode", async ({ browser }) => {

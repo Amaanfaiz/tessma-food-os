@@ -6,7 +6,7 @@ import "server-only";
  */
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
-export type StaffRole = "admin" | "kitchen";
+export type StaffRole = "admin" | "kitchen" | "driver";
 export type StaffUser = { id: string; name: string; email: string; role: StaffRole };
 export type Me = { user: StaffUser & { mustChangePassword: boolean }; tenant: { id: string; name: string } };
 /** An account on the staff screen. `locationIds` is empty for admins, who may open every kitchen. */

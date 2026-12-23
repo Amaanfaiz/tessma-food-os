@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CancelReason, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
+import { CancelReason, type DeliveryProblem, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 
 /** open = not handed over yet; closed = handed over or cancelled; unpaid = payment never finished. */
@@ -79,6 +79,10 @@ export interface KitchenOrder {
   /** When it must be ready. */
   collectionAt: string;
   isDelivery: boolean;
+  /** The driver who took it. Null = nobody yet, or the kitchen sent it out itself. */
+  driverName: string | null;
+  /** Why the last driver brought it back, until it goes out again. */
+  deliveryProblem: DeliveryProblem | null;
   lines: KitchenLine[];
 }
 export interface KitchenBoard {
