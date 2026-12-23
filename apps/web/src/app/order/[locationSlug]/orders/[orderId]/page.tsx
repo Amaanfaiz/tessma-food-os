@@ -10,6 +10,8 @@ import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
+import { formatPence } from "@/lib/money";
+import { CANCELLED_TEXT } from "@/lib/order-status-text";
 import { takenOffOrder } from "@/lib/loyalty";
 import { getCustomerOrder } from "@/lib/storefront";
 
@@ -39,21 +41,34 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         pointsEarned={order.pointsEarned}
         feedback={<FeedbackForm orderId={order.id} sent={order.feedbackSent} />}
       >
-        <Card className="flex flex-col gap-4 p-6 group-data-ready/order:border-2 group-data-ready/order:border-success-700">
-          <div>
-            <p className="font-semibold text-ink-muted">Say this code when you collect</p>
-            {/* The plain font, not the serif: this is read out loud at the counter. */}
-            <p className="pt-1 text-[2.5rem] leading-none font-bold tracking-widest text-ink tabular-nums">{order.reference}</p>
-          </div>
-          <div className="flex flex-col gap-1 border-t border-border pt-4">
-            <p className="font-semibold text-ink">
-              Collect at {slotTime(order.collectionAt, location.timeZone)}, {slotDay(order.collectionAt, location.timeZone)}
+        {order.cancellation ? (
+          <Card className="flex flex-col gap-2 p-6 text-ink">
+            <p>{CANCELLED_TEXT[order.cancellation.reason]}</p>
+            <p className="font-semibold">
+              {order.cancellation.refunded ? `We’ve refunded ${formatPence(order.totalPence)}.` : `Your refund of ${formatPence(order.totalPence)} is on its way.`}
             </p>
             <p className="text-sm text-ink-muted">
-              {location.name}, {location.addressLine1}, {location.city} {location.postcode}
+              Order {order.reference} at {location.name}.
+              {(order.discount || order.rewardsPence > 0) && " Points or a code you used can be used again."}
             </p>
-          </div>
-        </Card>
+          </Card>
+        ) : (
+          <Card className="flex flex-col gap-4 p-6 group-data-ready/order:border-2 group-data-ready/order:border-success-700">
+            <div>
+              <p className="font-semibold text-ink-muted">Say this code when you collect</p>
+              {/* The plain font, not the serif: this is read out loud at the counter. */}
+              <p className="pt-1 text-[2.5rem] leading-none font-bold tracking-widest text-ink tabular-nums">{order.reference}</p>
+            </div>
+            <div className="flex flex-col gap-1 border-t border-border pt-4">
+              <p className="font-semibold text-ink">
+                Collect at {slotTime(order.collectionAt, location.timeZone)}, {slotDay(order.collectionAt, location.timeZone)}
+              </p>
+              <p className="text-sm text-ink-muted">
+                {location.name}, {location.addressLine1}, {location.city} {location.postcode}
+              </p>
+            </div>
+          </Card>
+        )}
       </OrderStatusView>
       <Card role="group" aria-labelledby="items-title" className="flex flex-col gap-3">
         <h2 id="items-title" className="text-xl font-bold text-ink">

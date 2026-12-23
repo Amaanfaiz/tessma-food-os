@@ -134,6 +134,9 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
           offline && <ErrorState title="No connection">Showing orders from {slotTime(now, location.timeZone)}. Trying again…</ErrorState>
         )}
         {problem && <ErrorState title={problem} />}
+        {board.cancelled.length > 0 && (
+          <ErrorState title={`Cancelled, stop cooking: ${board.cancelled.map((o) => o.reference).join(", ")}`} />
+        )}
       </div>
       {unassigned && station !== ALL && station !== NO_STATION && (
         <p className="rounded-md bg-warning-50 px-4 py-3 font-semibold text-warning-800">
@@ -151,7 +154,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
 
       {/* At the bottom, so it never moves the orders under someone's finger. Always there, so changes are announced. */}
       <div role="status" className="sticky bottom-2 z-10">
-        {last && !signedOut && (
+        {last && !signedOut && !board.cancelled.some((o) => o.id === last.orderId) && (
           <div className="flex items-center justify-between gap-3 rounded-md border border-border-strong bg-surface py-2 pl-4 pr-2 shadow-raised">
             <p className="text-lg font-semibold text-ink">{last.text}</p>
             <Button size="lg" variant="secondary" loading={busy === last.orderId} loadingLabel="Saving…" disabled={busy !== null} aria-label={`Undo. ${last.text}`} onClick={() => takeBack(last)}>
@@ -221,6 +224,9 @@ function TicketCard({
         </div>
       )}
       {order.status === "ready" && button("Collected", { step: "complete" })}
+      <Link href={`/staff/orders/${order.id}`} className="inline-flex min-h-11 items-center self-center font-semibold text-ink underline">
+        Details or cancel<span className="sr-only">: order {order.reference}</span>
+      </Link>
     </article>
   );
 }

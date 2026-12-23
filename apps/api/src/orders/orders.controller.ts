@@ -4,9 +4,11 @@ import type { AuthContext } from '../auth/auth.types.js';
 import { CurrentAuth, TenantId } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import {
+  cancelSchema,
   listOrdersSchema,
   prepSchema,
   undoSchema,
+  type Cancel,
   type KitchenBoard,
   type KitchenOrder,
   type ListOrders,
@@ -65,6 +67,16 @@ export class OrdersController {
   @Post('orders/:orderId/complete')
   async complete(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {
     return { data: await this.orders.complete(auth, orderId) };
+  }
+
+  @HttpCode(200)
+  @Post('orders/:orderId/cancel')
+  async cancel(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: cancelSchema }) body: Cancel,
+  ): Promise<{ data: OrderDetail }> {
+    return { data: await this.orders.cancel(auth, orderId, body) };
   }
 
   @HttpCode(200)

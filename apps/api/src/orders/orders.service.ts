@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
@@ -6,8 +6,9 @@ import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus, PrepStatus } from '../generated/prisma/enums.js';
+import { PaymentProvider } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ORDER_VIEWS, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange, type Undo } from './orders.schemas.js';
+import { ORDER_VIEWS, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
   id: true,
@@ -50,6 +51,8 @@ const PREP: PrepStatus[] = ['waiting', 'preparing', 'ready'];
 
 /** A handed-over order can come back for this long. Later it is history, not a wrong tap. */
 export const UNDO_COLLECTED_MINUTES = 15;
+/** How long the kitchen screen says that an order was cancelled. */
+export const SHOW_CANCELLED_MINUTES = 10;
 
 /**
  * Staff view of orders and the kitchen's steps (ADR 0006):
@@ -58,10 +61,13 @@ export const UNDO_COLLECTED_MINUTES = 15;
  */
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly payments: PaymentProvider,
   ) {}
 
   async list(auth: AuthContext, { view, locationId, cursor, limit }: ListOrders): Promise<{ orders: OrderSummary[]; nextCursor: string | null }> {
@@ -118,7 +124,8 @@ export class OrdersService {
         vatPence: true,
         createdAt: true,
         location: { select: { name: true, timeZone: true } },
-        payment: { select: { status: true } },
+        cancelReason: true,
+        payment: { select: { status: true, refundedAt: true } },
         events: { select: { fromStatus: true, toStatus: true, createdAt: true, actor: { select: { name: true } } }, orderBy: { id: 'asc' } },
       },
     });
@@ -136,6 +143,7 @@ export class OrdersService {
       vatPence: o.vatPence,
       createdAt: o.createdAt.toISOString(),
       paymentStatus: o.payment?.status ?? null,
+      cancellation: o.cancelReason && { reason: o.cancelReason, refunded: o.payment?.refundedAt != null },
       lines: o.lines.map((l) => ({
         ...toLine(l),
         stationName: l.station?.name ?? null,
@@ -168,8 +176,26 @@ export class OrdersService {
       orderBy: [{ collectionAt: 'asc' }, { id: 'asc' }],
       select: kitchenSelect,
     });
+    const now = this.clock.now();
+    const cancelled = await this.prisma.orderStatusEvent.findMany({
+      where: {
+        tenantId,
+        toStatus: 'cancelled',
+        fromStatus: { in: ['accepted', 'preparing', 'ready'] }, // nobody had started on a new one
+        createdAt: { gte: new Date(now.getTime() - SHOW_CANCELLED_MINUTES * 60_000) },
+        order: { locationId },
+      },
+      orderBy: { id: 'desc' },
+      select: { orderId: true },
+    });
     const { stations, ...rest } = location;
-    return { now: this.clock.now().toISOString(), location: rest, stations, orders: orders.map(toKitchenOrder) };
+    return {
+      now: now.toISOString(),
+      location: rest,
+      stations,
+      orders: orders.map(toKitchenOrder),
+      cancelled: cancelled.map(({ orderId }) => ({ id: orderId, reference: orderReference(orderId) })),
+    };
   }
 
   accept(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
@@ -190,7 +216,7 @@ export class OrdersService {
       const behind = lines.filter((l) => wanted.has(l.id) && PREP.indexOf(l.prepStatus) < PREP.indexOf(to));
       if (behind.length === 0) return;
       if (status !== 'accepted' && status !== 'preparing') {
-        throw ApiError.conflict(status === 'placed' ? 'Accept the order first.' : 'This order can’t be prepared any more.');
+        throw ApiError.conflict(status === 'placed' ? 'Accept the order first.' : status === 'cancelled' ? 'This order was cancelled.' : 'This order can’t be prepared any more.');
       }
       await tx.orderLine.updateMany({ where: { tenantId, orderId, id: { in: behind.map((l) => l.id) } }, data: { prepStatus: to } });
       await this.audit.record(
@@ -208,6 +234,47 @@ export class OrdersService {
       const allReady = lines.every((l) => (changed.has(l.id) ? to : l.prepStatus) === 'ready');
       const next = allReady ? 'ready' : 'preparing';
       if (next !== status) await this.setStatus(tx, auth, orderId, status, next);
+    });
+  }
+
+  /**
+   * Cancels a paid order and gives all the money back (ADR 0017). The kitchen stops first; the refund
+   * follows. If that fails the order stays cancelled, and cancelling again only retries the refund.
+   */
+  async cancel(auth: AuthContext, orderId: string, { reason }: Cancel): Promise<OrderDetail> {
+    const { tenantId, userId: actorUserId } = auth;
+    await this.change(auth, orderId, async (tx, status) => {
+      if (status === 'cancelled') return; // the first reason stays
+      if (status === 'completed') throw ApiError.conflict('This order has been collected, so it can’t be cancelled.');
+      if (status === 'pending_payment') throw ApiError.conflict('This order hasn’t been paid, so there is nothing to cancel.');
+      await tx.order.update({ where: { tenantId_id: { tenantId, id: orderId } }, data: { cancelReason: reason, status: 'cancelled' } });
+      await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: status, toStatus: 'cancelled', actorUserId } });
+      await this.audit.record({ tenantId, actorUserId, action: 'order.cancelled', entityType: 'order', entityId: orderId, changes: { reason } }, tx);
+    });
+    await this.refund(auth, orderId);
+    return this.detail(auth, orderId);
+  }
+
+  private async refund({ tenantId, userId: actorUserId }: AuthContext, orderId: string): Promise<void> {
+    const payment = await this.prisma.payment.findFirst({
+      where: { tenantId, orderId, status: 'succeeded', refundedAt: null, order: { status: 'cancelled' } },
+      select: { id: true, amountPence: true, providerReference: true },
+    });
+    if (!payment) return; // declined, or refunded already
+    const { id, amountPence, providerReference } = payment;
+    let reference: string;
+    try {
+      if (!providerReference) throw new Error('Paid without a reference');
+      ({ reference } = await this.payments.refund({ idempotencyKey: orderId, chargeReference: providerReference, amountPence }));
+    } catch (error) {
+      this.logger.error(`Refund failed for order ${orderId}`, error instanceof Error ? error.stack : undefined);
+      return; // still owed: the order's page says so and offers to try again
+    }
+    await this.prisma.$transaction(async (tx) => {
+      // Two people at once: the provider refunds once for the same key, and only one of them records it.
+      const { count } = await tx.payment.updateMany({ where: { tenantId, id, refundedAt: null }, data: { refundedAt: this.clock.now(), refundReference: reference } });
+      if (count === 0) return;
+      await this.audit.record({ tenantId, actorUserId, action: 'order.refunded', entityType: 'order', entityId: orderId, changes: { amountPence } }, tx);
     });
   }
 
@@ -251,7 +318,7 @@ export class OrdersService {
   private step(auth: AuthContext, orderId: string, from: OrderStatus, to: OrderStatus, refusal: string): Promise<KitchenOrder> {
     return this.change(auth, orderId, async (tx, status) => {
       if (PROGRESS.indexOf(status) >= PROGRESS.indexOf(to)) return; // already done
-      if (status !== from) throw ApiError.conflict(refusal);
+      if (status !== from) throw ApiError.conflict(status === 'cancelled' ? 'This order was cancelled.' : refusal);
       await this.setStatus(tx, auth, orderId, from, to);
       await this.audit.record(
         { tenantId: auth.tenantId, actorUserId: auth.userId, action: `order.${to}`, entityType: 'order', entityId: orderId },

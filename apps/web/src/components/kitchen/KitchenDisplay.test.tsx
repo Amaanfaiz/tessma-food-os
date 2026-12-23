@@ -20,6 +20,7 @@ const board = (...orders: KitchenOrder[]): KitchenBoard => ({
   location: { id: "loc", name: "Kitchen", timeZone: "Europe/London" },
   stations: [{ id: "fryer", name: "Fryer" }],
   orders,
+  cancelled: [],
 });
 const answer = (data: KitchenBoard) => Response.json(data);
 const fetchMock = vi.fn<typeof fetch>();
@@ -197,6 +198,17 @@ describe("KitchenDisplay", () => {
       expect(screen.getByRole("button", { name: "Sound: off" })).toBeTruthy();
       expect(screen.queryByText(/Sound paused/)).toBeNull();
     });
+  });
+
+  it("says that an order was cancelled instead of letting it vanish", async () => {
+    step.mockResolvedValue({ ok: true, order: order("AAA111", { status: "accepted" }) });
+    fetchMock.mockResolvedValue(answer({ ...board(), cancelled: [{ id: "AAA111", reference: "AAA111" }] }));
+    render(<KitchenDisplay initial={board(order("AAA111"))} station="all" />);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Accept: order AAA111" })));
+    expect(screen.getByRole("button", { name: /^Undo/ })).toBeTruthy();
+    await refresh();
+    expect(screen.getByRole("alert").textContent).toContain("Cancelled, stop cooking: AAA111");
+    expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
   });
 
   it("marks late orders, but not ones that are ready", () => {

@@ -4,6 +4,10 @@ import type { OrderStatus } from "@/lib/storefront-types";
 import { COLLECTED_REFRESH_MS, STATUS_REFRESH_MS } from "@/lib/use-order-status";
 import { OrderStatusView } from "./OrderStatusView";
 
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+const router = { refresh };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: OrderStatus) => Response.json({ status });
 const wait = () => act(() => vi.advanceTimersByTimeAsync(STATUS_REFRESH_MS + 50));
@@ -51,12 +55,14 @@ describe("OrderStatusView", () => {
     expect(title()).toBe("Ready to collect");
   });
 
-  it("stops asking once the order is cancelled", async () => {
+  it("stops asking once the order is cancelled, and fetches the reason once", async () => {
+    refresh.mockReset();
     fetchMock.mockResolvedValueOnce(answer("cancelled"));
     show("pending_payment");
     await wait();
     await act(() => vi.advanceTimersByTimeAsync(COLLECTED_REFRESH_MS * 3));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the last status when the connection drops, says so, then recovers", async () => {

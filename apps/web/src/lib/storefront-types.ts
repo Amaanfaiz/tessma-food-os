@@ -67,10 +67,14 @@ export type OrderDiscount = { code: string; amountPence: number };
 
 export type CollectionSlots = { timeZone: string; days: { date: string; slots: string[] }[] };
 export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
+export type CancelReason = "sold_out" | "too_busy" | "kitchen_closed" | "customer_asked" | "other";
+/** The kitchen cancelled a paid order. `refunded: false` = the money is still on its way. */
+export type Cancellation = { reason: CancelReason; refunded: boolean };
 export type CustomerOrder = {
   id: string;
   reference: string;
   status: OrderStatus;
+  cancellation: Cancellation | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
   lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];

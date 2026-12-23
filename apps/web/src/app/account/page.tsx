@@ -93,7 +93,9 @@ async function Account({ searchParams }: Props) {
                   <p className="text-sm text-ink-muted">
                     {STATUS_TEXT[o.status].title} · {o.location.name}, {slotTime(o.collectionAt, o.location.timeZone)}, {slotDay(o.collectionAt, o.location.timeZone)}
                   </p>
-                  {(o.pointsEarned > 0 || o.pointsUsed > 0) && (
+                  {o.status === "cancelled" ? (
+                    o.pointsUsed > 0 && <p className="text-sm text-ink-muted">{pointsText(o.pointsUsed)} returned</p>
+                  ) : (o.pointsEarned > 0 || o.pointsUsed > 0) && (
                     <p className="text-sm text-ink-muted">
                       {[
                         o.pointsEarned > 0 && (o.status === "completed" ? `Earned ${pointsText(o.pointsEarned)}` : `${pointsText(o.pointsEarned)} when you collect it`),

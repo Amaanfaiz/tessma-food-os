@@ -11,6 +11,12 @@ describe('payment provider', () => {
     expect((await charge('anything else')).status).toBe('failed');
   });
 
+  it('refunds the same way for the same key', async () => {
+    const refund = () => createPaymentProvider({}).refund({ idempotencyKey: 'o1', chargeReference: 'simulated_o1', amountPence: 100 });
+    expect(await refund()).toEqual({ reference: 'simulated_refund_o1' });
+    expect(await refund()).toEqual(await refund());
+  });
+
   it('refuses simulated payments in production unless asked for', () => {
     expect(() => createPaymentProvider({ NODE_ENV: 'production' })).toThrow(/ALLOW_SIMULATED_PAYMENTS/);
     expect(createPaymentProvider({ NODE_ENV: 'production', ALLOW_SIMULATED_PAYMENTS: 'true' }).name).toBe('simulated');

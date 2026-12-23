@@ -36,7 +36,7 @@ describe("kitchen view", () => {
   });
 
   it("dishes without a station get their own tab, only when there are some", () => {
-    const board = { now: "", location: { id: "l", name: "L", timeZone: "Europe/London" }, stations: [{ id: "grill", name: "Grill" }], orders };
+    const board = { now: "", location: { id: "l", name: "L", timeZone: "Europe/London" }, stations: [{ id: "grill", name: "Grill" }], cancelled: [], orders };
     expect(stationTabs(board).map((t) => [t.key, t.count])).toEqual([[ALL, 4], ["grill", 1], [NO_STATION, 1]]);
     expect(stationTabs({ ...board, orders: orders.slice(0, 3) }).map((t) => t.key)).toEqual([ALL, "grill"]);
   });

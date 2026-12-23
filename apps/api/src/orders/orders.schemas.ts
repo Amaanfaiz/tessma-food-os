@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { OrderStatus, PaymentStatus, PrepStatus } from '../generated/prisma/enums.js';
+import { CancelReason, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 
 /** open = the kitchen still has work; closed = collected or cancelled; unpaid = payment never finished. */
@@ -39,6 +39,8 @@ export const undoSchema = z.discriminatedUnion('step', [
       .refine((lines) => new Set(lines.map((l) => l.id)).size === lines.length, 'List each dish once.'),
   }).refine((u) => u.lines.every((l) => l.to !== u.from), { message: 'A dish can only go back.', path: ['lines'] }),
 ]);
+export const cancelSchema = z.strictObject({ reason: z.enum(CancelReason, 'Choose a reason.') });
+export type Cancel = z.infer<typeof cancelSchema>;
 export type ListOrders = z.infer<typeof listOrdersSchema>;
 export type PrepChange = z.infer<typeof prepSchema>;
 export type Undo = z.infer<typeof undoSchema>;
@@ -80,6 +82,8 @@ export interface KitchenBoard {
   location: { id: string; name: string; timeZone: string };
   stations: { id: string; name: string }[];
   orders: KitchenOrder[];
+  /** Cancelled a moment ago while someone may be cooking it: it must not just vanish from the screen. */
+  cancelled: { id: string; reference: string }[];
 }
 export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCount'> {
   customerPhone: string;
@@ -90,6 +94,8 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   rewardsPence: number;
   vatPence: number;
   paymentStatus: PaymentStatus | null;
+  /** Cancelled by staff. `refunded: false` = the provider hasn't confirmed the refund: cancel again to retry it. */
+  cancellation: { reason: CancelReason; refunded: boolean } | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
   /** Oldest first. `by` is null for the system (checkout). `undone`: the order went back to this status. */
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];

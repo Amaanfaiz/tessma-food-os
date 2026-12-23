@@ -142,6 +142,9 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   `POST /v1/orders/:orderId/accept`, `.../prep` with `{ lineIds, to: "preparing" | "ready" }`,
   `.../complete`. They answer 200 with the order, also when the step was already done; a step that
   isn't allowed yet is a 409 `conflict`.
+- Cancel ([ADR 0017](../decisions/0017-cancelling-orders.md)): `POST /v1/orders/:orderId/cancel` with `{ reason }` (`sold_out`,
+  `too_busy`, `kitchen_closed`, `customer_asked`, `other`) → the order, with `cancellation: { reason, refunded }`. `refunded: false` =
+  the refund failed; sending it again retries only that. Already collected or not paid yet → 409.
 - Undo: `POST /v1/orders/:orderId/undo` with `{ step: "accept" }`, `{ step: "complete" }` or
   `{ step: "prep", from: "preparing" | "ready", lines: [{ id, to: "waiting" | "preparing" }] }`. Already
   undone → 200; the order has moved on → 409. In an order's `history`, `undone: true` marks a step back.

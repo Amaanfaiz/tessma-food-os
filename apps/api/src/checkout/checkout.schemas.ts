@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { basketSchema } from '../storefront/storefront.schemas.js';
-import { TEST_TOKENS } from './payment-provider.js';
+import { TEST_TOKENS } from '../payments/payment-provider.js';
 
 /** Who to call. Also used by the catering form. */
 export const customerName = z.string().trim().min(1, 'Enter your name.').max(80, 'Use 80 characters or fewer.');

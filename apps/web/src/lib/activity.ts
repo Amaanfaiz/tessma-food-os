@@ -49,6 +49,8 @@ const ACTIONS: Record<string, string> = {
   "catering_enquiry.updated": "Updated catering enquiry",
   "feedback.handled": "Dealt with the feedback on order",
   "order.accepted": "Accepted order",
+  "order.cancelled": "Cancelled order",
+  "order.refunded": "Refunded order",
   "order.completed": "Marked as collected: order",
   "order.dishes_preparing": "Started dishes of order",
   "order.dishes_ready": "Marked dishes ready of order",

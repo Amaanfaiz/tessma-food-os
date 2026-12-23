@@ -6,11 +6,11 @@ import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { OrderStatus } from '../generated/prisma/enums.js';
+import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
+import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
 import type { CheckoutRequest } from './checkout.schemas.js';
-import { PaymentProvider, type ChargeResult } from './payment-provider.js';
 
 /** What a customer sees of their order. Deliberately no name or phone: the link may be shared. */
 export interface CustomerOrder {
@@ -18,6 +18,8 @@ export interface CustomerOrder {
   /** Short code to say at the counter. */
   reference: string;
   status: OrderStatus;
+  /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. */
+  cancellation: { reason: CancelReason; refunded: boolean } | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
   lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
@@ -37,6 +39,8 @@ export interface CustomerOrder {
 const orderSelect = {
   id: true,
   status: true,
+  cancelReason: true,
+  payment: { select: { refundedAt: true } },
   collectionAt: true,
   subtotalPence: true,
   discountCode: true,
@@ -54,8 +58,8 @@ const orderSelect = {
   },
 } as const satisfies Prisma.OrderSelect;
 
-const existingSelect = { id: true, status: true, requestHash: true, totalPence: true } as const;
-type Existing = { id: string; status: OrderStatus; requestHash: string; totalPence: number };
+const existingSelect = { id: true, status: true, cancelReason: true, requestHash: true, totalPence: true } as const;
+type Existing = { id: string; status: OrderStatus; cancelReason: CancelReason | null; requestHash: string; totalPence: number };
 
 /**
  * Turns a basket into a paid order (ADR 0005). Safe to repeat: one idempotency key gives at most
@@ -93,7 +97,7 @@ export class CheckoutService {
         throw ApiError.conflict('An earlier attempt with different details hasn’t finished. Check your order and try again.');
       }
       await this.pay(tenantId, order, request.paymentToken);
-    } else if (order.status === 'cancelled') {
+    } else if (isUnpaid(order)) {
       throw paymentFailed();
     } else if (order.requestHash !== requestHash) {
       // The customer never saw the first answer and has changed the basket since: tell them, don't guess.
@@ -112,6 +116,7 @@ export class CheckoutService {
       id: order.id,
       reference: orderReference(order.id),
       status: order.status,
+      cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null },
       location: order.location,
       collectionAt: order.collectionAt.toISOString(),
       lines: order.lines.map((l) => ({
@@ -255,10 +260,13 @@ export class CheckoutService {
         data: { tenantId, orderId: order.id, fromStatus: 'pending_payment', toStatus, note: paid ? 'Payment succeeded' : 'Payment failed' },
       });
     });
-    const { status } = await this.prisma.order.findFirstOrThrow({ where: { tenantId, id: order.id }, select: { status: true } });
-    if (status === 'cancelled') throw paymentFailed();
+    const now = await this.prisma.order.findFirstOrThrow({ where: { tenantId, id: order.id }, select: { status: true, cancelReason: true } });
+    if (isUnpaid(now)) throw paymentFailed();
   }
 }
+
+/** Declined. An order the kitchen cancelled later has a reason: that one was paid, and its page tells the customer. */
+const isUnpaid = ({ status, cancelReason }: Pick<Existing, 'status' | 'cancelReason'>) => status === 'cancelled' && cancelReason === null;
 
 const paymentFailed = () =>
   new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
