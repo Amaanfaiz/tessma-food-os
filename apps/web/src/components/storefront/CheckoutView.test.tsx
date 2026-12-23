@@ -10,7 +10,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh: vi.fn(
 const PRODUCT = "00000000-0000-7000-8000-000000000001";
 const BASKET = "tessma.basket.v1.demo";
 const SLOTS = { timeZone: "Europe/London", days: [{ date: "2026-12-15", slots: ["2026-12-15T16:00:00.000Z"] }] };
-const show = (slots = SLOTS) => render(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={slots} />);
+const show = (slots = SLOTS, customer: { name: string; phone: string | null } | null = null) =>
+  render(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={slots} customer={customer} />);
 const submit = async () => userEvent.click(await screen.findByRole("button", { name: /Place order/ }));
 const keysSent = () => placeOrder.mock.calls.map(([, input]) => input.idempotencyKey);
 
@@ -32,6 +33,17 @@ describe("CheckoutView", () => {
     show({ timeZone: "Europe/London", days: [] });
     expect(screen.getByText(/isn’t taking orders right now/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Place order/ })).toBeNull();
+  });
+
+  it("fills in a signed-in customer's details, and offers a guest to sign in", async () => {
+    const { unmount } = show(SLOTS, { name: "Sam Example", phone: "07700900123" });
+    expect((await screen.findByLabelText<HTMLInputElement>("Name")).value).toBe("Sam Example");
+    expect(screen.getByLabelText<HTMLInputElement>("Phone number").value).toBe("07700900123");
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    unmount();
+    show();
+    expect((await screen.findByLabelText<HTMLInputElement>("Name")).value).toBe("");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/account/sign-in?next=%2Forder%2Fdemo%2Fcheckout");
   });
 
   it("repeats the same key after a lost connection, then clears the basket (AC-04)", async () => {

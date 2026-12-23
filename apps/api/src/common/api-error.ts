@@ -6,6 +6,7 @@ export type ErrorCode =
   | 'unauthenticated'
   | 'invalid_credentials'
   | 'too_many_attempts'
+  | 'email_taken'
   | 'forbidden'
   | 'password_change_required'
   | 'not_found'

@@ -40,6 +40,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `discounts` | A code customers type to pay less: percentage or amount, dates, minimum spend, number of uses. Orders and their lines keep a copy of what it took off ([ADR 0012](../decisions/0012-discount-codes.md)). |
 | `catering_enquiries` | A customer asking for catering: the event, their contact details and a status. Not an order ([ADR 0011](../decisions/0011-catering-enquiries.md)). |
 | `catering_enquiry_events` | What staff did with an enquiry: status, note, who and when. Append-only. |
+| `customers` | A customer's account: email, scrypt password hash, name, optional phone and birthday (no year). Orders made while signed in point to it ([ADR 0015](../decisions/0015-customer-accounts.md)). |
+| `customer_sessions` | A signed-in customer: SHA-256 hash of the token, expiry. Separate from staff sessions. |
 | `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag, and whether the password is still temporary. |
 | `staff_locations` | The kitchens a member of the kitchen staff may open. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |

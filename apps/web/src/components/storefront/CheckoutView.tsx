@@ -16,10 +16,19 @@ import { EmptyCard } from "./EmptyCard";
 import { useBasket } from "@/lib/basket-store";
 import { checkoutKey, forgetCheckoutKey, isSettled } from "@/lib/checkout-key";
 import { slotDay, slotTime } from "@/lib/collection-text";
+import { CUSTOMER_SIGN_IN_PATH, withNext } from "@/lib/customer";
 import { useDiscountCode } from "@/lib/discount-code";
 import { formatPence } from "@/lib/money";
 import type { CollectionSlots } from "@/lib/storefront-types";
 import { toLines, usePricedBasket } from "@/lib/use-priced-basket";
+
+type Props = {
+  locationSlug: string;
+  locationName: string;
+  slots: CollectionSlots;
+  /** Signed in: fills in the form. null = guest. */
+  customer: { name: string; phone: string | null } | null;
+};
 
 const PAYMENTS = [
   { token: "test_approve", label: "Approve the payment" },
@@ -27,10 +36,10 @@ const PAYMENTS = [
 ];
 
 /**
- * Guest checkout: name, phone, collection time, simulated payment. The details typed here are sent
- * with the order only, never kept in the browser. The order button is safe to press again.
+ * Checkout, as a guest or signed in: name, phone, collection time, simulated payment. The details typed
+ * here are sent with the order only, never kept in the browser. The order button is safe to press again.
  */
-export function CheckoutView({ locationSlug, locationName, slots }: { locationSlug: string; locationName: string; slots: CollectionSlots }) {
+export function CheckoutView({ locationSlug, locationName, slots, customer }: Props) {
   const router = useRouter();
   const slotId = useId();
   const [items, updateBasket] = useBasket(locationSlug);
@@ -154,7 +163,17 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
         <h2 id="details-title" className="text-xl font-bold text-ink">
           Your details
         </h2>
-        <TextField label="Name" name="name" autoComplete="name" required maxLength={80} error={errors.name} />
+        {customer ? (
+          <p className="text-ink-muted">You’re signed in, so this order will be in your account.</p>
+        ) : (
+          <p className="text-ink-muted">
+            <Link href={withNext(CUSTOMER_SIGN_IN_PATH, `/order/${locationSlug}/checkout`)} className="font-semibold text-primary-700 underline">
+              Sign in
+            </Link>{" "}
+            to keep this order in your account, or carry on as a guest.
+          </p>
+        )}
+        <TextField label="Name" name="name" autoComplete="name" required maxLength={80} defaultValue={customer?.name} error={errors.name} />
         <TextField
           label="Phone number"
           name="phone"
@@ -163,6 +182,7 @@ export function CheckoutView({ locationSlug, locationName, slots }: { locationSl
           hint="The kitchen only uses it if there’s a problem with your order. This is a demo: use 07700 900123."
           required
           maxLength={20}
+          defaultValue={customer?.phone ?? undefined}
           error={errors.phone}
         />
         <div className="flex flex-col gap-1.5">

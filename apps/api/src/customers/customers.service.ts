@@ -1,0 +1,207 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { normaliseEmail } from '../auth/auth.service.js';
+import { LoginThrottle } from '../auth/login-throttle.js';
+import { hashPassword, verifyPassword } from '../auth/password.js';
+import { bearerToken, hashSessionToken, newSessionToken } from '../auth/session-token.js';
+import { ApiError, prismaErrorCode } from '../common/api-error.js';
+import { orderReference } from '../common/order-reference.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import type { OrderStatus } from '../generated/prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { CustomerOrdersQuery, Details, SignUp } from './customers.schemas.js';
+
+export const CUSTOMER_SESSION_DAYS = 30;
+
+export interface CustomerContext {
+  sessionId: string;
+  tenantId: string;
+  customerId: string;
+}
+export interface CustomerDto {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  birthday: { day: number; month: number } | null;
+}
+export interface CustomerSessionDto {
+  token: string;
+  expiresAt: string;
+  customer: CustomerDto;
+}
+export interface CustomerOrdersPage {
+  orders: {
+    id: string;
+    reference: string;
+    status: OrderStatus;
+    collectionAt: string;
+    location: { slug: string; name: string; timeZone: string };
+    lines: { name: string; quantity: number }[];
+    totalPence: number;
+  }[];
+  nextCursor: string | null;
+}
+
+const customerSelect = { id: true, name: true, email: true, phone: true, birthDay: true, birthMonth: true } as const;
+type Row = Prisma.CustomerGetPayload<{ select: typeof customerSelect }>;
+const toDto = ({ birthDay, birthMonth, ...rest }: Row): CustomerDto => ({
+  ...rest,
+  birthday: birthDay && birthMonth ? { day: birthDay, month: birthMonth } : null,
+});
+
+const invalidField = (path: string, message: string) =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'validation_failed', 'Some values are not valid.', [{ path, message }]);
+const tooMany = () => new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'too_many_attempts', 'Too many wrong passwords. Try again in 15 minutes.');
+
+/** Customer accounts (ADR 0015). Passwords, tokens and throttling work as for staff (ADR 0003). */
+@Injectable()
+export class CustomersService {
+  /** Checked when the email is unknown, so unknown and known emails take the same time. */
+  private dummyHash?: Promise<string>;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly throttle: LoginThrottle,
+  ) {}
+
+  async signUp(tenantSlug: string, { name, email, password }: SignUp): Promise<CustomerSessionDto> {
+    const tenantId = await this.tenantId(tenantSlug);
+    const passwordHash = await hashPassword(password);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const customer = await tx.customer.create({ data: { tenantId, name, email: normaliseEmail(email), passwordHash }, select: customerSelect });
+        return this.startSession(tx, tenantId, customer);
+      });
+    } catch (error) {
+      if (prismaErrorCode(error) !== 'P2002') throw error;
+      throw new ApiError(HttpStatus.CONFLICT, 'email_taken', 'There is already an account with this email.', [
+        { path: 'email', message: 'There is already an account with this email. Sign in instead.' },
+      ]);
+    }
+  }
+
+  async signIn(tenantSlug: string, rawEmail: string, password: string): Promise<CustomerSessionDto> {
+    const tenantId = await this.tenantId(tenantSlug);
+    const email = normaliseEmail(rawEmail);
+    const key = `${tenantId}:${email}`;
+    if (this.throttle.retryAfterMs(key) > 0) throw tooMany();
+
+    const found = await this.prisma.customer.findUnique({
+      where: { tenantId_email: { tenantId, email } },
+      select: { ...customerSelect, passwordHash: true },
+    });
+    this.dummyHash ??= hashPassword('not-a-real-password');
+    const matches = await verifyPassword(password, found?.passwordHash ?? (await this.dummyHash));
+    if (!found || !matches) {
+      this.throttle.recordFailure(key);
+      throw new ApiError(HttpStatus.UNAUTHORIZED, 'invalid_credentials', 'Email or password is incorrect.');
+    }
+    this.throttle.recordSuccess(key);
+    const { passwordHash: _, ...customer } = found;
+    return this.prisma.$transaction((tx) => this.startSession(tx, tenantId, customer));
+  }
+
+  /** Whose session this is, in this shop; null if unknown, expired or of another shop. */
+  async resolve(tenantSlug: string, authorization: string | undefined): Promise<CustomerContext | null> {
+    const token = bearerToken(authorization);
+    if (!token) return null;
+    const session = await this.prisma.customerSession.findFirst({
+      where: { tokenHash: hashSessionToken(token), tenant: { slug: tenantSlug }, expiresAt: { gt: new Date() } },
+      select: { id: true, tenantId: true, customerId: true },
+    });
+    return session && { sessionId: session.id, tenantId: session.tenantId, customerId: session.customerId };
+  }
+
+  async me({ tenantId, customerId }: CustomerContext): Promise<CustomerDto> {
+    return toDto(await this.prisma.customer.findFirstOrThrow({ where: { tenantId, id: customerId }, select: customerSelect }));
+  }
+
+  async update({ tenantId, customerId }: CustomerContext, { name, phone, birthday }: Details): Promise<CustomerDto> {
+    const customer = await this.prisma.customer.update({
+      where: { tenantId_id: { tenantId, id: customerId } },
+      data: { name, phone, birthDay: birthday?.day ?? null, birthMonth: birthday?.month ?? null },
+      select: customerSelect,
+    });
+    return toDto(customer);
+  }
+
+  async orders({ tenantId, customerId }: CustomerContext, { cursor, limit }: CustomerOrdersQuery): Promise<CustomerOrdersPage> {
+    const rows = await this.prisma.order.findMany({
+      // Unpaid attempts never became an order.
+      where: { tenantId, customerId, status: { notIn: ['pending_payment', 'cancelled'] }, ...(cursor && { id: { lt: cursor } }) },
+      orderBy: { id: 'desc' }, // ids are made in order of time
+      take: limit + 1,
+      select: {
+        id: true,
+        status: true,
+        collectionAt: true,
+        totalPence: true,
+        location: { select: { slug: true, name: true, timeZone: true } },
+        lines: { orderBy: { id: 'asc' }, select: { productName: true, quantity: true } },
+      },
+    });
+    const page = rows.slice(0, limit);
+    return {
+      orders: page.map(({ collectionAt, lines, ...o }) => ({
+        ...o,
+        reference: orderReference(o.id),
+        collectionAt: collectionAt.toISOString(),
+        lines: lines.map((l) => ({ name: l.productName, quantity: l.quantity })),
+      })),
+      nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    };
+  }
+
+  async signOut({ tenantId, sessionId }: CustomerContext): Promise<void> {
+    await this.prisma.customerSession.deleteMany({ where: { tenantId, id: sessionId } });
+  }
+
+  async changePassword(customer: CustomerContext, currentPassword: string, newPassword: string): Promise<void> {
+    const { tenantId, customerId, sessionId } = customer;
+    const oldHash = await this.confirmPassword(customer, currentPassword, 'currentPassword');
+    if (newPassword === currentPassword) throw invalidField('newPassword', 'Choose a password you haven’t just used.');
+    const passwordHash = await hashPassword(newPassword);
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.customer.updateMany({ where: { tenantId, id: customerId, passwordHash: oldHash }, data: { passwordHash } });
+      if (count === 0) throw ApiError.conflict('Your password was changed in the meantime. Sign in again.');
+      await tx.customerSession.deleteMany({ where: { tenantId, customerId, id: { not: sessionId } } });
+    });
+  }
+
+  /** The orders stay, for the kitchen's records, but no longer belong to anyone's account. */
+  async remove(customer: CustomerContext, password: string): Promise<void> {
+    const { tenantId, customerId } = customer;
+    await this.confirmPassword(customer, password, 'password');
+    await this.prisma.$transaction([
+      this.prisma.order.updateMany({ where: { tenantId, customerId }, data: { customerId: null } }),
+      this.prisma.customer.deleteMany({ where: { tenantId, id: customerId } }), // sessions go with it
+    ]);
+  }
+
+  private async confirmPassword({ tenantId, customerId }: CustomerContext, password: string, field: string): Promise<string> {
+    const key = `confirm:${customerId}`;
+    if (this.throttle.retryAfterMs(key) > 0) throw tooMany();
+    const { passwordHash } = await this.prisma.customer.findFirstOrThrow({ where: { tenantId, id: customerId }, select: { passwordHash: true } });
+    if (!(await verifyPassword(password, passwordHash))) {
+      this.throttle.recordFailure(key);
+      throw invalidField(field, 'That isn’t your current password.');
+    }
+    this.throttle.recordSuccess(key);
+    return passwordHash;
+  }
+
+  private async tenantId(slug: string): Promise<string> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+    if (!tenant) throw ApiError.notFound('Kitchen');
+    return tenant.id;
+  }
+
+  private async startSession(tx: Prisma.TransactionClient, tenantId: string, customer: Row): Promise<CustomerSessionDto> {
+    const token = newSessionToken();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + CUSTOMER_SESSION_DAYS * 86_400_000);
+    await tx.customerSession.deleteMany({ where: { tenantId, customerId: customer.id, expiresAt: { lte: now } } });
+    await tx.customerSession.create({ data: { tenantId, customerId: customer.id, tokenHash: hashSessionToken(token), expiresAt } });
+    return { token, expiresAt: expiresAt.toISOString(), customer: toDto(customer) };
+  }
+}

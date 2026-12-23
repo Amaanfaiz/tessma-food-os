@@ -122,6 +122,12 @@ Special days ([ADR 0008](../decisions/0008-special-days.md)): `GET /v1/locations
 (any role, today and later); admin: `PUT …/special-days/:date` with `{ hours: { opens, closes } | null }`
 (null = closed all day) and `DELETE …/special-days/:date`. All three answer with the whole list.
 
+## Customer accounts ([ADR 0015](../decisions/0015-customer-accounts.md))
+Under `/v1/storefront/:tenantSlug/account`. Public: `POST sign-up` `{ name, email, password }` (201) and `POST sign-in`
+→ `{ token, expiresAt, customer }`. With the customer's token (`CustomerGuard`; a staff token is a 401): `GET` and `PUT`
+`{ name, phone | null, birthday: { day, month } | null }`, `GET orders?cursor=&limit=`, `POST sign-out`,
+`POST change-password`, `POST delete` `{ password }`. Checkout takes the same token, but doesn't need it.
+
 ## Stations, orders and the kitchen display (Day 9, [ADR 0006](../decisions/0006-stations-and-kitchen-display.md))
 - Stations: `GET /v1/locations/:locationId/stations` (with the menu categories and who cooks them);
   admin-only `POST /v1/locations/:locationId/stations`, `PATCH /v1/stations/:stationId`,
