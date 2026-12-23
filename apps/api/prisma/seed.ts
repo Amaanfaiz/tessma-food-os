@@ -53,6 +53,19 @@ const STATIONS: { name: string; cooks: [brandSlug: string, category: string][] }
 ];
 
 /** Only for a kitchen without stations, so changes made in the admin screens survive a re-seed. */
+/** Made-up fees, minimums and times: the real ones are for the business to give. */
+const DELIVERY_AREAS = [
+  { name: 'Near the kitchen', codes: ['WA14', 'WA15'], feePence: 199, minOrderPence: 1200, minMinutes: 30, maxMinutes: 45 },
+  { name: 'Further away', codes: ['M33', 'WA13', 'WA16'], feePence: 349, minOrderPence: 1800, minMinutes: 45, maxMinutes: 60 },
+];
+async function seedDeliveryAreas(tenantId: string, locationId: string) {
+  if ((await prisma.deliveryArea.count({ where: { tenantId, locationId } })) > 0) return;
+  for (const { codes, ...area } of DELIVERY_AREAS) {
+    const { id: areaId } = await prisma.deliveryArea.create({ data: { tenantId, locationId, ...area } });
+    await prisma.deliveryPostcode.createMany({ data: codes.map((code) => ({ tenantId, locationId, areaId, code })) });
+  }
+}
+
 async function seedStations(tenantId: string, locationId: string) {
   if ((await prisma.station.count({ where: { tenantId, locationId } })) > 0) return;
   await prisma.$transaction(async (tx) => {
@@ -119,6 +132,7 @@ async function main() {
   console.log(`Seeded tenant ${tenantId}: 1 company, 1 location, ${BRANDS.length} brands.`);
   await seedMenus(prisma, tenantId);
   await seedStations(tenantId, locationId);
+  await seedDeliveryAreas(tenantId, locationId);
   // Demo loyalty rules (ADR 0016). An admin's own changes are kept.
   await prisma.loyaltySettings.upsert({ where: { tenantId }, create: { tenantId, ...SUGGESTED, isActive: true }, update: {} });
 

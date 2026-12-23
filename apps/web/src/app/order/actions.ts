@@ -3,7 +3,7 @@
 import { apiRequest } from "@/lib/api";
 import { getCustomerToken } from "@/lib/customer-session";
 import { TENANT } from "@/lib/storefront";
-import type { BasketLineInput, CustomerOrder, PricedBasket } from "@/lib/storefront-types";
+import type { BasketLineInput, CustomerOrder, DeliveryAnswer, PricedBasket } from "@/lib/storefront-types";
 
 export type PriceResult = { ok: true; basket: PricedBasket } | { ok: false; message: string };
 
@@ -81,4 +81,15 @@ export async function sendFeedbackAction(orderId: string, input: { rating: numbe
   const message =
     result.code === "validation_failed" ? "Check the highlighted fields." : result.code === "conflict" ? result.message : "We couldn’t send your feedback. Please try again.";
   return { ok: false, message, fieldErrors };
+}
+
+export type DeliveryResult = { ok: true; answer: DeliveryAnswer } | { ok: false; message: string; fieldError?: string };
+
+/** Does this kitchen deliver to a postcode? The postcode isn't kept, and never goes into an address. */
+export async function checkDeliveryAction(locationSlug: string, postcode: string): Promise<DeliveryResult> {
+  const path = `/v1/storefront/${TENANT()}/locations/${encodeURIComponent(String(locationSlug))}/delivery-check`;
+  const result = await apiRequest<DeliveryAnswer>(path, { method: "POST", body: { postcode: String(postcode) } });
+  if (result.ok) return { ok: true, answer: result.data };
+  const fieldError = result.details.find((d) => d.path === "postcode")?.message;
+  return { ok: false, message: "We couldn’t check your postcode just now. Please try again.", fieldError };
 }

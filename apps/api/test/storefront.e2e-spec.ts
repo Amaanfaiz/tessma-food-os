@@ -81,6 +81,7 @@ describe('public storefront (e2e)', () => {
           addressLine1: '1 Test Street',
           city: 'Testville',
           postcode: 'TE1 1ST',
+          delivery: 'none',
           brands: [{ slug: 'alpha-burgers', name: 'Alpha Burgers', description: '', primaryColor: '#0a665a' }],
         },
       ],
