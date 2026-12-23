@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink } from "@/components/storefront/BackLink";
 import { BasketBar } from "@/components/storefront/BasketBar";
+import { DeliveryCheck } from "@/components/storefront/DeliveryCheck";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Icon } from "@/components/ui/Icon";
@@ -58,6 +59,8 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
           ))}
         </ul>
       )}
+      {location.delivery === "on" && <DeliveryCheck key={location.slug} locationSlug={location.slug} />}
+      {location.delivery === "paused" && <p className="text-ink-muted">Delivery is paused right now. You can still collect your order.</p>}
       <BasketBar locationSlug={location.slug} />
     </div>
   );

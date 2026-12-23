@@ -6,6 +6,7 @@ import { CheckoutModule } from './checkout/checkout.module.js';
 import { CollectionModule } from './collection/collection.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { HealthController } from './health/health.controller.js';
+import { DeliveryModule } from './delivery/delivery.module.js';
 import { DiscountsModule } from './discounts/discounts.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { LoyaltyModule } from './loyalty/loyalty.module.js';
@@ -28,6 +29,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     MenuModule,
     StorefrontModule,
     CollectionModule,
+    DeliveryModule,
     StationsModule,
     CustomersModule,
     LoyaltyModule,

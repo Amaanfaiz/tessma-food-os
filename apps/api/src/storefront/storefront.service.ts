@@ -24,6 +24,8 @@ export interface StorefrontLocation {
   addressLine1: string;
   city: string;
   postcode: string;
+  /** Whether it is worth asking for a postcode (ADR 0018). */
+  delivery: 'on' | 'paused' | 'none';
   brands: StorefrontBrandSummary[];
 }
 export interface StorefrontOption {
@@ -76,6 +78,8 @@ export class StorefrontService {
         addressLine1: true,
         city: true,
         postcode: true,
+        deliveryPaused: true,
+        _count: { select: { deliveryAreas: true } },
         brands: {
           where: { isActive: true, brand: { isActive: true } },
           select: { brand: { select: brandSummary } },
@@ -85,7 +89,11 @@ export class StorefrontService {
     });
     return {
       name: tenant.name,
-      locations: locations.map(({ brands, ...l }) => ({ ...l, brands: brands.map((b) => b.brand) })),
+      locations: locations.map(({ brands, deliveryPaused, _count, ...l }) => ({
+        ...l,
+        delivery: _count.deliveryAreas === 0 ? 'none' : deliveryPaused ? 'paused' : 'on',
+        brands: brands.map((b) => b.brand),
+      })),
     };
   }
 

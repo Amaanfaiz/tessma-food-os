@@ -10,7 +10,7 @@ const order = { id: "o1", status: "accepted", totalPence: 1095, customerPhone: "
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
 
 describe("CancelOrder", () => {
-  beforeEach(() => cancel.mockReset());
+  beforeEach(() => void cancel.mockReset());
 
   it("asks first, with the amount, and changes nothing if they keep the order", async () => {
     render(<CancelOrder {...order} />);

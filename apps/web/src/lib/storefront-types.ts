@@ -6,8 +6,13 @@ export type StorefrontLocation = {
   addressLine1: string;
   city: string;
   postcode: string;
+  /** Whether it is worth asking for a postcode. */
+  delivery: "on" | "paused" | "none";
   brands: StorefrontBrand[];
 };
+export type DeliveryAnswer =
+  | { postcode: string; delivers: true; feePence: number; minOrderPence: number; minMinutes: number; maxMinutes: number }
+  | { postcode: string; delivers: false; reason: "outside" | "paused" | "no_delivery" };
 export type StorefrontInfo = { name: string; locations: StorefrontLocation[] };
 export type StorefrontOptionGroup = {
   id: string;

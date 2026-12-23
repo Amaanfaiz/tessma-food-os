@@ -149,6 +149,13 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   `{ step: "prep", from: "preparing" | "ready", lines: [{ id, to: "waiting" | "preparing" }] }`. Already
   undone → 200; the order has moved on → 409. In an order's `history`, `undone: true` marks a step back.
 
+## Delivery areas ([ADR 0018](../decisions/0018-delivery-areas.md))
+- `GET /v1/locations/:locationId/delivery` → `{ paused, areas }`. Admin only, each answering the same: `PUT` it with
+  `{ paused }`, `POST /v1/locations/:locationId/delivery-areas`, `PUT` and `DELETE /v1/delivery-areas/:areaId`. An area is
+  `{ name, postcodes: ["WA14", "WA14 9"], feePence, minOrderPence, minMinutes, maxMinutes }`.
+- Public: `POST /v1/storefront/:tenantSlug/locations/:locationSlug/delivery-check` with `{ postcode }` → `delivers: true` with the
+  terms, or `delivers: false` with a `reason` (`outside`, `paused`, `no_delivery`).
+
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown
   field is a 400), `PUT` replaces a set (200), `DELETE` removes (204). Records with history are

@@ -24,6 +24,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `companies` | A legal entity of the tenant (tax and bank details later). |
 | `brands` | A customer-facing food brand. Several can share one kitchen. |
 | `locations` | A physical kitchen or restaurant, with its time zone and collection rules (preparation time, slot length, days ahead, and the most orders per collection time: null = no limit, [ADR 0007](../decisions/0007-orders-per-collection-time.md)). |
+| `delivery_areas`, `delivery_postcodes` | Where a kitchen delivers, for which fee, minimum and time. A postcode is in at most one area of a kitchen ([ADR 0018](../decisions/0018-delivery-areas.md)). |
 | `opening_hours` | When a location takes orders: at most one period per weekday, in local minutes. |
 | `special_days` | Different hours on one local date, instead of the weekday's; no hours = closed all day ([ADR 0008](../decisions/0008-special-days.md)). |
 | `stations` | A work area in one kitchen with its own screen (e.g. Grill), on/off. |

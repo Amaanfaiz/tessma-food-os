@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CollectionSettingsForm } from "@/components/staff/CollectionSettingsForm";
+import { DeliverySettingsForm } from "@/components/staff/DeliverySettingsForm";
 import { LocationBrandsForm, LocationForm } from "@/components/staff/LocationForm";
 import { PageHeader } from "@/components/staff/PageHeader";
 import { SpecialDaysForm, specialHours } from "@/components/staff/SpecialDaysForm";
@@ -9,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { LoadingState } from "@/components/ui/states";
 import type { Brand, CollectionSettings, Location, SpecialDay } from "@/lib/api";
 import { calendarDay } from "@/lib/collection-text";
+import { termsText, type DeliverySettings } from "@/lib/delivery";
 import type { StationSetup } from "@/lib/order-types";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 import { WEEKDAYS } from "@/lib/weekdays";
@@ -24,12 +26,13 @@ export default function LocationPage({ params }: PageProps<"/staff/locations/[lo
 async function LocationDetail({ params }: { params: Promise<{ locationId: string }> }) {
   const { locationId } = await params;
   const { me } = await requireStaff();
-  const [result, brands, collection, stations, special] = await Promise.all([
+  const [result, brands, collection, stations, special, deliveryResult] = await Promise.all([
     staffGet<Location>(`/v1/locations/${encodeURIComponent(locationId)}`),
     staffGet<Brand[]>("/v1/brands"),
     staffGet<CollectionSettings>(`/v1/locations/${encodeURIComponent(locationId)}/collection-settings`),
     staffGet<StationSetup>(`/v1/locations/${encodeURIComponent(locationId)}/stations`),
     staffGet<SpecialDay[]>(`/v1/locations/${encodeURIComponent(locationId)}/special-days`),
+    staffGet<DeliverySettings>(`/v1/locations/${encodeURIComponent(locationId)}/delivery`),
   ]);
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const location = unwrap(result);
@@ -37,6 +40,7 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
   const settings = unwrap(collection);
   const setup = unwrap(stations);
   const specialDays = unwrap(special);
+  const delivery = unwrap(deliveryResult);
   const isAdmin = me.user.role === "admin";
   return (
     <>
@@ -62,6 +66,12 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
               Opening hours and collection
             </h2>
             <CollectionSettingsForm locationId={location.id} settings={settings} />
+          </section>
+          <section aria-labelledby="delivery-heading" className="flex flex-col gap-4 lg:order-last">
+            <h2 id="delivery-heading" className="text-xl font-bold text-ink">
+              Delivery
+            </h2>
+            <DeliverySettingsForm locationId={location.id} settings={delivery} />
           </section>
           <section aria-labelledby="special-days-heading" className="flex flex-col gap-4 lg:order-last">
             <h2 id="special-days-heading" className="text-xl font-bold text-ink">
@@ -106,6 +116,18 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
                 {specialDays.map((day) => (
                   <li key={day.date}>
                     {calendarDay(day.date)}: {specialHours(day).toLowerCase()}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {delivery.areas.length > 0 && (
+            <>
+              <h2 className="mt-4 text-xl font-bold text-ink">Delivery{delivery.paused && " (paused)"}</h2>
+              <ul>
+                {delivery.areas.map((area) => (
+                  <li key={area.id}>
+                    {area.postcodes.join(", ")}: {termsText(area)}
                   </li>
                 ))}
               </ul>

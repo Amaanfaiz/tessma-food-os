@@ -213,12 +213,12 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await staff.getByLabel("Closed all day").check();
     await staff.getByRole("button", { name: "Save date" }).click();
     await expect(text(staff, "Closed all day").first()).toBeVisible();
-    await expect(staff.getByRole("button", { name: /^Remove / })).toHaveCount(1);
+    await expect(staff.getByRole("region", { name: "Holidays and special hours" }).getByRole("button", { name: /^Remove / })).toHaveCount(1);
     await customer.reload();
     await expect(customer.getByRole("main")).toBeVisible();
     await expect(times).toHaveCount(0);
 
-    await staff.getByRole("button", { name: /^Remove / }).click();
+    await staff.getByRole("region", { name: "Holidays and special hours" }).getByRole("button", { name: /^Remove / }).click();
     await expect(text(staff, /is back to normal hours/)).toBeVisible();
     await customer.reload();
     await expect(times).not.toHaveCount(0);
@@ -660,4 +660,65 @@ test("the kitchen cancels an order and the customer gets the money back", async 
   });
 
   expect([...staffProblems, ...customerProblems]).toEqual([]);
+});
+
+test("an admin sets where a kitchen delivers, and customers check their postcode", async ({ browser }) => {
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  const ask = async (postcode: string) => {
+    await field(customer, "Your postcode").fill(postcode);
+    await customer.getByRole("button", { name: "Check postcode" }).click();
+  };
+
+  await test.step("the areas from the seed answer a customer", async () => {
+    await customer.goto("/order/altrincham");
+    await ask("WA14");
+    await expect(text(customer, "Enter a whole UK postcode, like WA14 1AB.")).toBeVisible();
+    await ask("wa141ab");
+    await expect(text(customer, "Yes, we deliver to WA14 1AB")).toBeVisible();
+    await expect(text(customer, "£1.99 delivery for orders from £12.00. It takes 30–45 minutes.")).toBeVisible();
+    await ask("WA4 1AB");
+    await expect(text(customer, "Sorry, we don’t deliver to WA4 1AB")).toBeVisible();
+  });
+
+  await test.step("an admin adds an area, but not a postcode twice", async () => {
+    await admin.goto("/staff/sign-in");
+    await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await admin.getByRole("link", { name: "Locations", exact: true }).click();
+    await admin.getByRole("link", { name: /Altrincham/ }).first().click();
+    // The last form with these labels is "Add an area"; the ones before it are closed.
+    await field(admin, "Area name").fill("Lymm side");
+    await field(admin, "Postcode areas").fill("WA4, WA14");
+    await field(admin, "Delivery fee (£)").fill("4.50");
+    await field(admin, "Minimum order (£)").fill("20");
+    await field(admin, "Shortest time (minutes)").fill("50");
+    await field(admin, "Longest time (minutes)").fill("70");
+    await admin.getByRole("button", { name: "Add area" }).click();
+    await expect(text(admin, "WA14 is already in “Near the kitchen”.")).toBeVisible();
+    await expect(field(admin, "Delivery fee (£)")).toHaveValue("4.50");
+    await field(admin, "Postcode areas").fill("wa4");
+    await admin.getByRole("button", { name: "Add area" }).click();
+    await expect(text(admin, "“Lymm side” saved.")).toBeVisible();
+    await expect(text(admin, "£4.50 delivery · from £20.00 · 50–70 minutes")).toBeVisible();
+    await ask("WA4 1AB");
+    await expect(text(customer, "Yes, we deliver to WA4 1AB")).toBeVisible();
+  });
+
+  await test.step("pausing tells customers, and starting again brings it back", async () => {
+    await admin.getByRole("button", { name: "Pause delivery" }).click();
+    await expect(text(admin, "Delivery is paused. Customers can still collect.")).toBeVisible();
+    await ask("WA14 1AB");
+    await expect(text(customer, "Delivery is paused right now")).toBeVisible();
+    await customer.reload();
+    await expect(text(customer, "Delivery is paused right now. You can still collect your order.")).toBeVisible();
+    await admin.getByRole("button", { name: "Start delivery again" }).click();
+    await expect(text(admin, "Delivery is on again.")).toBeVisible();
+    await admin.getByRole("button", { name: "Remove Lymm side" }).click();
+    await expect(text(admin, "Area removed.")).toBeVisible();
+    await customer.reload();
+    await ask("WA4 1AB");
+    await expect(text(customer, "Sorry, we don’t deliver to WA4 1AB")).toBeVisible();
+  });
+
+  expect([...adminProblems, ...customerProblems]).toEqual([]);
 });
