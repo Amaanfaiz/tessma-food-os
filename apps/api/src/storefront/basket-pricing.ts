@@ -1,3 +1,5 @@
+import type { OfferKind } from '../generated/prisma/enums.js';
+
 /**
  * Prices a basket from the catalogue: pure, no database, unit-tested. The server is the only
  * place a price is decided; whatever a browser shows is an estimate.
@@ -16,6 +18,14 @@ export interface DiscountRule {
 }
 /** A code the customer typed: the rule if it can be used now, otherwise why not. */
 export type EnteredDiscount = { code: string } & ({ rule: DiscountRule } | { problem: string });
+
+/** What loyalty offers this customer now (ADR 0016). */
+export interface Rewards {
+  pointsPerPound: number;
+  offer: { kind: OfferKind; percent: number } | null;
+  /** null = a guest. `rewardPoints` points take `rewardPence` off; only whole steps can be used. */
+  points: { balance: number; rewardPoints: number; rewardPence: number; use: boolean } | null;
+}
 
 export interface BasketLineInput {
   productId: string;
@@ -60,9 +70,9 @@ export interface PricedLine {
   optionIds: string[];
   quantity: number;
   unitPricePence: number;
-  /** Before the discount. */
+  /** Before anything is taken off. */
   lineTotalPence: number;
-  /** This line's share of the discount. */
+  /** This line's share of all that is taken off: code, offer and points. */
   discountPence: number;
   vatPence: number;
   problem: LineProblem | null;
@@ -74,7 +84,14 @@ export interface PricedBasket {
   subtotalPence: number;
   /** The code the customer typed. With a `problem` it takes nothing off, but doesn't stop the order. */
   discount: { code: string; problem: string | null } | null;
+  /** What the code took off. */
   discountPence: number;
+  /** An automatic offer, worked out on what is left after the code. */
+  offer: { kind: OfferKind; percent: number; amountPence: number } | null;
+  /** null = a guest, or no loyalty here. `canUse` points would take `canUsePence` off this basket. */
+  points: { balance: number; canUse: number; canUsePence: number; used: number; amountPence: number } | null;
+  /** What this order would earn, for a guest too (who doesn't get them). */
+  pointsToEarn: number;
   /** What the customer pays. */
   totalPence: number;
   vatPence: number;
@@ -88,7 +105,7 @@ export function vatIncluded(grossPence: number, rateBps: number): number {
 const pounds = (pence: number) => `£${(pence / 100).toFixed(2)}`;
 
 /** Rounded down, and never the whole price: a payment provider can't take £0. */
-export function discountOn(subtotalPence: number, { kind, value }: DiscountRule): number {
+export function discountOn(subtotalPence: number, { kind, value }: Omit<DiscountRule, 'minSpendPence'>): number {
   const off = kind === 'percent' ? Math.floor((subtotalPence * value) / 100) : value;
   return Math.max(0, Math.min(off, subtotalPence - 1));
 }
@@ -109,6 +126,7 @@ export function priceBasket(
   input: BasketLineInput[],
   catalogue: Map<string, CatalogueProduct>,
   entered: EnteredDiscount | null = null,
+  rewards: Rewards | null = null,
 ): PricedBasket {
   const lines = input.map((line) => priceLine(line, catalogue.get(line.productId)));
   // Lines with a problem are shown (so the customer can see and remove them) but not charged.
@@ -124,7 +142,14 @@ export function priceBasket(
     if (missing > 0) problem = `Add ${pounds(missing)} more to use this code. It works from ${pounds(rule.minSpendPence)}.`;
     else discountPence = discountOn(subtotalPence, rule);
   }
-  shareOut(discountPence, ok.map((l) => l.lineTotalPence)).forEach((share, i) => {
+  // In this order: code, offer, points. Each works on what the one before left, and something is always left to pay.
+  let left = subtotalPence - discountPence;
+  const offerPence = rewards?.offer ? discountOn(left, { kind: 'percent', value: rewards.offer.percent }) : 0;
+  left -= offerPence;
+  const points = rewards?.points ? pointsFor(left, rewards.points) : null;
+  const totalPence = left - (points?.amountPence ?? 0);
+
+  shareOut(subtotalPence - totalPence, ok.map((l) => l.lineTotalPence)).forEach((share, i) => {
     if (share === 0) return;
     const line = ok[i];
     line.discountPence = share;
@@ -137,10 +162,19 @@ export function priceBasket(
     subtotalPence,
     discount: entered && { code: entered.code, problem },
     discountPence,
-    totalPence: subtotalPence - discountPence,
+    offer: rewards?.offer && offerPence > 0 ? { ...rewards.offer, amountPence: offerPence } : null,
+    points,
+    pointsToEarn: Math.floor((totalPence * (rewards?.pointsPerPound ?? 0)) / 100),
+    totalPence,
     vatPence: ok.reduce((n, l) => n + l.vatPence, 0),
     canCheckout: lines.length > 0 && ok.length === lines.length,
   };
+}
+
+function pointsFor(pence: number, { balance, rewardPoints, rewardPence, use }: NonNullable<Rewards['points']>): PricedBasket['points'] {
+  const steps = Math.max(0, Math.min(Math.floor(balance / rewardPoints), Math.floor((pence - 1) / rewardPence)));
+  const [canUse, canUsePence] = [steps * rewardPoints, steps * rewardPence];
+  return { balance, canUse, canUsePence, used: use ? canUse : 0, amountPence: use ? canUsePence : 0 };
 }
 
 function priceLine(line: BasketLineInput, product: CatalogueProduct | undefined): PricedLine {

@@ -38,6 +38,9 @@ export interface CustomerOrdersPage {
     location: { slug: string; name: string; timeZone: string };
     lines: { name: string; quantity: number }[];
     totalPence: number;
+    /** Theirs once the order is collected. */
+    pointsEarned: number;
+    pointsUsed: number;
   }[];
   nextCursor: string | null;
 }
@@ -136,6 +139,8 @@ export class CustomersService {
         status: true,
         collectionAt: true,
         totalPence: true,
+        pointsEarned: true,
+        pointsUsed: true,
         location: { select: { slug: true, name: true, timeZone: true } },
         lines: { orderBy: { id: 'asc' }, select: { productName: true, quantity: true } },
       },

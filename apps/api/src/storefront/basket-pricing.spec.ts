@@ -85,7 +85,8 @@ describe('priceBasket', () => {
 
   it('an empty basket cannot be checked out', () => {
     expect(priceBasket([], catalogue)).toEqual({
-      lines: [], itemCount: 0, subtotalPence: 0, discount: null, discountPence: 0, totalPence: 0, vatPence: 0, canCheckout: false,
+      lines: [], itemCount: 0, subtotalPence: 0, discount: null, discountPence: 0, offer: null, points: null, pointsToEarn: 0,
+      totalPence: 0, vatPence: 0, canCheckout: false,
     });
   });
 });
@@ -129,10 +130,10 @@ describe('discounts', () => {
   });
 
   it('rounds down and always leaves something to pay', () => {
-    expect(discountOn(999, { kind: 'percent', value: 10, minSpendPence: 0 })).toBe(99);
-    expect(discountOn(1, { kind: 'percent', value: 99, minSpendPence: 0 })).toBe(0);
-    expect(discountOn(500, { kind: 'amount', value: 500, minSpendPence: 0 })).toBe(499);
-    expect(discountOn(0, { kind: 'percent', value: 50, minSpendPence: 0 })).toBe(0);
+    expect(discountOn(999, { kind: 'percent', value: 10 })).toBe(99);
+    expect(discountOn(1, { kind: 'percent', value: 99 })).toBe(0);
+    expect(discountOn(500, { kind: 'amount', value: 500 })).toBe(499);
+    expect(discountOn(0, { kind: 'percent', value: 50 })).toBe(0);
   });
 
   it('shares always add up, and never exceed their line', () => {
@@ -144,5 +145,47 @@ describe('discounts', () => {
         expect(shares.every((s, i) => s >= 0 && s <= totals[i])).toBe(true);
       }
     }
+  });
+});
+
+describe('loyalty', () => {
+  const two = [
+    { productId: 'p1', optionIds: ['reg'], quantity: 2 }, // 1790 at 20% VAT
+    { productId: 'p2', optionIds: [], quantity: 2 }, // 200, zero rated
+  ];
+  const points = (balance: number, use = true) => ({ balance, rewardPoints: 100, rewardPence: 50, use });
+  const offer = { kind: 'nth_order' as const, percent: 5 };
+
+  it('takes off code, then offer, then points, and shares it all over the lines', () => {
+    const code = { code: 'TEN', rule: { kind: 'percent' as const, value: 10, minSpendPence: 0 } };
+    const basket = priceBasket(two, catalogue, code, { pointsPerPound: 10, offer, points: points(250) });
+    // 1990 − 199 = 1791; 5% of that = 89; 200 points = 100
+    expect(basket).toMatchObject({
+      discountPence: 199,
+      offer: { ...offer, amountPence: 89 },
+      points: { balance: 250, canUse: 200, canUsePence: 100, used: 200, amountPence: 100 },
+      totalPence: 1602,
+      pointsToEarn: 160,
+    });
+    expect(basket.lines.reduce((n, l) => n + l.discountPence, 0)).toBe(1990 - 1602);
+    expect(basket.lines[0].vatPence).toBe(vatIncluded(1790 - basket.lines[0].discountPence, 2000));
+  });
+
+  it('only says what the points could do until the customer uses them', () => {
+    const basket = priceBasket(two, catalogue, null, { pointsPerPound: 10, offer: null, points: points(250, false) });
+    expect(basket).toMatchObject({ totalPence: 1990, points: { canUse: 200, canUsePence: 100, used: 0, amountPence: 0 } });
+  });
+
+  it.each([
+    ['too few points', 99, 0, 1990],
+    ['a balance below zero', -40, 0, 1990],
+    ['more points than the price: something is left to pay', 1_000_000, 3900, 40],
+  ])('%s', (_, balance, used, totalPence) => {
+    expect(priceBasket(two, catalogue, null, { pointsPerPound: 10, offer: null, points: points(balance) })).toMatchObject({ points: { used }, totalPence });
+  });
+
+  it('tells a guest what they would earn, and an empty basket earns nothing', () => {
+    expect(priceBasket(two, catalogue, null, { pointsPerPound: 10, offer: null, points: null })).toMatchObject({ points: null, pointsToEarn: 199 });
+    expect(priceBasket([], catalogue, null, { pointsPerPound: 10, offer, points: points(500) })).toMatchObject({ offer: null, points: { canUse: 0 }, pointsToEarn: 0, totalPence: 0 });
   });
 });

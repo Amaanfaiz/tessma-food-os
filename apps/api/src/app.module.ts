@@ -8,6 +8,7 @@ import { CustomersModule } from './customers/customers.module.js';
 import { HealthController } from './health/health.controller.js';
 import { DiscountsModule } from './discounts/discounts.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
+import { LoyaltyModule } from './loyalty/loyalty.module.js';
 import { MenuModule } from './menu/menu.module.js';
 import { OrganisationModule } from './organisation/organisation.module.js';
 import { OrdersModule } from './orders/orders.module.js';
@@ -29,6 +30,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     CollectionModule,
     StationsModule,
     CustomersModule,
+    LoyaltyModule,
     CheckoutModule,
     OrdersModule,
     ReportsModule,

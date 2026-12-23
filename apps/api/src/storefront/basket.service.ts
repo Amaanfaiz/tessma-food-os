@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/api-error.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { priceBasket, type CatalogueProduct, type PricedBasket } from './basket-pricing.js';
 import type { BasketRequest } from './storefront.schemas.js';
@@ -26,17 +27,20 @@ export class BasketService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly discounts: DiscountsService,
+    private readonly loyalty: LoyaltyService,
   ) {}
 
-  async price(tenantSlug: string, locationSlug: string, request: BasketRequest): Promise<PricedBasket> {
-    return (await this.quote(tenantSlug, locationSlug, request)).basket;
+  async price(tenantSlug: string, locationSlug: string, request: BasketRequest, customerId: string | null): Promise<PricedBasket> {
+    return (await this.quote(tenantSlug, locationSlug, request, customerId)).basket;
   }
 
   /** Checkout passes its transaction, so it stores exactly the prices it read there. */
   async quote(
     tenantSlug: string,
     locationSlug: string,
-    { lines, discountCode }: BasketRequest,
+    { lines, discountCode, usePoints }: BasketRequest,
+    /** Signed in, in this shop. */
+    customerId: string | null,
     db: Prisma.TransactionClient = this.prisma,
   ): Promise<BasketQuote> {
     const location = await db.location.findFirst({
@@ -96,7 +100,8 @@ export class BasketService {
       ]),
     );
     const entered = discountCode ? await this.discounts.find(location.tenantId, discountCode, location.timeZone, db) : null;
-    const basket = priceBasket(lines, catalogue, entered);
+    const rewards = await this.loyalty.rewards(location.tenantId, customerId, location.timeZone, usePoints, db);
+    const basket = priceBasket(lines, catalogue, entered, rewards);
     return {
       locationId: location.id,
       basket,

@@ -18,6 +18,7 @@ import { checkoutKey, forgetCheckoutKey, isSettled } from "@/lib/checkout-key";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { CUSTOMER_SIGN_IN_PATH, withNext } from "@/lib/customer";
 import { useDiscountCode } from "@/lib/discount-code";
+import { pointsText, takenOff } from "@/lib/loyalty";
 import { formatPence } from "@/lib/money";
 import type { CollectionSlots } from "@/lib/storefront-types";
 import { toLines, usePricedBasket } from "@/lib/use-priced-basket";
@@ -44,7 +45,8 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
   const slotId = useId();
   const [items, updateBasket] = useBasket(locationSlug);
   const [code, setCode] = useDiscountCode(locationSlug);
-  const { current, retry } = usePricedBasket(locationSlug, items, code);
+  const [usePoints, setUsePoints] = useState(false);
+  const { current, last, retry } = usePricedBasket(locationSlug, items, code, usePoints);
   const [failure, setFailure] = useState<Extract<CheckoutResult, { ok: false }> | null>(null);
   const [sending, setSending] = useState(false);
   const [placed, setPlaced] = useState(false);
@@ -83,7 +85,8 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
       </EmptyCard>,
     );
   }
-  if (current === null && !failure) return page(<LoadingState label="Checking prices…" />);
+  // Later changes (using points) are priced inside the form, so nothing typed is lost.
+  if (current === null && last === null && !failure) return page(<LoadingState label="Checking prices…" />);
   if (current && !current.ok) {
     return page(
       <>
@@ -97,6 +100,7 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
     );
   }
   const basket = current?.ok ? current.basket : null;
+  const points = basket?.points ?? (last?.ok ? last.basket.points : null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,6 +119,7 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
         expectedTotalPence: basket.totalPence,
         lines: toLines(items),
         discountCode: code,
+        usePoints,
       });
     } catch {
       // The connection dropped, so the order may exist: keep the key and let them press again.
@@ -232,6 +237,16 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
         <h2 id="summary-title" className="text-xl font-bold text-ink">
           Your order
         </h2>
+        {points && points.canUse > 0 && (
+          <ChoiceRow
+            type="checkbox"
+            name="usePoints"
+            label={`Use ${pointsText(points.canUse)}`}
+            detail={`${formatPence(points.canUsePence)} off`}
+            checked={usePoints}
+            onChange={(event) => setUsePoints(event.target.checked)}
+          />
+        )}
         {basket ? (
           <>
             <ul className="divide-y divide-border border-b border-border">
@@ -245,7 +260,7 @@ export function CheckoutView({ locationSlug, locationName, slots, customer }: Pr
                 </li>
               ))}
             </ul>
-            {basket.discountPence > 0 && <DiscountLines subtotalPence={basket.subtotalPence} code={code} amountPence={basket.discountPence} />}
+            <DiscountLines subtotalPence={basket.subtotalPence} taken={takenOff(basket)} />
             {basket.discount?.problem && (
               <p className="text-ink">
                 Code {basket.discount.code} isn’t used: {basket.discount.problem}

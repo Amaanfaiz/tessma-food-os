@@ -11,7 +11,7 @@ const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:
 
 /** Sums come back as double precision: exact for whole pence, and a plain number in JavaScript. */
 const ORDERS_AND_SALES = Prisma.sql`COUNT(*)::int AS "orders", COALESCE(SUM(o.total_pence), 0)::float8 AS "salesPence"`;
-const TOTALS = Prisma.sql`${ORDERS_AND_SALES}, COALESCE(SUM(o.vat_pence), 0)::float8 AS "vatPence", COALESCE(SUM(o.discount_pence), 0)::float8 AS "discountPence"`;
+const TOTALS = Prisma.sql`${ORDERS_AND_SALES}, COALESCE(SUM(o.vat_pence), 0)::float8 AS "vatPence", COALESCE(SUM(o.discount_pence + o.offer_pence + o.points_pence), 0)::float8 AS "discountPence"`;
 
 /**
  * Sales figures, worked out from the orders themselves (ADR 0010). A sale is a paid order, on the day

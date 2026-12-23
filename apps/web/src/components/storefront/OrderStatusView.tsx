@@ -2,18 +2,19 @@
 
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { pointsText } from "@/lib/loyalty";
 import { STATUS_TEXT } from "@/lib/order-status-text";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { useOrderStatus } from "@/lib/use-order-status";
 import { OrderProgress } from "./OrderProgress";
 
-type Props = { locationSlug: string; orderId: string; initial: OrderStatus; /** The collection code card. */ children?: ReactNode; /** Shown once the order is collected. */ feedback?: ReactNode };
+type Props = { locationSlug: string; orderId: string; initial: OrderStatus; /** 0 = none. */ pointsEarned: number; /** The collection code card. */ children?: ReactNode; /** Shown once the order is collected. */ feedback?: ReactNode };
 
 /**
  * The top of the order page. It changes by itself, and screen readers announce each change.
  * Once the food is ready, the collection code moves above the progress: it is what they need at the counter.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, children, feedback }: Props) {
+export function OrderStatusView({ locationSlug, orderId, initial, pointsEarned, children, feedback }: Props) {
   const { status, offline, finished } = useOrderStatus(locationSlug, orderId, initial);
   const ready = status === "ready";
   const progress = <OrderProgress key="progress" status={status} />;
@@ -35,6 +36,11 @@ export function OrderStatusView({ locationSlug, orderId, initial, children, feed
             <p className={ready ? "font-semibold text-success-700" : "text-ink"}>{STATUS_TEXT[status].text}</p>
           </div>
         </div>
+        {pointsEarned > 0 && status !== "cancelled" && (
+          <p role="status" className="font-semibold text-primary-700">
+            {status === "completed" ? `You earned ${pointsText(pointsEarned)}.` : `You’ll earn ${pointsText(pointsEarned)} when you collect it.`}
+          </p>
+        )}
         {!finished &&
           (offline ? (
             <p role="alert" className="flex gap-2 rounded-md border border-warning-800 bg-warning-50 p-3 text-sm text-warning-800">

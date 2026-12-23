@@ -26,7 +26,7 @@ describe("CheckoutView", () => {
       ]),
     );
     const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
-    priceBasket.mockResolvedValue({ ok: true, basket: { lines: [line], subtotalPence: 295, discount: null, discountPence: 0, totalPence: 295, vatPence: 49, canCheckout: true } });
+    priceBasket.mockResolvedValue({ ok: true, basket: { lines: [line], subtotalPence: 295, discount: null, discountPence: 0, offer: null, points: null, pointsToEarn: 0, totalPence: 295, vatPence: 49, canCheckout: true } });
   });
 
   it("says so when the kitchen has no collection times", () => {
@@ -46,6 +46,27 @@ describe("CheckoutView", () => {
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/account/sign-in?next=%2Forder%2Fdemo%2Fcheckout");
   });
 
+  it("uses points when asked, without losing what was typed", async () => {
+    const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
+    priceBasket.mockImplementation(async (_slug: string, _lines: object[], _code: string, use: boolean) => ({
+      ok: true,
+      basket: {
+        lines: [line], subtotalPence: 295, discount: null, discountPence: 0, offer: null, pointsToEarn: 24, vatPence: 41, canCheckout: true,
+        points: { balance: 130, canUse: 100, canUsePence: 50, used: use ? 100 : 0, amountPence: use ? 50 : 0 },
+        totalPence: use ? 245 : 295,
+      },
+    }));
+    placeOrder.mockResolvedValue({ ok: true, orderId: "o1" });
+    show();
+    await userEvent.type(await screen.findByLabelText("Name"), "Sam");
+    await userEvent.click(screen.getByRole("checkbox", { name: /Use 100 points/ }));
+    expect(await screen.findByRole("button", { name: "Place order · £2.45" })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Sam");
+    await submit();
+    await waitFor(() => expect(placeOrder).toHaveBeenCalled());
+    expect(placeOrder.mock.calls[0][1]).toMatchObject({ usePoints: true, expectedTotalPence: 245, name: "Sam" });
+  });
+
   it("repeats the same key after a lost connection, then clears the basket (AC-04)", async () => {
     placeOrder.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({ ok: true, orderId: "o1" });
     show();
@@ -63,7 +84,7 @@ describe("CheckoutView", () => {
     const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
     priceBasket.mockResolvedValue({
       ok: true,
-      basket: { lines: [line], subtotalPence: 295, discount: { code: "TEN", problem: null }, discountPence: 29, totalPence: 266, vatPence: 44, canCheckout: true },
+      basket: { lines: [line], subtotalPence: 295, discount: { code: "TEN", problem: null }, discountPence: 29, offer: null, points: null, pointsToEarn: 0, totalPence: 266, vatPence: 44, canCheckout: true },
     });
     placeOrder.mockResolvedValue({ ok: true, orderId: "o1" });
     show();

@@ -86,6 +86,8 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   /** Before the discount. */
   subtotalPence: number;
   discount: { code: string; amountPence: number } | null;
+  /** Loyalty offer and points together (ADR 0016). */
+  rewardsPence: number;
   vatPence: number;
   paymentStatus: PaymentStatus | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];

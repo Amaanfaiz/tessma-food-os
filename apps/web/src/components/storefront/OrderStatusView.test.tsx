@@ -7,7 +7,8 @@ import { OrderStatusView } from "./OrderStatusView";
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: OrderStatus) => Response.json({ status });
 const wait = () => act(() => vi.advanceTimersByTimeAsync(STATUS_REFRESH_MS + 50));
-const show = (initial: OrderStatus) => render(<OrderStatusView locationSlug="town" orderId="order-1" initial={initial} feedback={<p>Rate it</p>}><p>Code card</p></OrderStatusView>);
+const show = (initial: OrderStatus, pointsEarned = 0) =>
+  render(<OrderStatusView locationSlug="town" orderId="order-1" initial={initial} pointsEarned={pointsEarned} feedback={<p>Rate it</p>}><p>Code card</p></OrderStatusView>);
 const title = () => screen.getByRole("heading").textContent;
 const hide = (hidden: boolean) => {
   vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
@@ -99,5 +100,16 @@ describe("OrderStatusView", () => {
     await hide(false);
     expect(title()).toBe("Ready to collect");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what the order earns, and that it is theirs once collected", () => {
+    const { unmount } = show("placed", 120);
+    expect(screen.getByText("You’ll earn 120 points when you collect it.")).toBeTruthy();
+    unmount();
+    const collected = show("completed", 120);
+    expect(screen.getByText("You earned 120 points.")).toBeTruthy();
+    collected.unmount();
+    show("cancelled", 120);
+    expect(screen.queryByText(/120 points/)).toBeNull();
   });
 });
