@@ -428,6 +428,15 @@ enum OrderStatus {
   @@map("order_status")
 }
 
+/// Where the order was taken (ADR 0022). Counter and phone orders are entered by staff on the till.
+enum OrderChannel {
+  online
+  counter
+  phone
+
+  @@map("order_channel")
+}
+
 enum Fulfilment {
   collection
   delivery
@@ -463,8 +472,12 @@ model Order {
   status             OrderStatus      @default(pending_payment)
   /// Set when staff cancel it (ADR 0017). A cancelled order without a reason was never paid.
   cancelReason       CancelReason?    @map("cancel_reason")
-  customerName       String           @map("customer_name") @db.VarChar(80)
-  customerPhone      String           @map("customer_phone") @db.VarChar(20)
+  channel            OrderChannel     @default(online)
+  /// Eaten in, at this table (counter orders only). Null = taken away or delivered.
+  tableLabel         String?          @map("table_label") @db.VarChar(10)
+  /// Only a counter order can do without a name and phone: that customer is standing there.
+  customerName       String?          @map("customer_name") @db.VarChar(80)
+  customerPhone      String?          @map("customer_phone") @db.VarChar(20)
   /// What the customer says they are allergic to (ADR 0021). Health data: kitchen screens and staff order pages only.
   allergies          String?          @db.VarChar(200)
   /// When the kitchen must have it ready: the start of the slot the customer chose. A delivery reaches them later.

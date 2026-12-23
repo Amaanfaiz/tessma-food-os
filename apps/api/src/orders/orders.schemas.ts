@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { CancelReason, type DeliveryProblem, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
+import { CancelReason, type DeliveryProblem, type OrderChannel, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
+import { TILL_METHODS, type PaymentMethod } from '../payments/till-payment.js';
 
 /** open = not handed over yet; closed = handed over or cancelled; unpaid = payment never finished. */
 export const ORDER_VIEWS = {
@@ -43,19 +44,35 @@ export const undoSchema = z.discriminatedUnion('step', [
 /** `allergiesRead`: someone in the kitchen has read what the customer is allergic to (ADR 0021). Nothing sent = no. */
 export const acceptSchema = z.strictObject({ allergiesRead: z.boolean().default(false) }).default({ allergiesRead: false });
 export type Accept = z.infer<typeof acceptSchema>;
-export const cancelSchema = z.strictObject({ reason: z.enum(CancelReason, 'Choose a reason.') });
+export const cancelSchema = z.strictObject({
+  reason: z.enum(CancelReason, 'Choose a reason.'),
+  /** Staff gave cash or card money back themselves (ADR 0022). Means nothing for an online payment. */
+  moneyReturned: z.boolean().default(false),
+});
+/** Taken by staff, for an order that is paid when it is collected. */
+export const paySchema = z.strictObject({ method: z.enum(TILL_METHODS, 'Choose cash or card.') });
+export type Pay = z.infer<typeof paySchema>;
 export type Cancel = z.infer<typeof cancelSchema>;
 export type ListOrders = z.infer<typeof listOrdersSchema>;
 export type PrepChange = z.infer<typeof prepSchema>;
 export type Undo = z.infer<typeof undoSchema>;
 
-export interface OrderSummary {
+/** Where it was taken, and what is still to pay (ADR 0022). */
+export interface OrderOrigin {
+  channel: OrderChannel;
+  /** Eaten in, at this table. */
+  tableLabel: string | null;
+  /** Has to be paid before it is handed over. */
+  unpaid: boolean;
+}
+export interface OrderSummary extends OrderOrigin {
   id: string;
   reference: string;
   status: OrderStatus;
   locationName: string;
   timeZone: string;
-  customerName: string;
+  /** null = a counter order without a name. */
+  customerName: string | null;
   brandNames: string[];
   itemCount: number;
   totalPence: number;
@@ -77,7 +94,7 @@ export interface KitchenLine {
   prepStatus: PrepStatus;
 }
 /** For a screen on the kitchen wall: no customer name, phone or address. Allergies are there, because whoever cooks must see them. */
-export interface KitchenOrder {
+export interface KitchenOrder extends OrderOrigin {
   id: string;
   reference: string;
   status: OrderStatus;
@@ -101,7 +118,7 @@ export interface KitchenBoard {
   cancelled: { id: string; reference: string }[];
 }
 export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCount' | 'delivery'> {
-  customerPhone: string;
+  customerPhone: string | null;
   delivery: { from: string; until: string; line1: string; line2: string | null; city: string; postcode: string; note: string | null; feePence: number } | null;
   /** Before the discount. */
   subtotalPence: number;
@@ -110,7 +127,8 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   rewardsPence: number;
   vatPence: number;
   paymentStatus: PaymentStatus | null;
-  /** Cancelled by staff. `refunded: false` = the provider hasn't confirmed the refund: cancel again to retry it. */
+  paymentMethod: PaymentMethod | null;
+  /** Cancelled by staff. `refunded: false` = if it was paid, the refund isn't confirmed: cancel again to retry it. */
   cancellation: { reason: CancelReason; refunded: boolean } | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
   /** Oldest first. `by` is null for the system (checkout). `undone`: the order went back to this status. */

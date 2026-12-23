@@ -8,6 +8,7 @@ import type { StaffRole } from "@/lib/api";
 type NavLink = { href: string; label: string };
 const LINKS: NavLink[] = [
   { href: "/staff", label: "Overview" },
+  { href: "/staff/till", label: "Till" },
   { href: "/staff/orders", label: "Orders" },
   { href: "/staff/kitchen", label: "Kitchen" },
   { href: "/staff/brands", label: "Brands" },

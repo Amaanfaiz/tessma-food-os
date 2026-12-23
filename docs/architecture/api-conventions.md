@@ -165,6 +165,11 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
 - Notes and allergies ([ADR 0021](../decisions/0021-customer-notes-and-allergies.md)): checkout lines take `note`, a delivery takes
   `driverNote`, the order takes `allergies` (left out = none; empty is a 400). `POST /v1/orders/:orderId/accept` needs
   `{ allergiesRead: true }` when there are any. None of them are in the customer's own order.
+- Till ([ADR 0022](../decisions/0022-till.md)), admins and that kitchen's staff: `GET /v1/locations/:locationId/till/menu` → `{ location, menus }`;
+  `POST /v1/locations/:locationId/till/orders` with `kind` (`eat_in` + `table`, `takeaway`, `phone` + `name` and `phone`), `payment`
+  (`cash`, `card`, or `later` for a phone order), `lines`, `expectedTotalPence` and `idempotencyKey` → `{ id, reference, totalPence }`.
+  `POST /v1/orders/:orderId/payment` `{ method }` takes the money later. Cancelling takes `moneyReturned: true` once staff gave cash or
+  card money back. Orders have `channel`, `tableLabel` and `unpaid`; `customerName` and `customerPhone` can be null.
 - Drivers ([ADR 0020](../decisions/0020-drivers.md)), role `driver` only: `GET /v1/driver/orders` → `{ now, mine, waiting, cancelled }`
   (customer details in `mine` only); `POST /v1/driver/orders/:orderId/take`, `.../delivered`, `.../return` with `{ reason }`
   (`nobody_home`, `wrong_address`, `refused`, `other`, `mistake`). Each answers with the new list; a repeated step is a 200, someone

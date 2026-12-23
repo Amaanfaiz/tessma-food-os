@@ -7,6 +7,7 @@ import {
   acceptSchema,
   cancelSchema,
   listOrdersSchema,
+  paySchema,
   prepSchema,
   undoSchema,
   type Accept,
@@ -16,6 +17,7 @@ import {
   type ListOrders,
   type OrderDetail,
   type OrderSummary,
+  type Pay,
   type PrepChange,
   type Undo,
 } from './orders.schemas.js';
@@ -80,6 +82,17 @@ export class OrdersController {
   @Post('orders/:orderId/complete')
   async complete(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {
     return { data: await this.orders.complete(auth, orderId) };
+  }
+
+  /** For a phone order that is paid when it is collected. */
+  @HttpCode(200)
+  @Post('orders/:orderId/payment')
+  async pay(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: paySchema }) body: Pay,
+  ): Promise<{ data: OrderDetail }> {
+    return { data: await this.orders.pay(auth, orderId, body) };
   }
 
   @HttpCode(200)

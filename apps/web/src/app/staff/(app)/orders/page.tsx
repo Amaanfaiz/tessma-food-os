@@ -6,7 +6,7 @@ import { cx } from "@/components/ui/cx";
 import { Price } from "@/components/ui/Price";
 import { EmptyState, LoadingState } from "@/components/ui/states";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
-import { statusLabel, type OrderPage } from "@/lib/order-types";
+import { originText, statusLabel, type OrderPage } from "@/lib/order-types";
 import { staffGet, unwrap } from "@/lib/session";
 
 const VIEWS = [
@@ -84,7 +84,10 @@ async function Orders({ searchParams }: Props) {
                     <span className="block text-sm text-ink-muted">{slotDay(o.delivery?.from ?? o.collectionAt, o.timeZone)}</span>
                     <span className="block text-sm text-ink-muted">{o.locationName}</span>
                   </td>
-                  <td className="px-4 py-4">{o.customerName}</td>
+                  <td className="px-4 py-4">
+                    {[o.customerName, originText(o)].filter(Boolean).join(" · ")}
+                    {o.unpaid && o.status !== "cancelled" && <span className="block text-sm font-semibold text-ink">To pay</span>}
+                  </td>
                   <td className="px-4 py-4">
                     {o.brandNames.join(", ")}
                     <span className="block text-sm text-ink-muted">

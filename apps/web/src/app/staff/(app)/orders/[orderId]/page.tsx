@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CancelOrder } from "@/components/staff/CancelOrder";
 import { PageHeader } from "@/components/staff/PageHeader";
+import { TakePayment } from "@/components/staff/TakePayment";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DiscountLines } from "@/components/ui/DiscountLines";
@@ -9,10 +10,15 @@ import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { takenOffOrder } from "@/lib/loyalty";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
-import { DELIVERY_PROBLEMS, statusLabel, type OrderDetail } from "@/lib/order-types";
+import { canCancel, DELIVERY_PROBLEMS, originText, statusLabel, type OrderDetail } from "@/lib/order-types";
 import { staffGet, unwrap } from "@/lib/session";
 
-const PAYMENT = { pending: "Not finished", succeeded: "Paid (simulated)", failed: "Declined" } as const;
+/** "Paid in cash", "Refunded (simulated)", "Not paid yet" */
+function paymentText({ paymentStatus, paymentMethod, cancellation, unpaid }: OrderDetail): string {
+  if (unpaid) return cancellation ? "Never paid" : "Not paid yet";
+  if (paymentStatus !== "succeeded") return paymentStatus === null ? "None" : { pending: "Not finished", failed: "Declined" }[paymentStatus];
+  return `${cancellation?.refunded ? "Refunded" : "Paid"} ${{ online: "(simulated)", cash: "in cash", card: "on the card machine" }[paymentMethod ?? "online"]}`;
+}
 
 export default function StaffOrderPage({ params }: PageProps<"/staff/orders/[orderId]">) {
   return (
@@ -40,11 +46,12 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
           ...(order.driverName ? [["Driver", order.driverName]] : []),
           ...(order.deliveryProblem ? [["Brought back", DELIVERY_PROBLEMS[order.deliveryProblem]]] : []),
         ]
-      : [["Collect", when(order.collectionAt)]]),
+      : [[order.channel === "online" ? "Collect" : "Ready by", when(order.collectionAt)]]),
+    ...(originText(order) ? [["Order", originText(order)]] : []),
     ["Kitchen", order.locationName],
-    ["Customer", order.customerName],
-    ["Phone", order.customerPhone],
-    ["Payment", order.cancellation?.refunded ? "Refunded (simulated)" : order.paymentStatus ? PAYMENT[order.paymentStatus] : "None"],
+    ...(order.customerName ? [["Customer", order.customerName]] : []),
+    ...(order.customerPhone ? [["Phone", order.customerPhone]] : []),
+    ["Payment", paymentText(order)],
   ];
   return (
     <>
@@ -115,6 +122,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
           Includes VAT of <Price pence={order.vatPence} />.
         </p>
       </section>
+      {order.unpaid && canCancel(order.status) && <TakePayment key={`pay-${order.id}`} id={order.id} totalPence={order.totalPence} />}
       <CancelOrder
         key={order.id}
         id={order.id}
@@ -122,6 +130,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
         totalPence={order.totalPence}
         customerPhone={order.customerPhone}
         cancellation={order.cancellation}
+        paymentMethod={order.paymentMethod}
       />
     </>
   );

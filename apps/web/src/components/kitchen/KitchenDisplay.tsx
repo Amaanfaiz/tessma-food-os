@@ -4,19 +4,19 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
 import { ringNewOrder, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
-import { DELIVERY_PROBLEMS, statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
+import { DELIVERY_PROBLEMS, originText, statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
 import { useKitchenBoard } from "@/lib/use-kitchen-board";
 
 type LastTap = { orderId: string; text: string; undo: Undo };
 /** What a tap did, and how to take it back. */
 function lastTap(order: KitchenOrder, change: OrderStep): LastTap {
-  const did = change.step === "prep" ? (change.to === "ready" ? "ready" : "started") : { accept: "accepted", send_out: "sent out", complete: order.isDelivery ? "delivered" : "collected" }[change.step];
+  const did = change.step === "prep" ? (change.to === "ready" ? "ready" : "started") : { accept: "accepted", send_out: "sent out", complete: order.isDelivery ? "delivered" : order.tableLabel ? "served" : "collected" }[change.step];
   return {
     orderId: order.id,
     text: `Order ${order.reference}: ${did}`,
@@ -150,7 +150,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
       {empty && <EmptyState title="Nothing to cook right now">New orders appear here by themselves.</EmptyState>}
       {section("New", view.fresh)}
       {section("Cooking", view.cooking)}
-      {section("Ready to collect", view.collect)}
+      {section("Ready to hand over", view.collect)}
       {section("Ready for the driver", view.send)}
       {section("Out for delivery", view.out)}
 
@@ -187,6 +187,7 @@ function TicketCard({
   const [confirming, setConfirming] = useState(false);
   const day = slotDay(order.collectionAt, timeZone);
   const status = statusLabel(order.status, order.isDelivery);
+  const origin = originText(order);
   const late = order.collectionAt < now && order.status !== "ready" && order.status !== "out_for_delivery"; // both ISO UTC, so text order is time order
   const ids = (...states: PrepStatus[]) => lines.filter((l) => states.includes(l.prepStatus)).map((l) => l.id);
   const button = (label: string, change: OrderStep, variant: "primary" | "secondary" = "primary") => (
@@ -203,6 +204,7 @@ function TicketCard({
             {slotTime(order.collectionAt, timeZone)}
             {day !== slotDay(now, timeZone) && <span className="font-normal"> {day}</span>}
             {order.isDelivery && " · Delivery"}
+            {origin && ` · ${origin}`}
           </p>
         </div>
         {late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
@@ -251,7 +253,13 @@ function TicketCard({
           {ids("waiting", "preparing").length > 0 && button("Ready", { step: "prep", lineIds: ids("waiting", "preparing"), to: "ready" })}
         </div>
       )}
-      {order.status === "ready" && (order.isDelivery ? button("Sent out", { step: "send_out" }) : button("Collected", { step: "complete" }))}
+      {order.status === "ready" && (order.isDelivery ? button("Sent out", { step: "send_out" }) : !order.unpaid && button(order.tableLabel ? "Served" : "Collected", { step: "complete" }))}
+      {order.unpaid && order.status !== "ready" && <p className="font-semibold text-ink">To pay at pickup</p>}
+      {order.unpaid && order.status === "ready" && (
+        <Link href={`/staff/orders/${order.id}`} className={buttonClass({ size: "lg", fullWidth: true })}>
+          Take the payment<span className="sr-only">: order {order.reference}</span>
+        </Link>
+      )}
       {order.status === "out_for_delivery" && button("Delivered", { step: "complete" })}
       <Link href={`/staff/orders/${order.id}`} className="inline-flex min-h-11 items-center self-center font-semibold text-ink underline">
         Details or cancel<span className="sr-only">: order {order.reference}</span>

@@ -43,6 +43,7 @@ export class ReportsService {
       orders o JOIN locations l ON l.tenant_id = o.tenant_id AND l.id = o.location_id
       WHERE o.tenant_id = ${tenantId}::uuid
         AND o.status NOT IN ('pending_payment', 'cancelled')
+        AND NOT EXISTS (SELECT 1 FROM payments y WHERE y.tenant_id = o.tenant_id AND y.order_id = o.id AND y.status = 'pending') -- to pay at pickup
         AND o.created_at >= ${new Date(Date.parse(`${first}T00:00:00Z`) - DAY)}
         AND o.created_at <= ${until}
         AND ${localDate} BETWEEN ${first}::date AND ${last}::date

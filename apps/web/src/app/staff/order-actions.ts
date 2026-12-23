@@ -35,7 +35,8 @@ async function send(token: string, orderId: string, path: string, body?: object)
 export async function cancelOrderAction(orderId: string, prev: FormState, formData: FormData): Promise<FormState> {
   const token = await tokenOrSignIn();
   const values = { reason: text(formData, "reason") };
-  const result = await apiRequest<OrderDetail>(`/v1/orders/${encodeURIComponent(orderId)}/cancel`, { method: "POST", token, body: values });
+  const body = { ...values, moneyReturned: formData.get("moneyReturned") === "yes" };
+  const result = await apiRequest<OrderDetail>(`/v1/orders/${encodeURIComponent(orderId)}/cancel`, { method: "POST", token, body });
   if (!result.ok) {
     const state = failedState(result, values, prev);
     // The order moved on, or the connection dropped: show how it stands now.
@@ -43,7 +44,8 @@ export async function cancelOrderAction(orderId: string, prev: FormState, formDa
     return state;
   }
   refresh();
-  return result.data.cancellation?.refunded === false
+  // Money taken at the till is given back by hand, so nothing went wrong when it is still open.
+  return result.data.cancellation?.refunded === false && result.data.paymentMethod === "online"
     ? { status: "error", message: "The refund hasn’t gone through yet. Try again in a moment.", attempt: prev.attempt + 1 }
     : { status: "saved", attempt: prev.attempt + 1 };
 }

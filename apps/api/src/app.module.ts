@@ -18,6 +18,7 @@ import { ReportsModule } from './reports/reports.module.js';
 import { StaffModule } from './staff/staff.module.js';
 import { StationsModule } from './stations/stations.module.js';
 import { StorefrontModule } from './storefront/storefront.module.js';
+import { TillModule } from './till/till.module.js';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     LoyaltyModule,
     CheckoutModule,
     OrdersModule,
+    TillModule,
     ReportsModule,
     CateringModule,
     DiscountsModule,
