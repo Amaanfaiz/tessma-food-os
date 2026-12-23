@@ -25,6 +25,8 @@ export interface CustomerOrder {
   discount: { code: string; amountPence: number } | null;
   totalPence: number;
   vatPence: number;
+  /** Already rated (ADR 0013). Not what it said: the link may be shared. */
+  feedbackSent: boolean;
 }
 
 const orderSelect = {
@@ -36,6 +38,7 @@ const orderSelect = {
   discountPence: true,
   totalPence: true,
   vatPence: true,
+  feedback: { select: { id: true } },
   location: { select: { slug: true, name: true, addressLine1: true, city: true, postcode: true, timeZone: true } },
   lines: {
     orderBy: { id: 'asc' },
@@ -113,6 +116,7 @@ export class CheckoutService {
       discount: order.discountCode === null ? null : { code: order.discountCode, amountPence: order.discountPence },
       totalPence: order.totalPence,
       vatPence: order.vatPence,
+      feedbackSent: order.feedback !== null,
     };
   }
 

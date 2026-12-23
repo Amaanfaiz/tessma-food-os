@@ -64,3 +64,16 @@ export async function placeOrderAction(locationSlug: string, input: CheckoutInpu
         : result.message;
   return { ok: false, code: result.code, message, fieldErrors: fields, orderId };
 }
+
+export type FeedbackResult = { ok: true } | { ok: false; message: string; fieldErrors: Record<string, string> };
+
+/** Rates a collected order. Safe to repeat: the API keeps one rating per order. */
+export async function sendFeedbackAction(orderId: string, input: { rating: number; comment: string }): Promise<FeedbackResult> {
+  const body = { rating: input?.rating, comment: input?.comment };
+  const result = await apiRequest(`/v1/storefront/${TENANT()}/orders/${encodeURIComponent(String(orderId))}/feedback`, { method: "POST", body });
+  if (result.ok) return { ok: true };
+  const fieldErrors = Object.fromEntries(result.details.map(({ path, message }) => [path, message]));
+  const message =
+    result.code === "validation_failed" ? "Check the highlighted fields." : result.code === "conflict" ? result.message : "We couldn’t send your feedback. Please try again.";
+  return { ok: false, message, fieldErrors };
+}

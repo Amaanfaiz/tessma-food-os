@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { FeedbackForm } from "@/components/storefront/FeedbackForm";
 import { OrderStatusView } from "@/components/storefront/OrderStatusView";
 import { buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -29,7 +30,13 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
   const { location } = order;
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <OrderStatusView key={order.id} locationSlug={location.slug} orderId={order.id} initial={order.status}>
+      <OrderStatusView
+        key={order.id}
+        locationSlug={location.slug}
+        orderId={order.id}
+        initial={order.status}
+        feedback={<FeedbackForm orderId={order.id} sent={order.feedbackSent} />}
+      >
         <Card className="flex flex-col gap-4 p-6 group-data-ready/order:border-2 group-data-ready/order:border-success-700">
           <div>
             <p className="font-semibold text-ink-muted">Say this code when you collect</p>

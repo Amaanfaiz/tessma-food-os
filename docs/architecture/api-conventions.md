@@ -74,6 +74,10 @@ locationIds }`, `PUT /v1/staff/:staffId` with `{ name, role, isActive, locationI
 Admins only: `GET /v1/reports/sales?days=1|7|28|91&locationId=` → totals, the period to compare with, and sales per
 day, brand, kitchen and best-selling dish. Orders count once paid, on the day they were placed.
 
+## Customer feedback ([ADR 0013](../decisions/0013-customer-feedback.md))
+Public: `POST /v1/storefront/:tenantSlug/orders/:orderId/feedback` with `{ rating, comment }`, once the order is
+collected. Admins only: `GET /v1/feedback?view=attention|all`, `POST /v1/feedback/:feedbackId/handled` with `{ note }`.
+
 ## Discount codes ([ADR 0012](../decisions/0012-discount-codes.md))
 Admins only: `GET` and `POST /v1/discounts`, `GET` and `PUT /v1/discounts/:discountId`. For customers, the basket
 and checkout requests take an optional `discountCode`. The priced basket answers with `discount: { code, problem }`,

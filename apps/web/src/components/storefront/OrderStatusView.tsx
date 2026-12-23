@@ -16,13 +16,13 @@ const STATUS: Record<OrderStatus, { title: string; text: string }> = {
   cancelled: { title: "Order cancelled", text: "This order won’t be cooked." },
 };
 
-type Props = { locationSlug: string; orderId: string; initial: OrderStatus; /** The collection code card. */ children?: ReactNode };
+type Props = { locationSlug: string; orderId: string; initial: OrderStatus; /** The collection code card. */ children?: ReactNode; /** Shown once the order is collected. */ feedback?: ReactNode };
 
 /**
  * The top of the order page. It changes by itself, and screen readers announce each change.
  * Once the food is ready, the collection code moves above the progress: it is what they need at the counter.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, children }: Props) {
+export function OrderStatusView({ locationSlug, orderId, initial, children, feedback }: Props) {
   const { status, offline, finished } = useOrderStatus(locationSlug, orderId, initial);
   const ready = status === "ready";
   const progress = <OrderProgress key="progress" status={status} />;
@@ -54,6 +54,7 @@ export function OrderStatusView({ locationSlug, orderId, initial, children }: Pr
             <p className="text-sm text-ink-muted">This page updates by itself.</p>
           ))}
       </header>
+      {status === "completed" && feedback}
       {ready ? [code, progress] : [progress, code]}
     </div>
   );
