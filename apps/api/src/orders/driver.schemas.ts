@@ -21,6 +21,8 @@ export interface WaitingDelivery extends Delivery {
 export interface MyDelivery extends Delivery {
   customerName: string;
   customerPhone: string;
+  /** From the customer: "ring the bell". */
+  note: string | null;
   address: { line1: string; line2: string | null; city: string; postcode: string };
   lines: { name: string; options: string[]; quantity: number }[];
 }

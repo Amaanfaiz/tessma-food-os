@@ -7,9 +7,9 @@ const order = (id: string, status: OrderStatus, lines: [station: string | null, 
   id,
   reference: id,
   status,
-  isDelivery: false, driverName: null, deliveryProblem: null, collectionAt: "2026-12-15T13:00:00.000Z",
+  isDelivery: false, allergies: null, driverName: null, deliveryProblem: null, collectionAt: "2026-12-15T13:00:00.000Z",
   lines: lines.map(([stationId, prepStatus], i) => ({
-    id: `${id}-${i}`, name: "Dish", brandName: "B", options: [], quantity: 1, stationId, prepStatus,
+    id: `${id}-${i}`, name: "Dish", brandName: "B", options: [], quantity: 1, note: null, stationId, prepStatus,
   })),
 });
 const ids = (list: { order: KitchenOrder }[]) => list.map((t) => t.order.id);

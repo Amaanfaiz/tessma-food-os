@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { Icon } from "@/components/ui/Icon";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
-import { addItem, type BasketItem } from "@/lib/basket";
+import { TextField } from "@/components/ui/TextField";
+import { addItem, MAX_NOTE, tidyNote, type BasketItem } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
 import { formatPence, formatPriceDelta } from "@/lib/money";
 import { canBeOrdered, chosenOptions, defaultSelections, selectionErrors, unitPricePence, type Selections } from "@/lib/options";
@@ -63,13 +64,14 @@ export function AddToBasket({ locationSlug, brand, product }: Props) {
           brand={brand}
           product={product}
           onClose={() => setOpen(false)}
-          onAdd={(selections, quantity) => {
+          onAdd={(selections, quantity, note) => {
             const chosen = chosenOptions(product.optionGroups, selections);
             add({
               ...base,
               optionIds: chosen.map((o) => o.id),
               optionNames: chosen.map((o) => o.name),
               quantity,
+              note: tidyNote(note),
               estimatePence: unitPricePence(product, selections),
             });
             setOpen(false);
@@ -89,12 +91,13 @@ function OptionsDialog({
   brand: StorefrontBrand;
   product: StorefrontProduct;
   onClose: () => void;
-  onAdd: (selections: Selections, quantity: number) => void;
+  onAdd: (selections: Selections, quantity: number, note: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [selections, setSelections] = useState<Selections>(() => defaultSelections(product.optionGroups));
   const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const errors = selectionErrors(product.optionGroups, selections);
   const unit = unitPricePence(product, selections);
@@ -127,7 +130,7 @@ function OptionsDialog({
           onSubmit={(e) => {
             e.preventDefault();
             if (Object.keys(errors).length > 0) setShowErrors(true);
-            else onAdd(selections, quantity);
+            else onAdd(selections, quantity, note);
           }}
         >
           <div className="flex items-start justify-between gap-4 border-b border-border p-6 pb-4">
@@ -183,7 +186,15 @@ function OptionsDialog({
               </fieldset>
             );
           })}
-
+            <TextField
+              label="Note for the kitchen (optional)"
+              name="note"
+              hint="For example: no onions, less spicy. Extras that cost money can’t be added here. Tell us about allergies at the checkout."
+              maxLength={MAX_NOTE}
+              autoComplete="off"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
           </div>
 
           <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border bg-surface px-6 py-4">

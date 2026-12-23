@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { addItem, estimateTotal, itemCount, itemKey, parseBasket, setQuantity, type BasketItem } from "./basket";
+import { addItem, estimateTotal, itemCount, itemKey, mentionsAllergy, parseBasket, setNote, setQuantity, tidyNote, type BasketItem } from "./basket";
 
 const item = (over: Partial<BasketItem> = {}): BasketItem => ({
   productId: "p1",
@@ -26,6 +26,28 @@ describe("basket", () => {
     ]);
     expect(itemCount(items)).toBe(4);
     expect(estimateTotal(items)).toBe(895 * 3 + 1045);
+  });
+
+  it("another note is another line; the same note joins them again", () => {
+    let items = addItem([item({ quantity: 2 })], item({ note: "no onions" })).items;
+    expect(items.map((i) => [i.note, i.quantity])).toEqual([[undefined, 2], ["no onions", 1]]);
+    items = setNote(items, itemKey(items[1]), "  less \n spicy ");
+    expect(items[1].note).toBe("less spicy");
+    items = setNote(items, itemKey(items[1]), " ");
+    expect(items.map((i) => [i.note, i.quantity])).toEqual([[undefined, 3]]);
+    const many = [item({ quantity: 15 }), item({ quantity: 15, note: "hot" })];
+    expect(setNote(many, itemKey(many[1]), "")).toBe(many); // 30 don't fit in one line
+  });
+
+  it("keeps notes from storage, but not ones that can't be right", () => {
+    const stored = [item({ note: "no onions" }), item({ note: "x".repeat(141) }), { ...item(), note: 5 }];
+    expect(parseBasket(JSON.stringify(stored)).map((i) => i.note)).toEqual(["no onions"]);
+    expect(tidyNote("x".repeat(200))).toHaveLength(140);
+  });
+
+  it("notices an allergy in a note", () => {
+    expect(["Nut ALLERGY!", "I'm coeliac", "allergic to milk"].every(mentionsAllergy)).toBe(true);
+    expect([undefined, "", "no onions"].some(mentionsAllergy)).toBe(false);
   });
 
   it("caps quantity at 20 and lines at 50", () => {

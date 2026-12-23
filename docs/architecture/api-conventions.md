@@ -53,6 +53,7 @@ Always this shape, whatever went wrong:
 | 409 | `conflict` | A unique value is already used (e.g. a brand slug), or a checkout key is in use for different details |
 | 409 | `basket_changed` | Checkout: the total or an item changed since the customer saw it |
 | 409 | `slot_unavailable` | Checkout: the time is no longer offered |
+| 409 | `allergies_unread` | Accepting an order with an allergy without `allergiesRead: true` |
 | 409 | `delivery_unavailable` | Checkout: we can't deliver this there now; the message says why |
 | 409 | `already_ordered` | Checkout: this key already placed a different order (`details` has its `orderId`) |
 | 402 | `payment_failed` | Checkout: the payment was declined; nothing was ordered |
@@ -161,6 +162,9 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   `delivery: { line1, line2, city, postcode }`; left out = collected. A priced basket answers with `delivery: { postcode, feePence,
   travelMinutes, windowMinutes, problem }`, and its total includes the fee. `collectionAt` is when the kitchen must have it ready.
   Orders have `delivery: { from, until, … }` or null. `GET /v1/orders/:orderId` has the address.
+- Notes and allergies ([ADR 0021](../decisions/0021-customer-notes-and-allergies.md)): checkout lines take `note`, a delivery takes
+  `driverNote`, the order takes `allergies` (left out = none; empty is a 400). `POST /v1/orders/:orderId/accept` needs
+  `{ allergiesRead: true }` when there are any. None of them are in the customer's own order.
 - Drivers ([ADR 0020](../decisions/0020-drivers.md)), role `driver` only: `GET /v1/driver/orders` → `{ now, mine, waiting, cancelled }`
   (customer details in `mine` only); `POST /v1/driver/orders/:orderId/take`, `.../delivered`, `.../return` with `{ reason }`
   (`nobody_home`, `wrong_address`, `refused`, `other`, `mistake`). Each answers with the new list; a repeated step is a 200, someone

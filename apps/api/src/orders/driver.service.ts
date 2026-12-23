@@ -56,7 +56,7 @@ export class DriverService {
       // Not limited to their kitchens: someone moved to another kitchen still has to finish this one.
       this.prisma.order.findMany({
         where: { tenantId, driverId, status: 'out_for_delivery' },
-        select: { ...select, customerName: true, customerPhone: true, deliveryLine1: true, deliveryLine2: true, deliveryCity: true },
+        select: { ...select, customerName: true, customerPhone: true, deliveryLine1: true, deliveryLine2: true, deliveryCity: true, deliveryNote: true },
         orderBy,
       }),
       this.prisma.order.findMany({ where: { ...ownOrders(auth), fulfilment: 'delivery', status: 'ready' }, select, orderBy }),
@@ -77,6 +77,7 @@ export class DriverService {
         ...toDelivery(o),
         customerName: o.customerName,
         customerPhone: o.customerPhone,
+        note: o.deliveryNote,
         address: { line1: o.deliveryLine1 ?? '', line2: o.deliveryLine2, city: o.deliveryCity ?? '', postcode: o.deliveryPostcode ?? '' },
         lines: o.lines.map((l) => ({ name: l.productName, options: (l.modifiers as { name: string }[]).map((m) => m.name), quantity: l.quantity })),
       })),

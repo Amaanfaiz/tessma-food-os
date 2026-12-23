@@ -6,7 +6,7 @@ import type { FormState } from "@/lib/forms";
 import type { KitchenOrder, OrderDetail, Undo } from "@/lib/order-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
-export type OrderStep = { step: "accept" } | { step: "send_out" } | { step: "complete" } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
+export type OrderStep = { step: "accept"; allergiesRead?: boolean } | { step: "send_out" } | { step: "complete" } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
 /** `refused`: the order has moved on, so asking again won't help. */
 export type OrderStepResult = { ok: true; order: KitchenOrder } | { ok: false; message: string; refused?: boolean };
 
@@ -15,7 +15,8 @@ export async function orderStepAction(orderId: string, change: OrderStep): Promi
   const token = await tokenOrSignIn();
   const path = { accept: "accept", prep: "prep", send_out: "send-out", complete: "complete" }[change.step];
   if (!path) return { ok: false, message: "Unknown step." };
-  return send(token, orderId, path, change.step === "prep" ? { lineIds: change.lineIds, to: change.to } : undefined);
+  const body = change.step === "prep" ? { lineIds: change.lineIds, to: change.to } : change.step === "accept" ? { allergiesRead: change.allergiesRead } : undefined;
+  return send(token, orderId, path, body);
 }
 
 /** Takes back a wrong tap. The API refuses if the order has moved on since. */

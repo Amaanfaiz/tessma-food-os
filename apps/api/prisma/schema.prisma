@@ -465,6 +465,8 @@ model Order {
   cancelReason       CancelReason?    @map("cancel_reason")
   customerName       String           @map("customer_name") @db.VarChar(80)
   customerPhone      String           @map("customer_phone") @db.VarChar(20)
+  /// What the customer says they are allergic to (ADR 0021). Health data: kitchen screens and staff order pages only.
+  allergies          String?          @db.VarChar(200)
   /// When the kitchen must have it ready: the start of the slot the customer chose. A delivery reaches them later.
   collectionAt       DateTime         @map("collection_at") @db.Timestamptz(3)
   subtotalPence      Int              @map("subtotal_pence")
@@ -484,6 +486,8 @@ model Order {
   deliveryPostcode   String?          @map("delivery_postcode") @db.VarChar(10)
   deliveryFeePence   Int              @default(0) @map("delivery_fee_pence")
   deliveryVatRateBps Int?             @map("delivery_vat_rate_bps")
+  /// For the driver only: "ring the bell" (ADR 0021).
+  deliveryNote       String?          @map("delivery_note") @db.VarChar(200)
   /// Who took it (ADR 0020). Null = nobody yet, or the kitchen sent it out itself.
   driverId           String?          @map("driver_id") @db.Uuid
   /// Why the last driver brought it back. Cleared when it goes out again.
@@ -548,6 +552,8 @@ model OrderLine {
   lineTotalPence Int        @map("line_total_pence")
   /// This line's share of the order's discount. Not taken off lineTotalPence.
   discountPence  Int        @default(0) @map("discount_pence")
+  /// The customer's wish for this dish: "no onions" (ADR 0021). Never changes the price.
+  note           String?    @db.VarChar(140)
   /// Chosen modifiers as bought: [{ name, priceDeltaPence }].
   modifiers      Json       @default("[]")
   /// The station that cooks it, fixed when the order is placed. Null = no station was set up.

@@ -105,6 +105,7 @@ const LABELS: Record<string, string> = {
   nthOrder: "Every how many orders",
   nthOrderPercent: "Percent off for regulars",
   lineIds: "Dishes",
+  allergiesRead: "Allergy read",
   lines: "Dishes",
 };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

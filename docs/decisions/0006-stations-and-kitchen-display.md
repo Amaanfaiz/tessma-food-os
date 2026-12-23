@@ -35,7 +35,7 @@ goes to the right station (AC-02) and shows within two seconds (AC-06).
 - **A chime for new orders** (added 16 Dec 2026), off until someone turns it on. Each station's screen
   rings only for its own dishes. The browser makes the sound itself, so there is no sound file. Browsers
   block sound until someone taps the page, so after a reload the display says the sound is paused.
-- **Privacy**: the board has no customer name or phone, because it hangs on a wall. Staff see both on
+- **Privacy**: the board has no customer name or phone, because it hangs on a wall. (Notes and allergies are on it since [ADR 0021](0021-customer-notes-and-allergies.md).) Staff see both on
   the order's own page.
 
 ## Known limits

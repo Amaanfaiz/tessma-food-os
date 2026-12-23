@@ -8,6 +8,8 @@ export type KitchenLine = {
   brandName: string;
   options: string[];
   quantity: number;
+  /** The customer's wish for this dish. */
+  note: string | null;
   stationId: string | null;
   prepStatus: PrepStatus;
 };
@@ -20,6 +22,8 @@ export type KitchenOrder = {
   /** When it must be ready. */
   collectionAt: string;
   isDelivery: boolean;
+  /** What the customer is allergic to. Must be confirmed when accepting (ADR 0021). */
+  allergies: string | null;
   /** Null = no driver has it, or the kitchen sent it out itself. */
   driverName: string | null;
   deliveryProblem: DeliveryProblem | null;
@@ -57,7 +61,7 @@ export type OrderSummary = {
 export type OrderPage = { orders: OrderSummary[]; nextCursor: string | null };
 export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "delivery"> & {
   customerPhone: string;
-  delivery: (Arrival & { line1: string; line2: string | null; city: string; postcode: string; feePence: number }) | null;
+  delivery: (Arrival & { line1: string; line2: string | null; city: string; postcode: string; note: string | null; feePence: number }) | null;
   subtotalPence: number;
   discount: OrderDiscount | null;
   /** Loyalty offer and points together. */
@@ -66,6 +70,7 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   paymentStatus: "pending" | "succeeded" | "failed" | null;
   cancellation: Cancellation | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
+  allergies: string | null;
   driverName: string | null;
   deliveryProblem: DeliveryProblem | null;
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];

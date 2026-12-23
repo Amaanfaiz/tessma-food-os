@@ -13,9 +13,10 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   status: "placed",
   collectionAt: "2026-12-15T13:00:00.000Z",
   isDelivery: false,
+  allergies: null,
   driverName: null,
   deliveryProblem: null,
-  lines: [{ id: `${reference}-1`, name: "Fries", brandName: "B", options: [], quantity: 1, stationId: "fryer", prepStatus: "waiting" }],
+  lines: [{ id: `${reference}-1`, name: "Fries", brandName: "B", options: [], quantity: 1, note: null, stationId: "fryer", prepStatus: "waiting" }],
   ...over,
 });
 const board = (...orders: KitchenOrder[]): KitchenBoard => ({
@@ -40,6 +41,22 @@ describe("KitchenDisplay", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("an allergy has to be read before the order is accepted", async () => {
+    const placed = order("AAA111", { allergies: "peanuts" });
+    placed.lines[0].note = "no salt";
+    step.mockResolvedValue({ ok: true, order: { ...placed, status: "accepted" } });
+    render(<KitchenDisplay initial={board(placed)} station="fryer" />);
+    expect(screen.getByText("Allergy: peanuts")).toBeTruthy();
+    expect(screen.getByText("Note: no salt")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Accept: order AAA111, has an allergy" }));
+    expect(step).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Accept/ }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Allergy read, accept/ })));
+    expect(step).toHaveBeenCalledWith("AAA111", { step: "accept", allergiesRead: true });
+    expect(screen.getByText("Allergy: peanuts")).toBeTruthy(); // still there while cooking
   });
 
   it("shows who has a delivery, and why one came back", () => {

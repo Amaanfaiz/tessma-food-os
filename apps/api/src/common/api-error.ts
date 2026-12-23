@@ -15,6 +15,7 @@ export type ErrorCode =
   | 'already_ordered'
   | 'slot_unavailable'
   | 'delivery_unavailable'
+  | 'allergies_unread'
   | 'payment_failed'
   | 'payment_unavailable'
   | 'internal_error';
