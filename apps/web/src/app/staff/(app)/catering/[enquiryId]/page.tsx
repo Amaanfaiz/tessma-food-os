@@ -1,14 +1,20 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { EnquiryUpdateForm } from "@/components/staff/EnquiryUpdateForm";
+import { CopyLink } from "@/components/staff/CopyLink";
 import { PageHeader } from "@/components/staff/PageHeader";
+import { QuoteMaker } from "@/components/staff/QuoteMaker";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { QuotePriceTable } from "@/components/ui/QuotePriceTable";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import type { Location } from "@/lib/api";
 import { ENQUIRY_STATUS, EVENT_TYPES, type EnquiryDetail } from "@/lib/catering";
 import { calendarDay, slotDay, slotTime } from "@/lib/collection-text";
 import { formatPence } from "@/lib/money";
+import { firstChoice, QUOTE_STATE, type CateringMenu, type Quote } from "@/lib/quotes";
+import { previewQuoteAction } from "@/app/staff/quote-actions";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 export default function EnquiryPage({ params }: PageProps<"/staff/catering/[enquiryId]">) {
@@ -63,6 +69,10 @@ async function Enquiry({ params }: { params: Promise<{ enquiryId: string }> }) {
           <h2 className="text-xl font-bold text-ink">Customer</h2>
           <Facts facts={customer} />
         </Card>
+        <Card className="flex flex-col gap-4 lg:col-span-2">
+          <h2 className="text-xl font-bold text-ink">Quote</h2>
+          <Quotes enquiry={enquiry} when={when} />
+        </Card>
         <Card className="flex flex-col gap-3">
           <h2 className="text-xl font-bold text-ink">Add an update</h2>
           <EnquiryUpdateForm enquiryId={enquiry.id} status={enquiry.status} />
@@ -79,7 +89,7 @@ async function Enquiry({ params }: { params: Promise<{ enquiryId: string }> }) {
                     <span className="font-medium">{ENQUIRY_STATUS[h.status].label}</span>
                     <span className="text-sm text-ink-muted">
                       {" "}
-                      · {h.by} · {when(h.at)}
+                      · {h.by ?? "The customer"} · {when(h.at)}
                     </span>
                   </p>
                   {h.note && <p className="whitespace-pre-line break-words">{h.note}</p>}
@@ -90,6 +100,72 @@ async function Enquiry({ params }: { params: Promise<{ enquiryId: string }> }) {
         </Card>
       </div>
     </>
+  );
+}
+
+async function Quotes({ enquiry, when }: { enquiry: EnquiryDetail; when: (iso: string) => string }) {
+  const { quotes, status, id } = enquiry;
+  const [newest, ...older] = quotes;
+  const canQuote = (status === "new" || status === "contacted") && !quotes.some((q) => q.state === "accepted");
+  return (
+    <>
+      {newest && <QuoteCard quote={newest} when={when} />}
+      {older.length > 0 && (
+        <p className="text-sm text-ink-muted">Earlier: {older.map((q) => `quote ${q.version} (${formatPence(q.totalPence)})`).join(", ")}</p>
+      )}
+      {canQuote ? <NewQuote enquiry={enquiry} key={id} /> : !newest && <p className="text-ink-muted">This enquiry is finished. Set it to Contacted to make a quote.</p>}
+    </>
+  );
+}
+
+async function NewQuote({ enquiry: { id, guests, quotes } }: { enquiry: EnquiryDetail }) {
+  const { items } = unwrap(await staffGet<CateringMenu>("/v1/catering-menu"));
+  const on = items.filter((i) => i.isActive);
+  if (!on.some((i) => i.kind === "package")) {
+    return (
+      <p className="text-ink">
+        There are no packages to choose from.{" "}
+        <Link href="/staff/catering/packages" className={LINK}>
+          Add one first
+        </Link>
+      </p>
+    );
+  }
+  const first = firstChoice(on, guests, quotes[0]);
+  return (
+    <QuoteMaker enquiryId={id} version={(quotes[0]?.version ?? 0) + 1} items={on} first={first} firstPrice={await previewQuoteAction(id, first)} message={quotes[0]?.message ?? ""} />
+  );
+}
+
+function QuoteCard({ quote, when }: { quote: Quote; when: (iso: string) => string }) {
+  const { state, version, token } = quote;
+  const path = `/catering/quote/${token}`;
+  return (
+    <section aria-labelledby="quote-title" className="grid gap-x-8 gap-y-4 rounded-md border border-border p-4 lg:grid-cols-2">
+      <div className="flex flex-col items-start gap-3 text-ink">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 id="quote-title" className="text-lg font-semibold">
+            Quote {version}
+          </h3>
+          <Badge tone={QUOTE_STATE[state].tone}>{QUOTE_STATE[state].label}</Badge>
+        </div>
+        <p className="text-sm text-ink-muted">
+          Made by {quote.by}, {when(quote.createdAt)}.{" "}
+          {quote.answeredAt ? `Answered ${when(quote.answeredAt)}.` : `To be answered by ${calendarDay(quote.validUntil)}.`}
+        </p>
+        {quote.message && <p className="whitespace-pre-line break-words">“{quote.message}”</p>}
+        {state === "open" && (
+          <>
+            <CopyLink path={path} label="Copy the customer’s link" />
+            <p className="text-sm text-ink-muted">We don’t send it for you. Anyone with this link can read and answer the quote.</p>
+          </>
+        )}
+        <Link href={path} prefetch={false} className={`inline-flex min-h-11 items-center ${LINK}`}>
+          See what the customer sees
+        </Link>
+      </div>
+      <QuotePriceTable price={quote} />
+    </section>
   );
 }
 

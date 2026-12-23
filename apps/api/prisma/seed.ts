@@ -134,6 +134,19 @@ async function main() {
   await seedMenus(prisma, tenantId);
   await seedStations(tenantId, locationId);
   await seedDeliveryAreas(tenantId, locationId);
+  // Made-up catering packages and prices (ADR 0024), only if there are none.
+  if ((await prisma.cateringItem.count({ where: { tenantId } })) === 0) {
+    await prisma.cateringItem.createMany({
+      data: [
+        { tenantId, kind: 'package', name: 'Sharing table', description: 'Two mains, rice and salad. (Made up.)', pricePence: 950, minGuests: 15 },
+        { tenantId, kind: 'package', name: 'Street food mix', description: 'Mini burgers, wings and loaded fries. (Made up.)', pricePence: 1350, minGuests: 20 },
+        { tenantId, kind: 'package', name: 'Grand feast', description: 'Three starters, four mains and all the sides. (Made up.)', pricePence: 1900, minGuests: 40 },
+        { tenantId, kind: 'per_guest', name: 'Soft drinks', pricePence: 175 },
+        { tenantId, kind: 'per_guest', name: 'Dessert', pricePence: 275 },
+        { tenantId, kind: 'fixed', name: 'Delivery and setting up', pricePence: 3000 },
+      ],
+    });
+  }
   // Demo loyalty rules (ADR 0016). An admin's own changes are kept.
   await prisma.loyaltySettings.upsert({ where: { tenantId }, create: { tenantId, ...SUGGESTED, isActive: true }, update: {} });
 

@@ -5,7 +5,7 @@ Date: 22 Dec 2026. Status: accepted.
 ## Context
 Catering starts with a conversation, not a basket: the date, the place, the number of guests, dietary needs.
 The blueprint's catering pipeline has ten steps. This is the first two (enquiry and requirements) and a simple
-way to follow up. Quotes come next.
+way to follow up. Quotes came later ([ADR 0024](0024-catering-quotes.md)).
 
 ## Decision
 - **An enquiry isn't an order.** It has no price, reserves nothing and takes no payment. The page says so.

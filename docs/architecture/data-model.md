@@ -40,7 +40,9 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `order_feedback` | A customer's rating of a collected order, and who dealt with it. One per order ([ADR 0013](../decisions/0013-customer-feedback.md)). |
 | `discounts` | A code customers type to pay less: percentage or amount, dates, minimum spend, number of uses. Orders and their lines keep a copy of what it took off ([ADR 0012](../decisions/0012-discount-codes.md)). |
 | `catering_enquiries` | A customer asking for catering: the event, their contact details and a status. Not an order ([ADR 0011](../decisions/0011-catering-enquiries.md)). |
-| `catering_enquiry_events` | What staff did with an enquiry: status, note, who and when. Append-only. |
+| `catering_enquiry_events` | What happened with an enquiry: status, note, who (null = the customer) and when. Append-only. |
+| `catering_items`, `catering_settings` | Packages and extras a quote can be made of, and the deposit, days to answer and VAT rate ([ADR 0024](../decisions/0024-catering-quotes.md)). |
+| `catering_quotes` | A price for an enquiry, with copies of its lines. New versions are added; only the answer is filled in later. |
 | `customers` | A customer's account: email, scrypt password hash, name, optional phone and birthday (no year). Orders made while signed in point to it ([ADR 0015](../decisions/0015-customer-accounts.md)). |
 | `loyalty_settings` | The loyalty rules of a tenant. Points aren't stored: they are added up from `orders` ([ADR 0016](../decisions/0016-loyalty.md)). |
 | `offer_consents` | Every yes or no to offers by email or text: the exact words, when, where and by whom. Append-only, deleted with the account ([ADR 0023](../decisions/0023-customer-list-and-offers.md)). |

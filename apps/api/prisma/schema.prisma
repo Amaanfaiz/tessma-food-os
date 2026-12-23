@@ -52,6 +52,9 @@ model Tenant {
   categoryStations  CategoryStation[]
   cateringEnquiries CateringEnquiry[]
   cateringEvents    CateringEnquiryEvent[]
+  cateringItems     CateringItem[]
+  cateringQuotes    CateringQuote[]
+  cateringSettings  CateringSettings?
   discounts         Discount[]
   feedback          OrderFeedback[]
   customers         Customer[]
@@ -669,6 +672,7 @@ model StaffUser {
   auditEvents     AuditEvent[]
   orderEvents     OrderStatusEvent[]
   cateringEvents  CateringEnquiryEvent[]
+  cateringQuotes  CateringQuote[]
   handledFeedback OrderFeedback[]
   offerConsents   OfferConsent[]
   deliveries      Order[]
@@ -842,6 +846,7 @@ model CateringEnquiry {
 
   tenant Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   events CateringEnquiryEvent[]
+  quotes CateringQuote[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
@@ -856,12 +861,13 @@ model CateringEnquiryEvent {
   enquiryId   String         @map("enquiry_id") @db.Uuid
   status      CateringStatus
   note        String         @default("") @db.VarChar(1000)
-  actorUserId String         @map("actor_user_id") @db.Uuid
+  /// Null = the customer, answering a quote (ADR 0024).
+  actorUserId String?        @map("actor_user_id") @db.Uuid
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   enquiry CateringEnquiry @relation(fields: [tenantId, enquiryId], references: [tenantId, id], onDelete: Cascade)
-  actor   StaffUser       @relation(fields: [tenantId, actorUserId], references: [tenantId, id], onDelete: Restrict)
+  actor   StaffUser?      @relation(fields: [tenantId, actorUserId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([tenantId, enquiryId])
   @@map("catering_enquiry_events")
@@ -959,4 +965,90 @@ model OfferConsent {
 
   @@index([tenantId, customerId])
   @@map("offer_consents")
+}
+
+enum CateringItemKind {
+  /// The food itself, priced per guest. A quote has exactly one.
+  package
+  /// An extra for every guest.
+  per_guest
+  /// An extra with one price, however many guests.
+  fixed
+
+  @@map("catering_item_kind")
+}
+
+/// What a catering quote can be made of (ADR 0024). Prices include VAT.
+model CateringItem {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  kind        CateringItemKind
+  name        String           @db.VarChar(80)
+  description String           @default("") @db.VarChar(300)
+  pricePence  Int              @map("price_pence")
+  /// Packages only: the fewest guests it is made for.
+  minGuests   Int              @default(1) @map("min_guests")
+  isActive    Boolean          @default(true) @map("is_active")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@map("catering_items")
+}
+
+model CateringSettings {
+  tenantId       String @id @map("tenant_id") @db.Uuid
+  /// 0 = no deposit.
+  depositPercent Int    @map("deposit_percent")
+  /// How many days a customer has to answer.
+  validDays      Int    @map("valid_days")
+  vatRateBps     Int    @map("vat_rate_bps")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("catering_settings")
+}
+
+enum QuoteAnswer {
+  accepted
+  declined
+
+  @@map("quote_answer")
+}
+
+/// A price for one enquiry (ADR 0024). Everything is copied, and only the answer is ever added.
+model CateringQuote {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  enquiryId      String       @map("enquiry_id") @db.Uuid
+  /// 1, 2, 3... Only the newest can be answered.
+  version        Int
+  /// 256 random bits: who has the link can read and answer the quote.
+  token          String       @unique @db.VarChar(43)
+  guests         Int
+  /// [{ kind, name, description, unitPricePence, quantity, linePence }]
+  lines          Json
+  totalPence     Int          @map("total_pence")
+  vatRateBps     Int          @map("vat_rate_bps")
+  /// Inside totalPence.
+  vatPence       Int          @map("vat_pence")
+  depositPercent Int          @map("deposit_percent")
+  depositPence   Int          @map("deposit_pence")
+  /// The customer reads it.
+  message        String       @default("") @db.VarChar(500)
+  /// The last day to answer, by the kitchen's clock.
+  validUntil     DateTime     @map("valid_until") @db.Date
+  answer         QuoteAnswer?
+  answeredAt     DateTime?    @map("answered_at") @db.Timestamptz(3)
+  createdById    String       @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  enquiry   CateringEnquiry @relation(fields: [tenantId, enquiryId], references: [tenantId, id], onDelete: Cascade)
+  createdBy StaffUser       @relation(fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, enquiryId, version])
+  @@map("catering_quotes")
 }

@@ -52,6 +52,10 @@ const ACTIONS: Record<string, string> = {
   "discount.updated": "Changed discount code",
   "loyalty.updated": "Changed the loyalty rules",
   "catering_enquiry.updated": "Updated catering enquiry",
+  "catering_enquiry.quoted": "Made a quote for catering enquiry",
+  "catering_item.created": "Added to the catering prices:",
+  "catering_item.updated": "Changed in the catering prices:",
+  "catering_settings.updated": "Changed the rules for catering quotes",
   "customer.offers_stopped": "Stopped sending offers to",
   "feedback.handled": "Dealt with the feedback on order",
   "order.taken": "Took order",
@@ -83,6 +87,11 @@ const LABELS: Record<string, string> = {
   slug: "Web address",
   addressLine1: "Address",
   rateBps: "Rate",
+  vatRateBps: "VAT rate",
+  minGuests: "Fewest guests",
+  depositPercent: "Deposit percent",
+  validDays: "Days to answer",
+  version: "Quote number",
   pricePence: "Price",
   priceDeltaPence: "Extra price",
   minSpendPence: "Minimum spend",
@@ -137,7 +146,7 @@ function text(key: string, value: unknown, all: Values): string {
   if (typeof value === "number") {
     const isMoney = key.endsWith("Pence") || (key === "value" && all.kind === "amount");
     if (isMoney && Number.isInteger(value)) return formatPence(value);
-    if (key === "rateBps") return `${value / 100}%`;
+    if (key === "rateBps" || key === "vatRateBps") return `${value / 100}%`;
     return key === "value" && all.kind === "percent" ? `${value}%` : value.toLocaleString("en-GB");
   }
   if (typeof value === "string") {
