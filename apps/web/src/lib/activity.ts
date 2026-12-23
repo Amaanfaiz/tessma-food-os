@@ -1,0 +1,132 @@
+import { calendarDay } from "./collection-text";
+import { formatPence } from "./money";
+
+export type ActivityEvent = { id: string; at: string; by: string; action: string; subject: string | null; changes: unknown };
+export type ActivityPage = { events: ActivityEvent[]; nextCursor: string | null };
+
+export const AREAS = [
+  { key: "changes", label: "Changes, not orders" },
+  { key: "menu", label: "Brands and menu" },
+  { key: "locations", label: "Locations and stations" },
+  { key: "team", label: "Team and passwords" },
+  { key: "discounts", label: "Discount codes" },
+  { key: "customers", label: "Catering and feedback" },
+  { key: "orders", label: "Orders in the kitchen" },
+  { key: "sign_ins", label: "Sign-ins" },
+  { key: "all", label: "Everything" },
+] as const;
+
+const ACTIONS: Record<string, string> = {
+  "auth.sign_in": "Signed in",
+  "auth.sign_out": "Signed out",
+  "auth.password_changed": "Changed the password of",
+  "brand.created": "Added brand",
+  "brand.updated": "Changed brand",
+  "category.created": "Added menu category",
+  "category.updated": "Changed menu category",
+  "product.created": "Added dish",
+  "product.updated": "Changed dish",
+  "modifier_group.created": "Added option group",
+  "modifier_group.updated": "Changed option group",
+  "modifier.created": "Added option",
+  "modifier.updated": "Changed option",
+  "tax_rate.created": "Added VAT rate",
+  "location.created": "Added location",
+  "location.updated": "Changed location",
+  "location.brands_set": "Chose the brands at",
+  "location.collection_set": "Changed opening hours of",
+  "location.special_day_set": "Set a special day at",
+  "location.special_day_removed": "Removed a special day at",
+  "location.station_routes_set": "Chose which station cooks what at",
+  "station.created": "Added station",
+  "station.updated": "Changed station",
+  "staff.created": "Added team member",
+  "staff.updated": "Changed team member",
+  "staff.password_reset": "Reset the password of",
+  "discount.created": "Added discount code",
+  "discount.updated": "Changed discount code",
+  "catering_enquiry.updated": "Updated catering enquiry",
+  "feedback.handled": "Dealt with the feedback on order",
+  "order.accepted": "Accepted order",
+  "order.completed": "Marked as collected: order",
+  "order.dishes_preparing": "Started dishes of order",
+  "order.dishes_ready": "Marked dishes ready of order",
+  "order.undo_accept": "Undid accepting order",
+  "order.undo_complete": "Undid collecting order",
+  "order.undo_prep": "Undid a step of order",
+};
+
+/** "product.updated" → "Changed dish". One we have no words for yet is still shown, never hidden. */
+export function actionText(action: string): string {
+  const plain = action.replace(/[._]/g, " ");
+  return ACTIONS[action] ?? plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+const LABELS: Record<string, string> = {
+  isActive: "Active",
+  isAvailable: "Available",
+  primaryColor: "Colour",
+  slug: "Web address",
+  addressLine1: "Address",
+  rateBps: "Rate",
+  pricePence: "Price",
+  priceDeltaPence: "Extra price",
+  minSpendPence: "Minimum spend",
+  minSelect: "Choose at least",
+  maxSelect: "Choose at most",
+  leadMinutes: "Minutes to prepare",
+  slotMinutes: "Minutes per collection time",
+  maxOrders: "Orders per collection time",
+  locationIds: "Kitchens",
+  brandIds: "Brands",
+  modifierGroupIds: "Option groups",
+  modifiers: "Options",
+  routes: "Categories",
+  lineIds: "Dishes",
+  lines: "Dishes",
+};
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+type Values = Record<string, unknown>;
+const isObject = (v: unknown): v is Values => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** "minSpendPence" → "Minimum spend", "firstDay" → "First day" */
+function label(key: string): string {
+  const words = key.replace(/Pence$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
+  return LABELS[key] ?? words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function hours(value: unknown): string {
+  if (value === null) return "Closed all day";
+  const list = (Array.isArray(value) ? value : [value]).filter(isObject);
+  if (list.length === 0) return "Closed every day";
+  return list.map((h) => `${typeof h.weekday === "number" ? `${WEEKDAYS[h.weekday - 1] ?? ""} ` : ""}${String(h.opens)}–${String(h.closes)}`).join(", ");
+}
+
+function text(key: string, value: unknown, all: Values): string {
+  if (key === "hours") return hours(value);
+  if (value === null) return "None";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") {
+    const isMoney = key.endsWith("Pence") || (key === "value" && all.kind === "amount");
+    if (isMoney && Number.isInteger(value)) return formatPence(value);
+    if (key === "rateBps") return `${value / 100}%`;
+    return key === "value" && all.kind === "percent" ? `${value}%` : value.toLocaleString("en-GB");
+  }
+  if (typeof value === "string") {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return calendarDay(value);
+    return key === "slug" || key === "name" || key === "description" ? value || "Empty" : value.replaceAll("_", " ") || "Empty";
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "None";
+    return value.every((v) => typeof v === "string") && !key.endsWith("Ids") ? value.map((v) => v.replaceAll("_", " ")).join(", ") : String(value.length);
+  }
+  return "Changed";
+}
+
+/** The saved values in words. Ids of other records are left out: they tell a reader nothing. */
+export function details(changes: unknown): { label: string; text: string }[] {
+  if (!isObject(changes)) return [];
+  return Object.entries(changes)
+    .filter(([key, value]) => value !== undefined && !/(^id|Id)$/.test(key))
+    .map(([key, value]) => ({ label: label(key), text: text(key, value, changes) }));
+}

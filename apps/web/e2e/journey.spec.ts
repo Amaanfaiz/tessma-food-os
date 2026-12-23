@@ -236,6 +236,7 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("link", { name: "Catering", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Discounts", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Feedback", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Activity", exact: true })).toHaveCount(0);
   await page.goto("/staff/sales");
   await expect(text(page, "Only admins can see sales.")).toBeVisible();
   await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
@@ -424,6 +425,20 @@ test("an admin makes a discount code, and it works until it is switched off", as
     await customer.getByRole("button", { name: "Use code" }).click();
     await expect(field(customer, "Discount code")).toHaveAttribute("aria-invalid", "true");
     await expect(customer.getByRole("link", { name: "Go to checkout" })).toBeVisible();
+  });
+
+  await test.step("the activity log says who did what", async () => {
+    await admin.getByRole("link", { name: "Activity", exact: true }).click();
+    const entry = (hasText: string) => admin.getByRole("listitem").filter({ hasText, visible: true });
+    await expect(entry("Added discount code TEST10")).toContainText("Value: 10%");
+    await expect(entry("Added discount code TEST10")).toContainText("Demo Admin");
+    await expect(entry("Changed discount code TEST10")).toContainText("Active: No");
+    await expect(entry("Signed in")).toHaveCount(0);
+    await field(admin, "What").selectOption({ label: "Sign-ins" });
+    await admin.getByRole("button", { name: "Show", exact: true }).click();
+    await expect(entry("Signed in").first()).toBeVisible();
+    await expect(entry("TEST10")).toHaveCount(0);
+    await expect(field(admin, "What")).toHaveValue("sign_ins");
   });
 
   expect([...adminProblems, ...customerProblems]).toEqual([]);
