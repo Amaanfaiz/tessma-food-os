@@ -189,6 +189,10 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   (customer details in `mine` only); `POST /v1/driver/orders/:orderId/take`, `.../delivered`, `.../return` with `{ reason }`
   (`nobody_home`, `wrong_address`, `refused`, `other`, `mistake`). Each answers with the new list; a repeated step is a 200, someone
   else's order a 409. The kitchen screen and order page get `driverName` and `deliveryProblem`.
+- Messages ([ADR 0025](../decisions/0025-driver-messages.md)), `{ text, key }`, the same key again adds nothing: the driver with
+  `POST /v1/driver/orders/:orderId/messages` (answers with the board, `messages` per order in `mine`), the customer with the public
+  `POST /v1/storefront/:tenantSlug/orders/:orderId/messages`. The customer's order has `driverMessages`, `null` unless a driver has it;
+  writing then is a 409. Admins read all of them with `GET /v1/orders/:orderId/messages`.
 
 ## Writes
 - `POST` creates (201), `PATCH` updates only the fields sent (200; an empty body or an unknown

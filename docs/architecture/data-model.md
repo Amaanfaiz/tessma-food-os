@@ -37,6 +37,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
 | `payments` | The payment of an order: provider, its reference, amount, status, and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). For the till the provider is `till_cash`, `till_card` or `till` (not paid yet). Never card details. |
+| `order_messages` | Between a customer and the driver who has the order. Append-only; each belongs to one driver's trip ([ADR 0025](../decisions/0025-driver-messages.md)). |
 | `order_feedback` | A customer's rating of a collected order, and who dealt with it. One per order ([ADR 0013](../decisions/0013-customer-feedback.md)). |
 | `discounts` | A code customers type to pay less: percentage or amount, dates, minimum spend, number of uses. Orders and their lines keep a copy of what it took off ([ADR 0012](../decisions/0012-discount-codes.md)). |
 | `catering_enquiries` | A customer asking for catering: the event, their contact details and a status. Not an order ([ADR 0011](../decisions/0011-catering-enquiries.md)). |

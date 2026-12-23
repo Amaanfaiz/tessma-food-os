@@ -7,11 +7,12 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
-import { LoadingState } from "@/components/ui/states";
+import { ErrorState, LoadingState } from "@/components/ui/states";
 import { takenOffOrder } from "@/lib/loyalty";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { canCancel, DELIVERY_PROBLEMS, originText, statusLabel, type OrderDetail } from "@/lib/order-types";
-import { staffGet, unwrap } from "@/lib/session";
+import type { StaffMessage } from "@/lib/messages";
+import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 /** "Paid in cash", "Refunded (simulated)", "Not paid yet" */
 function paymentText({ paymentStatus, paymentMethod, cancellation, unpaid }: OrderDetail): string {
@@ -33,6 +34,9 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
   const result = await staffGet<OrderDetail>(`/v1/orders/${encodeURIComponent(orderId)}`);
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const order = unwrap(result);
+  const { me } = await requireStaff();
+  // Admins only, for complaints. The rest of the page still works without them.
+  const messages = order.delivery && me.user.role === "admin" ? await staffGet<StaffMessage[]>(`/v1/orders/${encodeURIComponent(orderId)}/messages`) : null;
   const when = (iso: string) => `${slotTime(iso, order.timeZone)}, ${slotDay(iso, order.timeZone)}`;
   const { delivery } = order;
   const status = statusLabel(order.status, delivery !== null);
@@ -91,6 +95,22 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
           </ol>
         </Card>
       </div>
+      {messages && !messages.ok && <ErrorState title="We couldn’t load the messages with the driver">Reload the page to try again.</ErrorState>}
+      {messages?.ok && messages.data.length > 0 && (
+        <Card className="flex flex-col gap-3">
+          <h2 className="text-xl font-bold text-ink">Messages with the driver</h2>
+          <ol className="flex flex-col gap-2 text-ink">
+            {messages.data.map((m) => (
+              <li key={m.id}>
+                <p className="text-sm text-ink-muted">
+                  {m.from === "customer" ? `Customer to ${m.driverName}` : m.driverName} · {when(m.at)}
+                </p>
+                <p className="break-words">{m.text}</p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
       <section aria-labelledby="dishes-heading" className="flex flex-col gap-3">
         <h2 id="dishes-heading" className="text-xl font-bold text-ink">
           Dishes

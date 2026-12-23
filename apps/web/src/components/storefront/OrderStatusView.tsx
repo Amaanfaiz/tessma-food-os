@@ -2,8 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { sendMessageAction } from "@/app/order/actions";
+import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
+import { Messages } from "@/components/ui/Messages";
 import { pointsText } from "@/lib/loyalty";
+import { CUSTOMER_REPLIES, type Message, type NewMessage } from "@/lib/messages";
 import { statusText } from "@/lib/order-status-text";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { useOrderStatus } from "@/lib/use-order-status";
@@ -16,6 +20,10 @@ type Props = {
   isDelivery?: boolean;
   /** 0 = none. */
   pointsEarned: number;
+  /** With the driver, while they have the order. */
+  initialMessages?: Message[] | null;
+  /** The kitchen's. */
+  timeZone?: string;
   /** The card with the code, time and place. */
   children?: ReactNode;
   /** Shown once they have the order. */
@@ -26,8 +34,8 @@ type Props = {
  * The top of the order page. It changes by itself, and screen readers announce each change.
  * Once they have to do something (come to the counter, or the door), the code moves above the progress.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = false, pointsEarned, children, feedback }: Props) {
-  const { status, offline, finished } = useOrderStatus(locationSlug, orderId, initial);
+export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = false, pointsEarned, initialMessages = null, timeZone = "Europe/London", children, feedback }: Props) {
+  const { status, messages, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, initial, initialMessages);
   const router = useRouter();
   const justCancelled = status === "cancelled" && initial !== "cancelled";
   // The reason and the refund are in the part of the page the server makes.
@@ -38,6 +46,29 @@ export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = f
   const words = statusText(status, isDelivery);
   const progress = <OrderProgress key="progress" status={status} isDelivery={isDelivery} />;
   const code = <div key="code">{children}</div>;
+  const send = async (message: NewMessage) => {
+    const result = await sendMessageAction(orderId, message);
+    if (result.ok) showMessages(result.messages);
+    return result.ok ? null : result.message;
+  };
+  // Above the progress: on a phone a message from the driver must be seen without scrolling far.
+  const chat = messages && (
+    <Card key="messages" role="group" aria-labelledby="messages-title" className="flex flex-col gap-3">
+      <h2 id="messages-title" className="text-xl font-bold text-ink">
+        Your driver
+      </h2>
+      <Messages
+        messages={messages}
+        me="customer"
+        otherName="Your driver"
+        label="Messages with your driver"
+        hint="For the driver, not the kitchen. A manager can read it if something goes wrong."
+        timeZone={timeZone}
+        replies={CUSTOMER_REPLIES}
+        onSend={send}
+      />
+    </Card>
+  );
   return (
     <div data-ready={ready || undefined} className="group/order flex flex-col gap-6">
       <header className="flex flex-col gap-2">
@@ -71,7 +102,7 @@ export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = f
           ))}
       </header>
       {status === "completed" && feedback}
-      {ready ? [code, progress] : [progress, code]}
+      {ready ? [code, chat, progress] : [progress, code]}
     </div>
   );
 }

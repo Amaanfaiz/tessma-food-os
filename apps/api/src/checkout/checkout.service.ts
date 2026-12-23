@@ -6,6 +6,8 @@ import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { arrival, arrivalAfter } from '../delivery/delivery-times.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
+import type { MessageView } from '../messages/messages.schemas.js';
+import { messagesSelect, openMessages } from '../messages/order-messages.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
@@ -38,6 +40,8 @@ export interface CustomerOrder {
   vatPence: number;
   /** Already rated (ADR 0013). Not what it said: the link may be shared. */
   feedbackSent: boolean;
+  /** With the driver, only while they have the order (ADR 0025). null = nobody to write to. */
+  driverMessages: MessageView[] | null;
 }
 
 const orderSelect = {
@@ -59,6 +63,8 @@ const orderSelect = {
   totalPence: true,
   vatPence: true,
   feedback: { select: { id: true } },
+  driverId: true,
+  messages: messagesSelect,
   location: { select: { slug: true, name: true, addressLine1: true, city: true, postcode: true, timeZone: true } },
   lines: {
     orderBy: { id: 'asc' },
@@ -143,6 +149,7 @@ export class CheckoutService {
       totalPence: order.totalPence,
       vatPence: order.vatPence,
       feedbackSent: order.feedback !== null,
+      driverMessages: openMessages(order),
     };
   }
 

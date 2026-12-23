@@ -1,3 +1,4 @@
+import type { Message } from "./messages";
 import type { DeliveryProblem } from "./order-types";
 import type { Arrival } from "./storefront-types";
 
@@ -11,6 +12,8 @@ export type MyDelivery = Delivery & {
   note: string | null;
   address: { line1: string; line2: string | null; city: string; postcode: string };
   lines: { name: string; options: string[]; quantity: number }[];
+  /** With this customer (ADR 0025). */
+  messages: Message[];
 };
 export type DriverBoard = { now: string; mine: MyDelivery[]; waiting: WaitingDelivery[]; cancelled: { id: string; reference: string }[] };
 /** `mistake`: took it by accident, so the kitchen has nothing to solve. */

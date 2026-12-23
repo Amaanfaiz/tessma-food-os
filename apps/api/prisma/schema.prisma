@@ -57,6 +57,7 @@ model Tenant {
   cateringSettings  CateringSettings?
   discounts         Discount[]
   feedback          OrderFeedback[]
+  orderMessages     OrderMessage[]
   customers         Customer[]
   customerSessions  CustomerSession[]
   offerConsents     OfferConsent[]
@@ -534,6 +535,7 @@ model Order {
   feedback OrderFeedback?
   customer Customer?          @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
   driver   StaffUser?         @relation(fields: [tenantId, driverId], references: [tenantId, id], onDelete: Restrict)
+  messages OrderMessage[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
@@ -676,6 +678,7 @@ model StaffUser {
   handledFeedback OrderFeedback[]
   offerConsents   OfferConsent[]
   deliveries      Order[]
+  messages        OrderMessage[]
 
   @@unique([tenantId, id])
   @@map("staff_users")
@@ -907,6 +910,36 @@ model Discount {
 }
 
 /// What a customer thought of a collected order. One per order, and never changed (ADR 0013).
+enum MessageSender {
+  customer
+  driver
+
+  @@map("message_sender")
+}
+
+/// Between a customer and the driver who has their order (ADR 0025). Append-only.
+model OrderMessage {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  tenantId  String        @map("tenant_id") @db.Uuid
+  orderId   String        @map("order_id") @db.Uuid
+  /// Whose trip it belongs to, whoever wrote it: the next driver must not read it.
+  driverId  String        @map("driver_id") @db.Uuid
+  sender    MessageSender
+  text      String        @db.VarChar(300)
+  /// Made by the page: sending the same again adds nothing.
+  key       String        @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order  Order     @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  driver StaffUser @relation(fields: [tenantId, driverId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderId, key])
+  @@index([tenantId, driverId])
+  @@map("order_messages")
+}
+
 model OrderFeedback {
   id              String    @id @default(uuid(7)) @db.Uuid
   tenantId        String    @map("tenant_id") @db.Uuid

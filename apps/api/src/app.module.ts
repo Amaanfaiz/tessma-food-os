@@ -12,6 +12,7 @@ import { DiscountsModule } from './discounts/discounts.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { LoyaltyModule } from './loyalty/loyalty.module.js';
 import { MenuModule } from './menu/menu.module.js';
+import { MessagesModule } from './messages/messages.module.js';
 import { OrganisationModule } from './organisation/organisation.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -25,6 +26,7 @@ import { TillModule } from './till/till.module.js';
   imports: [
     PrismaModule,
     AuditModule,
+    MessagesModule,
     AuthModule,
     OrganisationModule,
     StaffModule,
