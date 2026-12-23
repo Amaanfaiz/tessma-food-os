@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
@@ -10,12 +10,13 @@ import type { OrderStatus, PrepStatus } from '../generated/prisma/enums.js';
 import { PaymentProvider } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockOrder, setStatus } from './order-status.js';
-import { ORDER_VIEWS, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange, type Undo } from './orders.schemas.js';
+import { ORDER_VIEWS, type Accept, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
   id: true,
   productName: true,
   quantity: true,
+  note: true,
   modifiers: true,
   prepStatus: true,
   unitPricePence: true,
@@ -28,6 +29,7 @@ const kitchenSelect = {
   status: true,
   collectionAt: true,
   fulfilment: true,
+  allergies: true,
   driver: { select: { name: true } },
   deliveryProblem: true,
   lines: { select: lineSelect, orderBy: { id: 'asc' } },
@@ -39,6 +41,7 @@ const toLine = (l: Prisma.OrderLineGetPayload<{ select: typeof lineSelect }>) =>
   brandName: l.brand.name,
   options: (l.modifiers as { name: string }[]).map((m) => m.name),
   quantity: l.quantity,
+  note: l.note,
   stationId: l.station?.isActive ? l.station.id : null,
   prepStatus: l.prepStatus,
 });
@@ -48,6 +51,7 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   status: o.status,
   collectionAt: o.collectionAt.toISOString(),
   isDelivery: o.fulfilment === 'delivery',
+  allergies: o.allergies,
   driverName: o.driver?.name ?? null,
   deliveryProblem: o.deliveryProblem,
   lines: o.lines.map(toLine),
@@ -133,6 +137,7 @@ export class OrdersService {
         deliveryLine2: true,
         deliveryCity: true,
         deliveryPostcode: true,
+        deliveryNote: true,
         deliveryFeePence: true,
         subtotalPence: true,
         discountCode: true,
@@ -162,6 +167,7 @@ export class OrdersService {
         line2: o.deliveryLine2,
         city: o.deliveryCity ?? '',
         postcode: o.deliveryPostcode ?? '',
+        note: o.deliveryNote,
         feePence: o.deliveryFeePence,
       },
       subtotalPence: o.subtotalPence,
@@ -226,8 +232,23 @@ export class OrdersService {
     };
   }
 
-  accept(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
-    return this.step(auth, orderId, 'accepted', () => ['placed', 'Only a new order can be accepted.']);
+  /** An order with an allergy can't be accepted by one quick tap: someone has to say that they read it (ADR 0021). */
+  accept(auth: AuthContext, orderId: string, { allergiesRead }: Accept): Promise<KitchenOrder> {
+    return this.change(auth, orderId, async (tx, status) => {
+      if (PROGRESS.indexOf(status) >= PROGRESS.indexOf('accepted')) return; // already done
+      if (status !== 'placed') throw ApiError.conflict(status === 'cancelled' ? 'This order was cancelled.' : 'Only a new order can be accepted.');
+      const { tenantId, userId: actorUserId } = auth;
+      const hasAllergy = (await tx.order.count({ where: { tenantId, id: orderId, allergies: { not: null } } })) > 0;
+      if (hasAllergy && !allergiesRead) {
+        throw new ApiError(HttpStatus.CONFLICT, 'allergies_unread', 'This customer has an allergy. Read it before accepting the order.');
+      }
+      await setStatus(tx, auth, orderId, 'placed', 'accepted');
+      // That it was read, never what it says: the log can't be changed later.
+      await this.audit.record(
+        { tenantId, actorUserId, action: 'order.accepted', entityType: 'order', entityId: orderId, changes: hasAllergy ? { allergiesRead } : undefined },
+        tx,
+      );
+    });
   }
 
   /** It left with someone who isn't using the driver page. Drivers take orders themselves (ADR 0020). */

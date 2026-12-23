@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ukPostcode } from '../delivery/delivery.schemas.js';
-import { basketSchema } from '../storefront/storefront.schemas.js';
+import { basketSchema, shortText } from '../storefront/storefront.schemas.js';
 import { TEST_TOKENS } from '../payments/payment-provider.js';
 
 /** Who to call. Also used by the catering form. */
@@ -24,8 +24,11 @@ export const checkoutSchema = basketSchema.extend({
       line2: z.string().trim().max(120, 'Use 120 characters or fewer.').default(''),
       city: z.string().trim().min(1, 'Enter your town or city.').max(80, 'Use 80 characters or fewer.'),
       postcode: ukPostcode,
+      driverNote: shortText(200).optional(),
     })
     .optional(),
+  /** Left out = none. Sent but empty = they said there is one, and forgot to write it (ADR 0021). */
+  allergies: shortText(200).pipe(z.string().min(1, 'Write what the allergy is.')).optional(),
   /** When the kitchen should have it ready. A delivery arrives after that (ADR 0019). */
   collectionAt: z.iso.datetime('Choose a time.'),
   /** The total the customer saw. If it is no longer right, nothing is ordered or charged. */

@@ -107,7 +107,7 @@ describe('delivery orders (e2e)', () => {
     expect(JSON.stringify(page)).not.toMatch(/Example Road|Flat 3|Test Customer|900123/);
 
     const detail = (await call('get', `/v1/orders/${id}`, kitchen).expect(200)).body.data;
-    expect(detail.delivery).toEqual({ ...times, line1: '2 Example Road', line2: 'Flat 3', city: 'Testville', postcode: 'WA14 1AB', feePence: 199 });
+    expect(detail.delivery).toEqual({ ...times, line1: '2 Example Road', line2: 'Flat 3', city: 'Testville', postcode: 'WA14 1AB', note: null, feePence: 199 });
     const onBoard = (await board()).orders.find((o: { id: string }) => o.id === id);
     expect(onBoard).toMatchObject({ isDelivery: true, collectionAt: SLOT });
     expect(JSON.stringify(onBoard)).not.toMatch(/Example Road|WA14/);

@@ -12,7 +12,7 @@ const base = (id: string) => ({
   arrival: { from: "2026-12-15T13:10:00.000Z", until: "2026-12-15T13:25:00.000Z" },
 });
 const mine = (id: string): MyDelivery => ({
-  ...base(id), customerName: "Test Customer", customerPhone: "07700 900123",
+  ...base(id), customerName: "Test Customer", customerPhone: "07700 900123", note: "Ring the bell",
   address: { line1: "2 Example Road", line2: "Flat 3", city: "Testville", postcode: "WA14 1AB" },
   lines: [{ name: "Rice bowl", options: ["Extra rice"], quantity: 2 }],
 });
@@ -43,6 +43,7 @@ describe("DriverDeliveries", () => {
     expect(screen.getByRole("status").textContent).toBe("Order AAA111: you have it.");
     expect(within(screen.getByRole("article")).getByText("2 Example Road")).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Call/ }).getAttribute("href")).toBe("tel:07700900123");
+    expect(screen.getByText("Note: Ring the bell")).toBeTruthy();
     expect(screen.getByText("Nothing to deliver right now")).toBeTruthy();
   });
 

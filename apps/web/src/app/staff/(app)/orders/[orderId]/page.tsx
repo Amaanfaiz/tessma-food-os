@@ -35,6 +35,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
       ? [
           ["Deliver", `${arrivalTime(delivery, order.timeZone)}, ${slotDay(delivery.from, order.timeZone)}`],
           ["Address", [delivery.line1, delivery.line2, delivery.city, delivery.postcode].filter(Boolean).join(", ")],
+          ...(delivery.note ? [["Note for driver", delivery.note]] : []),
           ["Ready by", when(order.collectionAt)],
           ...(order.driverName ? [["Driver", order.driverName]] : []),
           ...(order.deliveryProblem ? [["Brought back", DELIVERY_PROBLEMS[order.deliveryProblem]]] : []),
@@ -50,6 +51,9 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
       <PageHeader title={`Order ${order.reference}`} back={{ href: "/staff/orders", label: "Orders" }}>
         <Badge tone={status.tone}>{status.label}</Badge>
       </PageHeader>
+      {order.allergies && (
+        <p className="break-words rounded-md border-2 border-danger-600 bg-danger-50 px-4 py-3 text-lg font-bold text-danger-700">Allergy: {order.allergies}</p>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="sr-only">Details</h2>
@@ -93,6 +97,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
                     {line.quantity} × {line.name}
                   </p>
                   {line.options.length > 0 && <p>{line.options.join(", ")}</p>}
+                  {line.note && <p className="break-words font-medium">Note: {line.note}</p>}
                   <p className="text-sm text-ink-muted">
                     {line.brandName} · {line.stationName ?? "No station"}
                   </p>

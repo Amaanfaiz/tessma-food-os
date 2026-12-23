@@ -35,7 +35,7 @@ export type StorefrontMenu = {
   categories: { id: string; name: string; products: StorefrontProduct[] }[];
 };
 
-export type BasketLineInput = { productId: string; optionIds: string[]; quantity: number };
+export type BasketLineInput = { productId: string; optionIds: string[]; quantity: number; /** For the kitchen. */ note?: string };
 export type PricedLine = {
   productId: string;
   name: string;

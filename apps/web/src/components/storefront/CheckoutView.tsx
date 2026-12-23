@@ -14,6 +14,7 @@ import { ErrorState, LoadingState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/TextField";
 import { BackLink } from "./BackLink";
 import { EmptyCard } from "./EmptyCard";
+import { mentionsAllergy } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
 import { checkoutKey, forgetCheckoutKey, isSettled } from "@/lib/checkout-key";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
@@ -52,6 +53,8 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
   const [isDelivery, setIsDelivery] = useState(false);
   const [postcode, setPostcode] = useState("");
   const [slot, setSlot] = useState("");
+  /** null = not touched. Someone who wrote about an allergy in a dish's note finds the box open. */
+  const [allergyTicked, setAllergyTicked] = useState<boolean | null>(null);
   const { current, last, retry } = usePricedBasket(locationSlug, items, code, usePoints, isDelivery && isWholePostcode(postcode) ? tidy(postcode) : "");
   const [failure, setFailure] = useState<Extract<CheckoutResult, { ok: false }> | null>(null);
   const [sending, setSending] = useState(false);
@@ -134,7 +137,8 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
         lines: toLines(items),
         discountCode: code,
         usePoints,
-        delivery: isDelivery ? { line1: text("line1"), line2: text("line2"), city: text("city"), postcode } : undefined,
+        delivery: isDelivery ? { line1: text("line1"), line2: text("line2"), city: text("city"), postcode, driverNote: text("driverNote") } : undefined,
+        allergies: form.has("allergies") ? text("allergies") : undefined,
       });
     } catch {
       // The connection dropped, so the order may exist: keep the key and let them press again.
@@ -158,6 +162,7 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
   const errors = failure?.fieldErrors ?? {};
   const slotError = errors.collectionAt ?? (failure?.code === "slot_unavailable" ? failure.message : undefined);
   const { timeZone } = slots;
+  const hasAllergy = allergyTicked ?? items.some((i) => mentionsAllergy(i.note));
 
   return page(
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-6">
@@ -239,6 +244,7 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
             <TextField label="Address" name="line1" autoComplete="address-line1" hint="House number and street. This is a demo: use a made-up address." required maxLength={120} error={errors.line1} />
             <TextField label="Flat, building or floor (optional)" name="line2" autoComplete="address-line2" maxLength={120} error={errors.line2} />
             <TextField label="Town or city" name="city" autoComplete="address-level2" required maxLength={80} error={errors.city} />
+            <TextField label="Note for the driver (optional)" name="driverNote" autoComplete="off" hint="For example: ring the bell, leave it at the door." maxLength={200} error={errors.driverNote} />
           </>
         )}
         {!times && !quote && <p className="text-ink-muted">Enter your postcode to see the fee and delivery times.</p>}
@@ -275,6 +281,22 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
         </div>}
       </Card>
 
+      <Card role="group" aria-labelledby="allergy-title" className="flex flex-col gap-4">
+        <h2 id="allergy-title" className="text-xl font-bold text-ink">
+          Allergies
+        </h2>
+        <ChoiceRow type="checkbox" name="hasAllergy" label="Someone eating this has a food allergy" checked={hasAllergy} onChange={(event) => setAllergyTicked(event.target.checked)} />
+        {hasAllergy && (
+          <>
+            <TextField label="What are they allergic to?" name="allergies" autoComplete="off" hint="For example: peanuts and sesame." required maxLength={200} error={errors.allergies} />
+            <p className="text-ink">
+              The kitchen has to read this before accepting your order. Everything is cooked in one kitchen, so we can’t promise that a dish is free of traces. If the allergy is serious, contact the kitchen
+              before you order.
+            </p>
+          </>
+        )}
+      </Card>
+
       <Card>
         <fieldset aria-describedby="payment-hint" className="flex flex-col gap-2">
           <legend className="mb-1 font-heading text-xl font-bold text-ink">Test payment</legend>
@@ -309,6 +331,7 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
                   <span>
                     {line.quantity} × {line.name}
                     {line.options.length > 0 && ` (${line.options.map((o) => o.name).join(", ")})`}
+                    {items[i]?.note && <span className="block text-sm text-ink-muted">Note: {items[i].note}</span>}
                   </span>
                   <Price pence={line.lineTotalPence} />
                 </li>

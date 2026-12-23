@@ -679,6 +679,7 @@ test("a customer has an order delivered", async ({ browser }) => {
   await test.step("one biryani is below the minimum, two are enough", async () => {
     await customer.goto("/order/altrincham/biryanism");
     await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click(); // £10.95
+    await customer.getByRole("dialog").getByLabel("Note for the kitchen (optional)").fill("less spicy");
     await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
     await customer.getByRole("link", { name: /View basket/ }).click();
     await chooseDelivery();
@@ -686,6 +687,10 @@ test("a customer has an order delivered", async ({ browser }) => {
     await expect(customer.getByRole("button", { name: /^Place order/ })).toBeDisabled();
     await customer.getByRole("link", { name: "Back to your basket" }).click();
     await customer.getByRole("button", { name: /^Increase quantity/ }).click();
+    await customer.getByRole("button", { name: /^Change note/ }).click();
+    await field(customer, "Note for the kitchen: Chicken Dum Biryani").fill("less spicy, no onions");
+    await customer.getByRole("button", { name: "Save note" }).click();
+    await expect(text(customer, "Note: less spicy, no onions")).toBeVisible();
     await chooseDelivery();
     await expect(text(customer, "£1.99 delivery to WA14 1AB.")).toBeVisible();
   });
@@ -695,10 +700,15 @@ test("a customer has an order delivered", async ({ browser }) => {
     await field(customer, "Phone number").fill("07700 900123");
     await field(customer, "Address").fill("2 Example Road");
     await field(customer, "Town or city").fill("Altrincham");
+    await field(customer, "Note for the driver (optional)").fill("Ring the bell twice");
+    await customer.getByRole("checkbox", { name: "Someone eating this has a food allergy" }).check();
+    await customer.getByRole("button", { name: "Place order · £23.89" }).click();
+    await expect(text(customer, "Write what the allergy is.")).toBeVisible();
+    await field(customer, "What are they allergic to?").fill("Peanuts");
     await customer.getByRole("button", { name: "Place order · £23.89" }).click();
     await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
     await expect(text(customer, /^Arrives \d\d:\d\d–\d\d:\d\d, /)).toBeVisible();
-    await expect(text(customer, "2 Example Road")).toHaveCount(0);
+    await expect(text(customer, /2 Example Road|Peanuts|Ring the bell|no onions/)).toHaveCount(0);
     reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
   });
 
@@ -706,7 +716,11 @@ test("a customer has an order delivered", async ({ browser }) => {
     await staff.goto("/staff/sign-in");
     await signIn(staff, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
     await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+    await expect(ticket()).toContainText("Allergy: Peanuts");
+    await expect(ticket()).toContainText("Note: less spicy, no onions");
+    await expect(ticket()).not.toContainText("Ring the bell");
     await ticket().getByRole("button", { name: /^Accept/ }).click();
+    await ticket().getByRole("button", { name: /^Allergy read, accept/ }).click();
     await ticket().getByRole("button", { name: /^Ready/ }).click();
     await expect(customer.getByRole("heading", { name: "Ready for the driver" })).toBeVisible();
   });
@@ -725,6 +739,8 @@ test("a customer has an order delivered", async ({ browser }) => {
   await test.step("the driver takes it, and nobody is at home", async () => {
     await delivery().getByRole("button", { name: /^Take it/ }).click();
     await expect(delivery()).toContainText("2 Example Road");
+    await expect(delivery()).toContainText("Note: Ring the bell twice");
+    await expect(delivery()).not.toContainText("Peanuts");
     await expect(delivery().getByRole("link", { name: /^Open map/ })).toHaveAttribute("href", /2\+Example\+Road/);
     await expect(customer.getByRole("heading", { name: "On its way" })).toBeVisible();
     await expect(ticket()).toContainText("Driver: Demo Driver");

@@ -6,7 +6,7 @@ import type { BasketItem } from "./basket";
 import type { BasketLineInput } from "./storefront-types";
 
 export const toLines = (items: BasketItem[]): BasketLineInput[] =>
-  items.map(({ productId, optionIds, quantity }) => ({ productId, optionIds, quantity }));
+  items.map(({ productId, optionIds, quantity, note }) => ({ productId, optionIds, quantity, note }));
 
 /**
  * The server's price for these items with this discount code ("" = none), and with the customer's points if

@@ -40,6 +40,9 @@ export const undoSchema = z.discriminatedUnion('step', [
       .refine((lines) => new Set(lines.map((l) => l.id)).size === lines.length, 'List each dish once.'),
   }).refine((u) => u.lines.every((l) => l.to !== u.from), { message: 'A dish can only go back.', path: ['lines'] }),
 ]);
+/** `allergiesRead`: someone in the kitchen has read what the customer is allergic to (ADR 0021). Nothing sent = no. */
+export const acceptSchema = z.strictObject({ allergiesRead: z.boolean().default(false) }).default({ allergiesRead: false });
+export type Accept = z.infer<typeof acceptSchema>;
 export const cancelSchema = z.strictObject({ reason: z.enum(CancelReason, 'Choose a reason.') });
 export type Cancel = z.infer<typeof cancelSchema>;
 export type ListOrders = z.infer<typeof listOrdersSchema>;
@@ -67,11 +70,13 @@ export interface KitchenLine {
   brandName: string;
   options: string[];
   quantity: number;
+  /** The customer's wish for this dish. */
+  note: string | null;
   /** Null: no station was set up for it, or its station is switched off. Someone must still cook it. */
   stationId: string | null;
   prepStatus: PrepStatus;
 }
-/** For a screen on the kitchen wall: no customer name, phone or address. */
+/** For a screen on the kitchen wall: no customer name, phone or address. Allergies are there, because whoever cooks must see them. */
 export interface KitchenOrder {
   id: string;
   reference: string;
@@ -79,6 +84,7 @@ export interface KitchenOrder {
   /** When it must be ready. */
   collectionAt: string;
   isDelivery: boolean;
+  allergies: string | null;
   /** The driver who took it. Null = nobody yet, or the kitchen sent it out itself. */
   driverName: string | null;
   /** Why the last driver brought it back, until it goes out again. */
@@ -96,7 +102,7 @@ export interface KitchenBoard {
 }
 export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCount' | 'delivery'> {
   customerPhone: string;
-  delivery: { from: string; until: string; line1: string; line2: string | null; city: string; postcode: string; feePence: number } | null;
+  delivery: { from: string; until: string; line1: string; line2: string | null; city: string; postcode: string; note: string | null; feePence: number } | null;
   /** Before the discount. */
   subtotalPence: number;
   discount: { code: string; amountPence: number } | null;

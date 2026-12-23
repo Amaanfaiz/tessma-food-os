@@ -9,11 +9,12 @@ import { Price } from "@/components/ui/Price";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { DiscountLines } from "@/components/ui/DiscountLines";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { itemKey, setQuantity } from "@/lib/basket";
+import { itemKey, setNote, setQuantity } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
 import { useDiscountCode } from "@/lib/discount-code";
 import { BackLink } from "./BackLink";
 import { DiscountCode } from "./DiscountCode";
+import { DishNote } from "./DishNote";
 import { EmptyCard } from "./EmptyCard";
 import { PointsNote } from "./PointsNote";
 import type { PricedLine } from "@/lib/storefront-types";
@@ -83,6 +84,7 @@ export function BasketView({ locationSlug, locationName, delivers = false }: { l
                         {line.problem.message} Remove it to continue.
                       </p>
                     )}
+                    <DishNote dish={item.name} note={item.note} onSave={(note) => updateBasket((all) => setNote(all, key, note))} />
                     <div className="flex items-center justify-between gap-2">
                       <QuantityStepper
                         value={item.quantity}

@@ -13,7 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
 import type { CheckoutRequest } from './checkout.schemas.js';
 
-/** What a customer sees of their order. Deliberately no name, phone or full address: the link may be shared. */
+/** What a customer sees of their order. Deliberately no name, phone, full address, notes or allergies: the link may be shared. */
 export interface CustomerOrder {
   id: string;
   /** Short code to say at the counter. */
@@ -191,6 +191,7 @@ export class CheckoutService {
             locationId,
             customerName: request.customer.name,
             customerPhone: request.customer.phone,
+            allergies: request.allergies,
             collectionAt,
             ...(request.delivery &&
               basket.delivery && {
@@ -200,6 +201,7 @@ export class CheckoutService {
                 deliveryLine2: request.delivery.line2 || null,
                 deliveryCity: request.delivery.city,
                 deliveryPostcode: request.delivery.postcode,
+                deliveryNote: request.delivery.driverNote || null,
                 deliveryFeePence: basket.delivery.feePence,
                 deliveryVatRateBps,
               }),
@@ -221,7 +223,7 @@ export class CheckoutService {
           select: existingSelect,
         });
         await tx.orderLine.createMany({
-          data: basket.lines.map((line) => {
+          data: basket.lines.map((line, i) => {
             const product = products.get(line.productId);
             if (!product) throw new Error(`Priced line without a product: ${line.productId}`);
             return {
@@ -231,6 +233,7 @@ export class CheckoutService {
               productId: line.productId,
               stationId: product.stationId, // null shows as "No station" in the kitchen, never hidden
               productName: line.name,
+              note: request.lines[i].note || null, // priced lines are in the order they were sent
               unitPricePence: line.unitPricePence,
               quantity: line.quantity,
               vatRateBps: product.vatRateBps,
@@ -293,8 +296,8 @@ const paymentFailed = () =>
   new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
 
 /** What was ordered, by whom and for when. Not the payment token: a retry may pay differently. */
-function hashRequest(locationSlug: string, { lines, discountCode, usePoints, delivery, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
-  const ordered = lines.map(({ productId, optionIds, quantity }) => [productId, optionIds, quantity]);
-  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : []), ...(usePoints ? [{ usePoints }] : []), ...(delivery ? [{ delivery }] : [])];
+function hashRequest(locationSlug: string, { lines, discountCode, usePoints, delivery, allergies, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
+  const ordered = lines.map(({ productId, optionIds, quantity, note }) => [productId, optionIds, quantity, ...(note ? [note] : [])]);
+  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : []), ...(usePoints ? [{ usePoints }] : []), ...(delivery ? [{ delivery }] : []), ...(allergies ? [{ allergies }] : [])];
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }

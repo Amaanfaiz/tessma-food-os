@@ -67,6 +67,34 @@ describe("CheckoutView", () => {
     expect(placeOrder.mock.calls[0][1]).toMatchObject({ usePoints: true, expectedTotalPence: 245, name: "Sam" });
   });
 
+  it("sends an allergy only when there is one, and asks for it when it isn't written", async () => {
+    placeOrder.mockResolvedValue({ ok: false, code: "validation_failed", message: "Check the highlighted fields.", fieldErrors: { allergies: "Write what the allergy is." } });
+    show();
+    await submit();
+    await waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(1));
+    expect(placeOrder.mock.calls[0][1].allergies).toBeUndefined();
+    await userEvent.click(screen.getByRole("checkbox", { name: /has a food allergy/ }));
+    await submit();
+    await waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(2));
+    expect(placeOrder.mock.calls[1][1].allergies).toBe("");
+    const field = screen.getByLabelText("What are they allergic to?");
+    await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
+    await userEvent.type(field, "peanuts");
+    await submit();
+    await waitFor(() => expect(placeOrder.mock.calls[2][1].allergies).toBe("peanuts"));
+  });
+
+  it("opens the allergy box for someone who wrote about it in a dish's note, and sends that note", async () => {
+    const [stored] = JSON.parse(window.localStorage.getItem(BASKET) ?? "[]");
+    window.localStorage.setItem(BASKET, JSON.stringify([{ ...stored, note: "nut allergy" }]));
+    placeOrder.mockResolvedValue({ ok: true, orderId: "o1" });
+    show();
+    await userEvent.type(await screen.findByLabelText("What are they allergic to?"), "nuts");
+    expect(screen.getByText("Note: nut allergy")).toBeTruthy();
+    await submit();
+    await waitFor(() => expect(placeOrder.mock.calls[0][1]).toMatchObject({ allergies: "nuts", lines: [{ note: "nut allergy" }] }));
+  });
+
   describe("delivery", () => {
     const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
     const quote = { postcode: "WA14 1AB", feePence: 199, travelMinutes: 10, windowMinutes: 15, problem: null as string | null };

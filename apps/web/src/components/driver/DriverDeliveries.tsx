@@ -134,6 +134,7 @@ function Mine({ order, now, busy, disabled, onStep }: { order: MyDelivery; now: 
           </span>
         </address>
       </div>
+      {order.note && <p className="break-words rounded-md bg-warning-50 px-4 py-3 text-lg font-semibold text-warning-800">Note: {order.note}</p>}
       <div className="grid grid-cols-2 gap-3">
         <a href={mapsLink(address)} target="_blank" rel="noreferrer" className={link}>
           Open map<span className="sr-only"> for order {reference}, in a new window</span>

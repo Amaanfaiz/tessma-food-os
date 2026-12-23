@@ -4,10 +4,12 @@ import type { AuthContext } from '../auth/auth.types.js';
 import { CurrentAuth, TenantId } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import {
+  acceptSchema,
   cancelSchema,
   listOrdersSchema,
   prepSchema,
   undoSchema,
+  type Accept,
   type Cancel,
   type KitchenBoard,
   type KitchenOrder,
@@ -49,8 +51,12 @@ export class OrdersController {
 
   @HttpCode(200)
   @Post('orders/:orderId/accept')
-  async accept(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {
-    return { data: await this.orders.accept(auth, orderId) };
+  async accept(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: acceptSchema }) body: Accept,
+  ): Promise<{ data: KitchenOrder }> {
+    return { data: await this.orders.accept(auth, orderId, body) };
   }
 
   @HttpCode(200)

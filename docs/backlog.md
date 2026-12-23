@@ -11,7 +11,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 4 | Rate limiting on the public endpoints | Anyone can send orders without signing in | With 5 |
 | 5 | Hosting, HTTPS, backups, monitoring, secrets management | Runs on one computer only | Yes |
 | 6 | Staff sign-in provider with MFA and self-service password reset (ADR 0003, 0009) | Passwords only; an admin has to reset a forgotten one | Yes |
-| 7 | How long to keep names and phone numbers, and deleting them; privacy notice | Personal data is kept forever | Yes |
+| 7 | How long to keep names, phone numbers, addresses and allergies, and deleting them; privacy notice | Personal data is kept forever | Yes |
 | 8 | Real menus and allergens, confirmed by the business | All menus are made up | Yes |
 | 9 | Independent security and accessibility review | Only self-checked so far | Yes |
 

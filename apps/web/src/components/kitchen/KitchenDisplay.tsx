@@ -26,7 +26,7 @@ function lastTap(order: KitchenOrder, change: OrderStep): LastTap {
 
 const PREP_LABEL: Record<PrepStatus, string> = { waiting: "Waiting", preparing: "Cooking", ready: "Ready" };
 
-/** The screen on the kitchen wall: one station's dishes, or all of them. Big targets, no personal data. */
+/** The screen on the kitchen wall: one station's dishes, or all of them. Big targets, no names or addresses. */
 export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; station: string }) {
   const { board, offline, signedOut, replace } = useKitchenBoard(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -184,6 +184,7 @@ function TicketCard({
   disabled: boolean;
   onStep: (change: OrderStep) => void;
 }) {
+  const [confirming, setConfirming] = useState(false);
   const day = slotDay(order.collectionAt, timeZone);
   const status = statusLabel(order.status, order.isDelivery);
   const late = order.collectionAt < now && order.status !== "ready" && order.status !== "out_for_delivery"; // both ISO UTC, so text order is time order
@@ -206,6 +207,10 @@ function TicketCard({
         </div>
         {late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
       </header>
+      {/* On every station's screen, until it is handed over. */}
+      {order.allergies && (
+        <p className="break-words rounded-md border-2 border-danger-600 bg-danger-50 px-3 py-2 text-lg font-bold text-danger-700">Allergy: {order.allergies}</p>
+      )}
       <ul className="flex flex-1 flex-col gap-2">
         {lines.map((line) => (
           <li key={line.id} className="flex justify-between gap-3 border-t border-border pt-2">
@@ -214,6 +219,7 @@ function TicketCard({
                 {line.quantity} × {line.name}
               </p>
               {line.options.length > 0 && <p className="font-medium text-ink">{line.options.join(", ")}</p>}
+              {line.note && <p className="break-words rounded-sm bg-warning-50 px-2 py-1 font-semibold text-warning-800">Note: {line.note}</p>}
               <p className="text-sm text-ink-muted">{line.brandName}</p>
             </div>
             <span className="text-sm text-ink-muted">{PREP_LABEL[line.prepStatus]}</span>
@@ -224,7 +230,21 @@ function TicketCard({
         <p className="rounded-md bg-warning-50 px-3 py-2 font-semibold text-warning-800">Brought back: {DELIVERY_PROBLEMS[order.deliveryProblem]}</p>
       )}
       {order.driverName && <p className="text-lg text-ink">Driver: {order.driverName}</p>}
-      {order.status === "placed" && button("Accept", { step: "accept" })}
+      {order.status === "placed" && !order.allergies && button("Accept", { step: "accept" })}
+      {order.status === "placed" && order.allergies && !confirming && (
+        <Button size="lg" fullWidth disabled={disabled} aria-label={`Accept: order ${order.reference}, has an allergy`} onClick={() => setConfirming(true)}>
+          Accept…
+        </Button>
+      )}
+      {order.status === "placed" && order.allergies && confirming && (
+        <div role="group" aria-label={`Allergy on order ${order.reference}`} className="flex flex-col gap-2">
+          <p className="font-semibold text-ink">Can the kitchen make this safely? If not, open the details and cancel it.</p>
+          {button("Allergy read, accept", { step: "accept", allergiesRead: true })}
+          <Button size="lg" fullWidth variant="secondary" disabled={disabled} onClick={() => setConfirming(false)}>
+            Back
+          </Button>
+        </div>
+      )}
       {(order.status === "accepted" || order.status === "preparing") && (
         <div className="flex flex-col gap-2">
           {ids("waiting").length > 0 && button("Start", { step: "prep", lineIds: ids("waiting"), to: "preparing" }, "secondary")}
