@@ -7,7 +7,7 @@ import { OrderStatusView } from "./OrderStatusView";
 const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: OrderStatus) => Response.json({ status });
 const wait = () => act(() => vi.advanceTimersByTimeAsync(STATUS_REFRESH_MS + 50));
-const show = (initial: OrderStatus) => render(<OrderStatusView locationSlug="town" orderId="order-1" initial={initial}><p>Code card</p></OrderStatusView>);
+const show = (initial: OrderStatus) => render(<OrderStatusView locationSlug="town" orderId="order-1" initial={initial} feedback={<p>Rate it</p>}><p>Code card</p></OrderStatusView>);
 const title = () => screen.getByRole("heading").textContent;
 const hide = (hidden: boolean) => {
   vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
@@ -39,8 +39,10 @@ describe("OrderStatusView", () => {
   it("asks less often once collected, and notices when the kitchen takes that back", async () => {
     fetchMock.mockResolvedValueOnce(answer("completed")).mockResolvedValueOnce(answer("ready"));
     show("ready");
+    expect(screen.queryByText("Rate it")).toBeNull();
     await wait();
     expect(title()).toBe("Collected");
+    expect(screen.getByText("Rate it")).toBeTruthy();
     expect(screen.queryByText("This page updates by itself.")).toBeNull();
     await wait();
     expect(fetchMock).toHaveBeenCalledTimes(1);

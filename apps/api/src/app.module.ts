@@ -6,6 +6,7 @@ import { CheckoutModule } from './checkout/checkout.module.js';
 import { CollectionModule } from './collection/collection.module.js';
 import { HealthController } from './health/health.controller.js';
 import { DiscountsModule } from './discounts/discounts.module.js';
+import { FeedbackModule } from './feedback/feedback.module.js';
 import { MenuModule } from './menu/menu.module.js';
 import { OrganisationModule } from './organisation/organisation.module.js';
 import { OrdersModule } from './orders/orders.module.js';
@@ -31,6 +32,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     ReportsModule,
     CateringModule,
     DiscountsModule,
+    FeedbackModule,
   ],
   controllers: [HealthController],
 })

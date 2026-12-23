@@ -51,6 +51,7 @@ model Tenant {
   cateringEnquiries CateringEnquiry[]
   cateringEvents    CateringEnquiryEvent[]
   discounts         Discount[]
+  feedback          OrderFeedback[]
 
   @@map("tenants")
 }
@@ -404,6 +405,7 @@ model Order {
   events   OrderStatusEvent[]
   payment  Payment?
   discount Discount?          @relation(fields: [tenantId, discountId], references: [tenantId, id], onDelete: Restrict)
+  feedback OrderFeedback?
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
@@ -527,12 +529,13 @@ model StaffUser {
   mustChangePassword Boolean   @default(false) @map("must_change_password")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  sessions       StaffSession[]
-  locations      StaffLocation[]
-  auditEvents    AuditEvent[]
-  orderEvents    OrderStatusEvent[]
-  cateringEvents CateringEnquiryEvent[]
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sessions        StaffSession[]
+  locations       StaffLocation[]
+  auditEvents     AuditEvent[]
+  orderEvents     OrderStatusEvent[]
+  cateringEvents  CateringEnquiryEvent[]
+  handledFeedback OrderFeedback[]
 
   @@unique([tenantId, id])
   @@map("staff_users")
@@ -689,4 +692,27 @@ model Discount {
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@map("discounts")
+}
+
+/// What a customer thought of a collected order. One per order, and never changed (ADR 0013).
+model OrderFeedback {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  orderId         String    @map("order_id") @db.Uuid
+  /// 1 = very bad, 5 = very good.
+  rating          Int
+  comment         String    @default("") @db.VarChar(1000)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Set once, when an admin has dealt with it.
+  handledAt       DateTime? @map("handled_at") @db.Timestamptz(3)
+  handledByUserId String?   @map("handled_by_user_id") @db.Uuid
+  handledNote     String    @default("") @map("handled_note") @db.VarChar(1000)
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order     Order      @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  handledBy StaffUser? @relation(fields: [tenantId, handledByUserId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderId])
+  @@map("order_feedback")
 }

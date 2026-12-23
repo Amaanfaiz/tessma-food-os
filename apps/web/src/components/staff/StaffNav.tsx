@@ -14,6 +14,7 @@ const LINKS = [
 const ADMIN_LINKS = [
   { href: "/staff/catering", label: "Catering" },
   { href: "/staff/discounts", label: "Discounts" },
+  { href: "/staff/feedback", label: "Feedback" },
   { href: "/staff/sales", label: "Sales" },
   { href: "/staff/team", label: "Team" },
 ] as const;

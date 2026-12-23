@@ -131,6 +131,27 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await expect(text(staff, "Demo Customer")).toBeVisible();
   });
 
+  await test.step("the customer rates it, and an admin follows a low rating up", async () => {
+    await customer.getByRole("button", { name: "Send feedback" }).click();
+    await expect(text(customer, "Choose a rating.")).toBeVisible();
+    await customer.getByLabel(/^Bad/).check();
+    await field(customer, "What should we know? (optional)").fill("The rice was cold.");
+    await customer.getByRole("button", { name: "Send feedback" }).click();
+    await expect(customer.getByRole("heading", { name: "Thank you for your feedback" })).toBeVisible();
+    await customer.reload();
+    await expect(customer.getByRole("heading", { name: "Thank you for your feedback" })).toBeVisible();
+
+    await staff.getByRole("link", { name: "Feedback", exact: true }).click();
+    await expect(text(staff, "The rice was cold.")).toBeVisible();
+    await expect(text(staff, "2 of 5 · Bad")).toBeVisible();
+    await field(staff, "What did you do about it? (optional)").fill("Checked the hot shelf.");
+    await staff.getByRole("button", { name: /^Mark as dealt with/ }).click();
+    await expect(text(staff, `Order ${reference} is marked as dealt with.`)).toBeVisible();
+    await expect(text(staff, "Nothing to follow up")).toBeVisible();
+    await staff.getByRole("link", { name: /^All/ }).click();
+    await expect(text(staff, "Checked the hot shelf.")).toBeVisible();
+  });
+
   await test.step("the order counts in the sales figures, for each of its brands", async () => {
     await staff.getByRole("link", { name: "Sales", exact: true }).click();
     const totals = staff.getByRole("region", { name: "Totals" });
@@ -214,6 +235,7 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("link", { name: "Sales", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Catering", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Discounts", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Feedback", exact: true })).toHaveCount(0);
   await page.goto("/staff/sales");
   await expect(text(page, "Only admins can see sales.")).toBeVisible();
   await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");

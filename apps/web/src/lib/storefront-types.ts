@@ -71,4 +71,6 @@ export type CustomerOrder = {
   discount: OrderDiscount | null;
   totalPence: number;
   vatPence: number;
+  /** Already rated. */
+  feedbackSent: boolean;
 };

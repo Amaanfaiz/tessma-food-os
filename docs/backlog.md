@@ -22,6 +22,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 17 | Sales report: profit per brand, refunds, own date range, download as a file (ADR 0010) | Sales only, for four fixed periods |
 | 18 | Catering quotes, and telling staff about a new enquiry (ADR 0011) | Enquiries are only collected and followed up |
 | 19 | More kinds of offers: automatic, per brand, dish, kitchen or time of day; approval for big discounts (ADR 0012) | Only codes for the whole basket, and any admin can create them |
+| 20 | Feedback: tell staff about a low rating, reply to the customer, ratings over time (ADR 0013) | Admins have to look for it |
 
 ## Later (Phase 2 and on)
 Customer accounts and order history, delivery, push updates for many kitchen screens, and the modules
