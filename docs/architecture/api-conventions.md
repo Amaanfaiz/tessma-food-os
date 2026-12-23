@@ -125,6 +125,14 @@ Special days ([ADR 0008](../decisions/0008-special-days.md)): `GET /v1/locations
 (any role, today and later); admin: `PUT …/special-days/:date` with `{ hours: { opens, closes } | null }`
 (null = closed all day) and `DELETE …/special-days/:date`. All three answer with the whole list.
 
+## Catering quotes ([ADR 0024](../decisions/0024-catering-quotes.md))
+Admins only: `GET /v1/catering-menu` → `{ items, settings }`; `POST …/items` `{ kind, name, description, pricePence, minGuests }` (`kind`:
+`package`, `per_guest`, `fixed`); `PUT …/items/:itemId` (no `kind`, plus `isActive`); `PUT …/settings` `{ depositPercent, validDays, vatRateBps }`.
+`POST /v1/catering-enquiries/:enquiryId/quotes/preview` `{ guests, packageId, extraIds }` → the price, saving nothing; `POST …/quotes` also takes
+`message`, `version` (the number it will get) and `expectedTotalPence` → the enquiry, with `quotes` newest first (409 `conflict` if anything
+moved on). Public, by the token in the link: `GET /v1/storefront/:tenantSlug/catering-quotes/:token` → `{ state, business, reference, quote | null }`
+and `POST …/answer` `{ answer: accepted | declined }`; the same answer twice is a 200, another one a 409.
+
 ## Customer accounts ([ADR 0015](../decisions/0015-customer-accounts.md))
 Under `/v1/storefront/:tenantSlug/account`. Public: `POST sign-up` `{ name, email, password }` (201) and `POST sign-in`
 → `{ token, expiresAt, customer }`. With the customer's token (`CustomerGuard`; a staff token is a 401): `GET` and `PUT`

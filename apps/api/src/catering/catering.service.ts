@@ -15,6 +15,7 @@ import {
   type ListEnquiries,
   type NewCateringEnquiry,
 } from './catering.schemas.js';
+import { QuotesService, quoteState } from './quotes.service.js';
 
 const summarySelect = {
   id: true,
@@ -24,9 +25,10 @@ const summarySelect = {
   guests: true,
   customerName: true,
   createdAt: true,
+  quotes: { select: { version: true, answer: true, validUntil: true, totalPence: true }, orderBy: { version: 'desc' }, take: 1 },
 } as const satisfies Prisma.CateringEnquirySelect;
 
-const toSummary = (e: Prisma.CateringEnquiryGetPayload<{ select: typeof summarySelect }>): EnquirySummary => ({
+const toSummary = (e: Prisma.CateringEnquiryGetPayload<{ select: typeof summarySelect }>, today: string): EnquirySummary => ({
   id: e.id,
   reference: orderReference(e.id),
   status: e.status,
@@ -35,6 +37,7 @@ const toSummary = (e: Prisma.CateringEnquiryGetPayload<{ select: typeof summaryS
   guests: e.guests,
   customerName: e.customerName,
   createdAt: e.createdAt.toISOString(),
+  quote: e.quotes[0] ? { state: quoteState(e.quotes[0], e.quotes[0].version, e.status, today), totalPence: e.quotes[0].totalPence } : null,
 });
 
 const invalid = (path: string, message: string) =>
@@ -46,6 +49,7 @@ export class CateringService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly quotes: QuotesService,
     private readonly clock: Clock,
   ) {}
 
@@ -96,7 +100,8 @@ export class CateringService {
       select: summarySelect,
     });
     const page = rows.slice(0, limit);
-    return { enquiries: page.map(toSummary), nextCursor: rows.length > limit ? page[page.length - 1].id : null };
+    const today = await this.quotes.today(tenantId);
+    return { enquiries: page.map((e) => toSummary(e, today)), nextCursor: rows.length > limit ? page[page.length - 1].id : null };
   }
 
   async get(tenantId: string, enquiryId: string, db: Prisma.TransactionClient = this.prisma): Promise<EnquiryDetail> {
@@ -119,14 +124,15 @@ export class CateringService {
     if (!row) throw ApiError.notFound('Enquiry');
     const { venue, budgetPence, dietaryNeeds, message, customerPhone, customerEmail, events } = row;
     return {
-      ...toSummary(row),
+      ...toSummary(row, await this.quotes.today(tenantId, db)),
       venue,
       budgetPence,
       dietaryNeeds,
       message,
       customerPhone,
       customerEmail,
-      history: events.map((e) => ({ status: e.status, note: e.note, at: e.createdAt.toISOString(), by: e.actor.name })),
+      quotes: await this.quotes.list(tenantId, enquiryId, row.status, db),
+      history: events.map((e) => ({ status: e.status, note: e.note, at: e.createdAt.toISOString(), by: e.actor?.name ?? null })),
     };
   }
 

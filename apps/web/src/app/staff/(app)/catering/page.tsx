@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/staff/PageHeader";
+import { ButtonLink, PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { cx } from "@/components/ui/cx";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { ENQUIRY_STATUS, EVENT_TYPES, type EnquiryPage } from "@/lib/catering";
 import { calendarDay } from "@/lib/collection-text";
+import { formatPence } from "@/lib/money";
+import { QUOTE_STATE } from "@/lib/quotes";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 const VIEWS = [
@@ -18,7 +20,9 @@ type Props = PageProps<"/staff/catering">;
 export default function CateringListPage(props: Props) {
   return (
     <>
-      <PageHeader title="Catering enquiries" />
+      <PageHeader title="Catering enquiries">
+        <ButtonLink href="/staff/catering/packages">Packages and prices</ButtonLink>
+      </PageHeader>
       <Suspense fallback={<LoadingState label="Loading enquiries…" rows={4} />}>
         <Enquiries {...props} />
       </Suspense>
@@ -61,7 +65,7 @@ async function Enquiries({ searchParams }: Props) {
             <caption className="sr-only">{view.label}</caption>
             <thead className="border-b border-border text-sm text-ink-muted">
               <tr>
-                {["Enquiry", "Status", "Event", "Guests", "Customer"].map((h) => (
+                {["Enquiry", "Status", "Event", "Guests", "Quote", "Customer"].map((h) => (
                   <th key={h} scope="col" className={cx("px-4 py-3 font-semibold", h === "Guests" && "text-right")}>
                     {h}
                   </th>
@@ -84,6 +88,16 @@ async function Enquiries({ searchParams }: Props) {
                     <span className="block text-sm text-ink-muted">{EVENT_TYPES[e.eventType]}</span>
                   </td>
                   <td className="px-4 py-4 text-right tabular-nums">{e.guests.toLocaleString("en-GB")}</td>
+                  <td className="px-4 py-4">
+                    {e.quote ? (
+                      <>
+                        <span className="font-semibold tabular-nums">{formatPence(e.quote.totalPence)}</span>
+                        <span className="block text-sm text-ink-muted">{QUOTE_STATE[e.quote.state].label}</span>
+                      </>
+                    ) : (
+                      "None yet"
+                    )}
+                  </td>
                   <td className="px-4 py-4">{e.customerName}</td>
                 </tr>
               ))}

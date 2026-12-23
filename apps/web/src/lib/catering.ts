@@ -1,4 +1,5 @@
 import { parsePounds } from "./money";
+import type { Quote, QuoteState } from "./quotes";
 
 export const EVENT_TYPES = {
   private_party: "Birthday or private party",
@@ -28,6 +29,8 @@ export type EnquirySummary = {
   guests: number;
   customerName: string;
   createdAt: string;
+  /** The newest quote; null = none yet. */
+  quote: { state: QuoteState; totalPence: number } | null;
 };
 export type EnquiryPage = { enquiries: EnquirySummary[]; nextCursor: string | null };
 export type EnquiryDetail = EnquirySummary & {
@@ -37,7 +40,10 @@ export type EnquiryDetail = EnquirySummary & {
   message: string;
   customerPhone: string;
   customerEmail: string;
-  history: { status: EnquiryStatus; note: string; at: string; by: string }[];
+  /** Newest first. */
+  quotes: Quote[];
+  /** `by: null` = the customer. */
+  history: { status: EnquiryStatus; note: string; at: string; by: string | null }[];
 };
 
 /** What the customer typed, as text. */

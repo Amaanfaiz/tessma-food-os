@@ -15,7 +15,7 @@ const IN_AREA: Record<Area, Prisma.AuditEventWhereInput> = {
   locations: startsWith('location.', 'station.'),
   team: startsWith('staff.', 'auth.password'),
   discounts: startsWith('discount.', 'loyalty.'),
-  customers: startsWith('catering_enquiry.', 'feedback.', 'customer.'),
+  customers: startsWith('catering_', 'feedback.', 'customer.'),
   orders: ORDERS,
   sign_ins: SIGN_INS,
 };
@@ -60,6 +60,7 @@ export class AuditLogService {
       modifier: (where) => this.prisma.modifier.findMany({ where, select }),
       tax_rate: (where) => this.prisma.taxRate.findMany({ where, select }),
       location: (where) => this.prisma.location.findMany({ where, select }),
+      catering_item: (where) => this.prisma.cateringItem.findMany({ where, select }),
       station: (where) => this.prisma.station.findMany({ where, select }),
       staff_user: (where) => this.prisma.staffUser.findMany({ where, select }),
       discount: async (where) => (await this.prisma.discount.findMany({ where, select: { id: true, code: true } })).map((d) => ({ id: d.id, name: d.code })),

@@ -3,6 +3,7 @@ import { customerName, ukPhone } from '../checkout/checkout.schemas.js';
 import { calendarDate } from '../collection/collection.schemas.js';
 import { CateringEventType, type CateringStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
+import type { QuoteState, QuoteView } from './quotes.schemas.js';
 
 const optionalText = (max: number) => z.string().trim().max(max, `Use ${max} characters or fewer.`).default('');
 
@@ -52,6 +53,8 @@ export interface EnquirySummary {
   guests: number;
   customerName: string;
   createdAt: string;
+  /** The newest quote; null = none yet. */
+  quote: { state: QuoteState; totalPence: number } | null;
 }
 export interface EnquiryDetail extends EnquirySummary {
   venue: string;
@@ -60,6 +63,8 @@ export interface EnquiryDetail extends EnquirySummary {
   message: string;
   customerPhone: string;
   customerEmail: string;
-  /** What staff did, oldest first. */
-  history: { status: CateringStatus; note: string; at: string; by: string }[];
+  /** Newest first. */
+  quotes: QuoteView[];
+  /** What happened, oldest first. `by: null` = the customer. */
+  history: { status: CateringStatus; note: string; at: string; by: string | null }[];
 }
