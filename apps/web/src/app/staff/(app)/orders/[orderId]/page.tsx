@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CancelOrder } from "@/components/staff/CancelOrder";
 import { PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -32,7 +33,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
     ["Kitchen", order.locationName],
     ["Customer", order.customerName],
     ["Phone", order.customerPhone],
-    ["Payment", order.paymentStatus ? PAYMENT[order.paymentStatus] : "None"],
+    ["Payment", order.cancellation?.refunded ? "Refunded (simulated)" : order.paymentStatus ? PAYMENT[order.paymentStatus] : "None"],
   ];
   return (
     <>
@@ -99,6 +100,14 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
           Includes VAT of <Price pence={order.vatPence} />.
         </p>
       </section>
+      <CancelOrder
+        key={order.id}
+        id={order.id}
+        status={order.status}
+        totalPence={order.totalPence}
+        customerPhone={order.customerPhone}
+        cancellation={order.cancellation}
+      />
     </>
   );
 }

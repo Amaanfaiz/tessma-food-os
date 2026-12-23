@@ -28,8 +28,8 @@ on their birthday, and something for every fifth order.
 - The rules refuse to give back more than half of what people spend, to catch a wrong number.
 
 ## Known limits
-- **There is no cancel or refund button yet** (backlog 3). When there is, a cancelled order needs nothing extra here.
-  A refund of part of an order will need its own rule.
+- Staff can cancel an order since [ADR 0017](0017-cancelling-orders.md), and its points follow. A refund of part of an order
+  will need its own rule.
 - Messages are only on the site. Sending them needs a provider, approval and the customer's consent.
 - Points don't expire. An admin can't correct someone's points by hand, or see all points customers still have.
 - Without checked emails, someone can open several accounts for several birthdays.

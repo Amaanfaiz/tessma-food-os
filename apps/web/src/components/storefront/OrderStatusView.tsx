@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { pointsText } from "@/lib/loyalty";
 import { STATUS_TEXT } from "@/lib/order-status-text";
@@ -16,6 +17,12 @@ type Props = { locationSlug: string; orderId: string; initial: OrderStatus; /** 
  */
 export function OrderStatusView({ locationSlug, orderId, initial, pointsEarned, children, feedback }: Props) {
   const { status, offline, finished } = useOrderStatus(locationSlug, orderId, initial);
+  const router = useRouter();
+  const justCancelled = status === "cancelled" && initial !== "cancelled";
+  // The reason and the refund are in the part of the page the server makes.
+  useEffect(() => {
+    if (justCancelled) router.refresh();
+  }, [justCancelled, router]);
   const ready = status === "ready";
   const progress = <OrderProgress key="progress" status={status} />;
   const code = <div key="code">{children}</div>;

@@ -3,7 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
-import { PaymentProvider } from '../src/checkout/payment-provider.js';
+import { PaymentProvider } from '../src/payments/payment-provider.js';
 import { Clock } from '../src/common/clock.js';
 import { PENDING_HOLD_MINUTES } from '../src/collection/collection.service.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';

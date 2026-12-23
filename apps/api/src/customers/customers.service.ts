@@ -130,8 +130,13 @@ export class CustomersService {
 
   async orders({ tenantId, customerId }: CustomerContext, { cursor, limit }: CustomerOrdersQuery): Promise<CustomerOrdersPage> {
     const rows = await this.prisma.order.findMany({
-      // Unpaid attempts never became an order.
-      where: { tenantId, customerId, status: { notIn: ['pending_payment', 'cancelled'] }, ...(cursor && { id: { lt: cursor } }) },
+      // Unpaid attempts never became an order. One the kitchen cancelled did: it has a reason.
+      where: {
+        tenantId,
+        customerId,
+        OR: [{ status: { notIn: ['pending_payment', 'cancelled'] } }, { cancelReason: { not: null } }],
+        ...(cursor && { id: { lt: cursor } }),
+      },
       orderBy: { id: 'desc' }, // ids are made in order of time
       take: limit + 1,
       select: {

@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { apiRequest } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
-import type { KitchenOrder, Undo } from "@/lib/order-types";
+import type { KitchenOrder, OrderDetail, Undo } from "@/lib/order-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
 export type OrderStep = { step: "accept" } | { step: "complete" } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
@@ -27,6 +27,23 @@ async function send(token: string, orderId: string, path: string, body?: object)
   if (result.ok) return { ok: true, order: result.data };
   if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
   return { ok: false, message: result.status === 0 ? "No connection. Try again: repeating a step is safe." : result.message, refused: result.status === 409 };
+}
+
+/** Cancels an order and refunds it. Sent again, it only retries a refund that failed. */
+export async function cancelOrderAction(orderId: string, prev: FormState, formData: FormData): Promise<FormState> {
+  const token = await tokenOrSignIn();
+  const values = { reason: text(formData, "reason") };
+  const result = await apiRequest<OrderDetail>(`/v1/orders/${encodeURIComponent(orderId)}/cancel`, { method: "POST", token, body: values });
+  if (!result.ok) {
+    const state = failedState(result, values, prev);
+    // The order moved on, or the connection dropped: show how it stands now.
+    if (!state.fieldErrors?.reason) refresh();
+    return state;
+  }
+  refresh();
+  return result.data.cancellation?.refunded === false
+    ? { status: "error", message: "The refund hasn’t gone through yet. Try again in a moment.", attempt: prev.attempt + 1 }
+    : { status: "saved", attempt: prev.attempt + 1 };
 }
 
 const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();

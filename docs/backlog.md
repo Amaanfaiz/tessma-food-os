@@ -7,7 +7,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 |---|---|---|---|
 | 1 | Real payment provider in test mode: payment form, bank checks (3-D Secure), webhook | Payments are simulated (ADR 0005) | Yes |
 | 2 | Settle an unfinished payment before allowing a second attempt; clean up orders left unpaid | With a real provider, changing an order mid-payment could charge twice | With 1 |
-| 3 | Refuse and cancel an order, with a refund | The kitchen can't say no to a paid order (ADR 0006) | With 1 |
+| 3 | Real refunds: confirmed by webhook, one dish only, after collection, a list of refunds that failed (ADR 0017) | Cancelling works, but the refund is simulated | With 1 |
 | 4 | Rate limiting on the public endpoints | Anyone can send orders without signing in | With 5 |
 | 5 | Hosting, HTTPS, backups, monitoring, secrets management | Runs on one computer only | Yes |
 | 6 | Staff sign-in provider with MFA and self-service password reset (ADR 0003, 0009) | Passwords only; an admin has to reset a forgotten one | Yes |

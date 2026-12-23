@@ -609,3 +609,55 @@ test("a customer earns points, uses them, and loses them when the order is undon
   await api.dispose();
   expect([...adminProblems, ...customerProblems]).toEqual([]);
 });
+
+test("the kitchen cancels an order and the customer gets the money back", async ({ browser }) => {
+  const { page: staff, problems: staffProblems } = await openWindow(browser);
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  let reference = "";
+  const ticket = () => staff.getByRole("article", { name: `Order ${reference}` });
+
+  await test.step("an order is being cooked", async () => {
+    await customer.goto("/order/altrincham/biryanism");
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click(); // £10.95
+    await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+    await customer.getByRole("link", { name: /View basket/ }).click();
+    await customer.getByRole("link", { name: "Go to checkout" }).click();
+    await field(customer, "Name").fill("Demo Customer");
+    await field(customer, "Phone number").fill("07700 900123");
+    await customer.getByRole("button", { name: "Place order · £10.95" }).click();
+    await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
+    await staff.goto("/staff/sign-in");
+    await signIn(staff, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+    await ticket().getByRole("button", { name: /^Accept/ }).click();
+    await expect(customer.getByRole("heading", { name: "Order accepted" })).toBeVisible();
+  });
+
+  await test.step("staff cancel it, after being asked for a reason", async () => {
+    await ticket().getByRole("link", { name: /^Details or cancel/ }).click();
+    await staff.getByRole("button", { name: "Cancel this order…" }).click();
+    await staff.getByRole("button", { name: "Cancel and refund £10.95" }).click();
+    await expect(text(staff, "Choose a reason.")).toBeVisible();
+    await staff.getByLabel("Sold out").check();
+    await staff.getByRole("button", { name: "Cancel and refund £10.95" }).click();
+    await expect(text(staff, "£10.95 refunded (simulated).")).toBeVisible();
+    await expect(text(staff, /^Refunded \(simulated\)$/)).toBeVisible();
+    await expect(staff.getByRole("button", { name: /^Cancel/ })).toHaveCount(0);
+  });
+
+  await test.step("the customer sees why, and the refund, without reloading", async () => {
+    await expect(customer.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
+    await expect(text(customer, "Sorry, something you ordered has sold out.")).toBeVisible();
+    await expect(text(customer, "We’ve refunded £10.95.")).toBeVisible();
+    await expect(text(customer, "Say this code when you collect")).toHaveCount(0);
+  });
+
+  await test.step("the kitchen is told to stop", async () => {
+    await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+    await expect(text(staff, new RegExp(`Cancelled, stop cooking: .*${reference}`))).toBeVisible();
+    await expect(ticket()).toHaveCount(0);
+  });
+
+  expect([...staffProblems, ...customerProblems]).toEqual([]);
+});

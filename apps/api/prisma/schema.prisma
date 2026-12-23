@@ -380,37 +380,50 @@ enum OrderStatus {
   @@map("order_status")
 }
 
+/// Why staff cancelled an order. The customer sees it in their own words, so there is no free text.
+enum CancelReason {
+  sold_out
+  too_busy
+  kitchen_closed
+  customer_asked
+  other
+
+  @@map("cancel_reason")
+}
+
 model Order {
-  id             String      @id @default(uuid(7)) @db.Uuid
-  tenantId       String      @map("tenant_id") @db.Uuid
-  locationId     String      @map("location_id") @db.Uuid
-  status         OrderStatus @default(pending_payment)
-  customerName   String      @map("customer_name") @db.VarChar(80)
-  customerPhone  String      @map("customer_phone") @db.VarChar(20)
+  id             String        @id @default(uuid(7)) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  locationId     String        @map("location_id") @db.Uuid
+  status         OrderStatus   @default(pending_payment)
+  /// Set when staff cancel it (ADR 0017). A cancelled order without a reason was never paid.
+  cancelReason   CancelReason? @map("cancel_reason")
+  customerName   String        @map("customer_name") @db.VarChar(80)
+  customerPhone  String        @map("customer_phone") @db.VarChar(20)
   /// Start of the collection slot the customer chose.
-  collectionAt   DateTime    @map("collection_at") @db.Timestamptz(3)
-  subtotalPence  Int         @map("subtotal_pence")
+  collectionAt   DateTime      @map("collection_at") @db.Timestamptz(3)
+  subtotalPence  Int           @map("subtotal_pence")
   /// Which code was used, and what it took off. Copied, like every price: changing the code later changes nothing here.
-  discountId     String?     @map("discount_id") @db.Uuid
-  discountCode   String?     @map("discount_code") @db.VarChar(20)
-  discountPence  Int         @default(0) @map("discount_pence")
-  vatPence       Int         @map("vat_pence")
-  totalPence     Int         @map("total_pence")
+  discountId     String?       @map("discount_id") @db.Uuid
+  discountCode   String?       @map("discount_code") @db.VarChar(20)
+  discountPence  Int           @default(0) @map("discount_pence")
+  vatPence       Int           @map("vat_pence")
+  totalPence     Int           @map("total_pence")
   /// Sent by the client on checkout; a retry with the same key returns the same order.
-  idempotencyKey String      @map("idempotency_key") @db.VarChar(80)
+  idempotencyKey String        @map("idempotency_key") @db.VarChar(80)
   /// SHA-256 of what was ordered, to spot a key reused for a different checkout.
-  requestHash    String      @map("request_hash") @db.Char(64)
+  requestHash    String        @map("request_hash") @db.Char(64)
   /// The account it was ordered with (ADR 0015). Null = ordered as a guest, or the account was deleted.
-  customerId     String?     @map("customer_id") @db.Uuid
+  customerId     String?       @map("customer_id") @db.Uuid
   /// Loyalty (ADR 0016), copied like every price. A customer's points are added up from their orders,
   /// so an order that is cancelled takes its points with it.
-  offerKind      OfferKind?  @map("offer_kind")
-  offerPence     Int         @default(0) @map("offer_pence")
-  pointsUsed     Int         @default(0) @map("points_used")
-  pointsPence    Int         @default(0) @map("points_pence")
+  offerKind      OfferKind?    @map("offer_kind")
+  offerPence     Int           @default(0) @map("offer_pence")
+  pointsUsed     Int           @default(0) @map("points_used")
+  pointsPence    Int           @default(0) @map("points_pence")
   /// Theirs once the order is collected.
-  pointsEarned   Int         @default(0) @map("points_earned")
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  pointsEarned   Int           @default(0) @map("points_earned")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   location Location           @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
@@ -488,6 +501,9 @@ model Payment {
   providerReference String?       @map("provider_reference") @db.VarChar(255)
   status            PaymentStatus @default(pending)
   amountPence       Int           @map("amount_pence")
+  /// The whole amount, once the provider has confirmed it. A cancelled, paid order without it is still owed.
+  refundedAt        DateTime?     @map("refunded_at") @db.Timestamptz(3)
+  refundReference   String?       @map("refund_reference") @db.VarChar(255)
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 

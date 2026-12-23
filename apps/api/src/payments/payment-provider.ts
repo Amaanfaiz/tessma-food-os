@@ -11,10 +11,20 @@ export interface ChargeRequest {
 }
 export type ChargeResult = { status: 'succeeded' | 'failed'; reference: string };
 
+export interface RefundRequest {
+  /** Our order id. A provider must refund once for a repeated key. */
+  idempotencyKey: string;
+  /** The reference of the charge. */
+  chargeReference: string;
+  amountPence: number;
+}
+
 export abstract class PaymentProvider {
   abstract readonly name: string;
   /** Throws if the provider can't be reached: the outcome is then unknown and must be retried. */
   abstract charge(request: ChargeRequest): Promise<ChargeResult>;
+  /** Gives the whole amount back. Throws if it didn't, or if that is unknown: ask again with the same key. */
+  abstract refund(request: RefundRequest): Promise<{ reference: string }>;
 }
 
 export const TEST_TOKENS = ['test_approve', 'test_decline'] as const;
@@ -28,6 +38,10 @@ export class SimulatedPaymentProvider extends PaymentProvider {
       status: paymentToken === 'test_approve' ? 'succeeded' : 'failed',
       reference: `simulated_${idempotencyKey}`,
     });
+  }
+
+  refund({ idempotencyKey }: RefundRequest): Promise<{ reference: string }> {
+    return Promise.resolve({ reference: `simulated_refund_${idempotencyKey}` });
   }
 }
 

@@ -39,8 +39,7 @@ goes to the right station (AC-02) and shows within two seconds (AC-06).
   the order's own page.
 
 ## Known limits
-- **No cancelling or refusing an order**: the customer has paid, so it needs refunds, which need a real
-  payment provider.
+- Cancelling an order came later: [ADR 0017](0017-cancelling-orders.md).
 - Staff aren't tied to a location: any member of staff can open any kitchen of their business.
 - Only the last tap on a screen can be undone, and reloading the screen forgets it. The customer may
   already have seen "Ready to collect"; their page corrects itself.
