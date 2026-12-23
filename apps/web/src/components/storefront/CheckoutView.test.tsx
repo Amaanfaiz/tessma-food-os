@@ -25,7 +25,7 @@ describe("CheckoutView", () => {
       ]),
     );
     const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
-    priceBasket.mockResolvedValue({ ok: true, basket: { lines: [line], subtotalPence: 295, vatPence: 49, canCheckout: true } });
+    priceBasket.mockResolvedValue({ ok: true, basket: { lines: [line], subtotalPence: 295, discount: null, discountPence: 0, totalPence: 295, vatPence: 49, canCheckout: true } });
   });
 
   it("says so when the kitchen has no collection times", () => {
@@ -44,6 +44,22 @@ describe("CheckoutView", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/order/demo/orders/o1"));
     expect(keysSent()[1]).toBe(keysSent()[0]);
     expect(window.localStorage.getItem(BASKET)).toBeNull();
+  });
+
+  it("sends the code with the lower total, and forgets it once ordered", async () => {
+    window.localStorage.setItem("tessma.discount.v1.demo", "TEN");
+    const line = { name: "Fries", options: [], quantity: 1, lineTotalPence: 295 };
+    priceBasket.mockResolvedValue({
+      ok: true,
+      basket: { lines: [line], subtotalPence: 295, discount: { code: "TEN", problem: null }, discountPence: 29, totalPence: 266, vatPence: 44, canCheckout: true },
+    });
+    placeOrder.mockResolvedValue({ ok: true, orderId: "o1" });
+    show();
+    await submit();
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(priceBasket.mock.calls[0][2]).toBe("TEN");
+    expect(placeOrder.mock.calls[0][1]).toMatchObject({ discountCode: "TEN", expectedTotalPence: 266 });
+    expect(window.localStorage.getItem("tessma.discount.v1.demo")).toBeNull();
   });
 
   it("starts a new checkout after a declined payment and keeps the basket (AC-03)", async () => {

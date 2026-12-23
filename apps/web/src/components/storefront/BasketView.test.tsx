@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BasketView } from "./BasketView";
 
@@ -34,7 +35,7 @@ describe("BasketView", () => {
           { lineTotalPence: 300, problem: null },
           { lineTotalPence: 300, problem: { code: "sold_out", message: "Stew is sold out." } },
         ],
-        subtotalPence: 300, vatPence: 50, canCheckout: false,
+        subtotalPence: 300, discount: null, discountPence: 0, totalPence: 300, vatPence: 50, canCheckout: false,
       },
     });
     show();
@@ -43,5 +44,36 @@ describe("BasketView", () => {
     expect(screen.getByRole("region", { name: "Brand a" }).textContent).not.toContain("sold out");
     expect(screen.getByRole("alert").textContent).toBe("Remove the items marked above to continue.");
     expect(screen.queryByRole("link", { name: "Go to checkout" })).toBeNull();
+  });
+
+  it("uses a code, says why another doesn't work, and lets them take it off", async () => {
+    fill(FRIES);
+    priceBasket.mockImplementation(async (_slug: string, _lines: object[], code: string) => {
+      const off = code === "TEN" ? 30 : 0;
+      const discount = code ? { code, problem: off ? null : "This code isn’t valid." } : null;
+      return {
+        ok: true,
+        basket: { lines: [{ lineTotalPence: 300, problem: null }], subtotalPence: 300, discount, discountPence: off, totalPence: 300 - off, vatPence: 50, canCheckout: true },
+      };
+    });
+    show();
+    const field = () => screen.getByLabelText("Discount code") as HTMLInputElement;
+    await userEvent.type(field(), "nope{Enter}");
+    await waitFor(() => expect(field().getAttribute("aria-invalid")).toBe("true"));
+    expect(document.activeElement).toBe(field());
+    expect(screen.getByRole("link", { name: "Go to checkout" })).toBeTruthy(); // a wrong code stops nobody
+
+    await userEvent.clear(field());
+    await userEvent.type(field(), " ten ");
+    await userEvent.click(screen.getByRole("button", { name: "Use code" }));
+    const remove = await screen.findByRole("button", { name: /^Remove ?code TEN$/ });
+    expect(document.activeElement).toBe(remove);
+    expect(screen.getByText("Discount (TEN)")).toBeTruthy();
+    expect(screen.getByText("£2.70")).toBeTruthy();
+
+    await userEvent.click(remove);
+    await waitFor(() => expect(field().value).toBe(""));
+    expect(document.activeElement).toBe(field());
+    expect(screen.queryByText("Discount (TEN)")).toBeNull();
   });
 });

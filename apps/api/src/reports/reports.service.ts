@@ -11,7 +11,7 @@ const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:
 
 /** Sums come back as double precision: exact for whole pence, and a plain number in JavaScript. */
 const ORDERS_AND_SALES = Prisma.sql`COUNT(*)::int AS "orders", COALESCE(SUM(o.total_pence), 0)::float8 AS "salesPence"`;
-const TOTALS = Prisma.sql`${ORDERS_AND_SALES}, COALESCE(SUM(o.vat_pence), 0)::float8 AS "vatPence"`;
+const TOTALS = Prisma.sql`${ORDERS_AND_SALES}, COALESCE(SUM(o.vat_pence), 0)::float8 AS "vatPence", COALESCE(SUM(o.discount_pence), 0)::float8 AS "discountPence"`;
 
 /**
  * Sales figures, worked out from the orders themselves (ADR 0010). A sale is a paid order, on the day
@@ -61,14 +61,14 @@ export class ReportsService {
         this.prisma.$queryRaw<SalesReport['days']>`
           SELECT to_char(o.local_date, 'YYYY-MM-DD') AS "date", ${ORDERS_AND_SALES} FROM (${paid}) o GROUP BY o.local_date`,
         this.prisma.$queryRaw<SalesReport['brands']>`
-          SELECT b.id, b.name, COUNT(DISTINCT o.id)::int AS "orders", SUM(n.line_total_pence)::float8 AS "salesPence"
+          SELECT b.id, b.name, COUNT(DISTINCT o.id)::int AS "orders", SUM(n.line_total_pence - n.discount_pence)::float8 AS "salesPence"
           FROM ${lines} GROUP BY b.id, b.name ORDER BY "salesPence" DESC, b.name`,
         this.prisma.$queryRaw<SalesReport['locations']>`
           SELECT o.location_id AS "id", o.location_name AS "name", ${ORDERS_AND_SALES}
           FROM (${paid}) o GROUP BY o.location_id, o.location_name ORDER BY "salesPence" DESC, "name"`,
         // By product, not by the name on the order: a renamed dish stays one line, under its current name.
         this.prisma.$queryRaw<SalesReport['products']>`
-          SELECT p.id, p.name, b.name AS "brandName", SUM(n.quantity)::int AS "quantity", SUM(n.line_total_pence)::float8 AS "salesPence"
+          SELECT p.id, p.name, b.name AS "brandName", SUM(n.quantity)::int AS "quantity", SUM(n.line_total_pence - n.discount_pence)::float8 AS "salesPence"
           FROM ${lines} JOIN products p ON p.tenant_id = n.tenant_id AND p.id = n.product_id
           GROUP BY p.id, p.name, b.name ORDER BY "salesPence" DESC, p.name LIMIT 10`,
       ],

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/api-error.js';
+import { DiscountsService } from '../discounts/discounts.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { priceBasket, type CatalogueProduct, type PricedBasket } from './basket-pricing.js';
@@ -9,6 +10,8 @@ import type { BasketRequest } from './storefront.schemas.js';
 export interface BasketQuote {
   locationId: string;
   basket: PricedBasket;
+  /** The discount that was taken off, if any. */
+  discountId: string | null;
   /** Internal facts per product id. */
   products: Map<string, { brandId: string; vatRateBps: number; stationId: string | null }>;
 }
@@ -20,7 +23,10 @@ export interface BasketQuote {
  */
 @Injectable()
 export class BasketService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discounts: DiscountsService,
+  ) {}
 
   async price(tenantSlug: string, locationSlug: string, request: BasketRequest): Promise<PricedBasket> {
     return (await this.quote(tenantSlug, locationSlug, request)).basket;
@@ -30,12 +36,12 @@ export class BasketService {
   async quote(
     tenantSlug: string,
     locationSlug: string,
-    { lines }: BasketRequest,
+    { lines, discountCode }: BasketRequest,
     db: Prisma.TransactionClient = this.prisma,
   ): Promise<BasketQuote> {
     const location = await db.location.findFirst({
       where: { slug: locationSlug, isActive: true, tenant: { slug: tenantSlug } },
-      select: { id: true, tenantId: true },
+      select: { id: true, tenantId: true, timeZone: true },
     });
     if (!location) throw ApiError.notFound('Kitchen');
 
@@ -89,9 +95,12 @@ export class BasketService {
         },
       ]),
     );
+    const entered = discountCode ? await this.discounts.find(location.tenantId, discountCode, location.timeZone, db) : null;
+    const basket = priceBasket(lines, catalogue, entered);
     return {
       locationId: location.id,
-      basket: priceBasket(lines, catalogue),
+      basket,
+      discountId: basket.discountPence > 0 ? (entered?.id ?? null) : null,
       products: new Map(
         products.map((p) => [
           p.id,

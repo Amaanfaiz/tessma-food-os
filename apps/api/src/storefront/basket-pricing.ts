@@ -3,9 +3,19 @@
  * place a price is decided; whatever a browser shows is an estimate.
  *
  * Prices include VAT (UK consumer prices). The VAT inside a line is
- * round(lineTotal × rate / (100% + rate)), worked out per line in whole pence.
+ * round(lineTotal × rate / (100% + rate)), worked out per line in whole pence. A discount is shared
+ * over the lines first, because VAT is due on what the customer really pays (ADR 0012).
  */
 export const MAX_QUANTITY = 20;
+
+/** What a discount code takes off: `value` is whole percent, or pence. */
+export interface DiscountRule {
+  kind: 'percent' | 'amount';
+  value: number;
+  minSpendPence: number;
+}
+/** A code the customer typed: the rule if it can be used now, otherwise why not. */
+export type EnteredDiscount = { code: string } & ({ rule: DiscountRule } | { problem: string });
 
 export interface BasketLineInput {
   productId: string;
@@ -50,7 +60,10 @@ export interface PricedLine {
   optionIds: string[];
   quantity: number;
   unitPricePence: number;
+  /** Before the discount. */
   lineTotalPence: number;
+  /** This line's share of the discount. */
+  discountPence: number;
   vatPence: number;
   problem: LineProblem | null;
 }
@@ -59,6 +72,11 @@ export interface PricedBasket {
   lines: PricedLine[];
   itemCount: number;
   subtotalPence: number;
+  /** The code the customer typed. With a `problem` it takes nothing off, but doesn't stop the order. */
+  discount: { code: string; problem: string | null } | null;
+  discountPence: number;
+  /** What the customer pays. */
+  totalPence: number;
   vatPence: number;
   canCheckout: boolean;
 }
@@ -67,14 +85,59 @@ export function vatIncluded(grossPence: number, rateBps: number): number {
   return Math.round((grossPence * rateBps) / (10000 + rateBps));
 }
 
-export function priceBasket(input: BasketLineInput[], catalogue: Map<string, CatalogueProduct>): PricedBasket {
+const pounds = (pence: number) => `£${(pence / 100).toFixed(2)}`;
+
+/** Rounded down, and never the whole price: a payment provider can't take £0. */
+export function discountOn(subtotalPence: number, { kind, value }: DiscountRule): number {
+  const off = kind === 'percent' ? Math.floor((subtotalPence * value) / 100) : value;
+  return Math.max(0, Math.min(off, subtotalPence - 1));
+}
+
+/** Shares an amount over the lines by their price. The shares always add up to it, to the penny. */
+export function shareOut(amount: number, lineTotals: number[]): number[] {
+  const total = lineTotals.reduce((n, t) => n + t, 0);
+  if (total === 0) return lineTotals.map(() => 0);
+  let before = 0;
+  return lineTotals.map((t) => {
+    const from = Math.floor((amount * before) / total);
+    before += t;
+    return Math.floor((amount * before) / total) - from;
+  });
+}
+
+export function priceBasket(
+  input: BasketLineInput[],
+  catalogue: Map<string, CatalogueProduct>,
+  entered: EnteredDiscount | null = null,
+): PricedBasket {
   const lines = input.map((line) => priceLine(line, catalogue.get(line.productId)));
   // Lines with a problem are shown (so the customer can see and remove them) but not charged.
   const ok = lines.filter((l) => l.problem === null);
+  const subtotalPence = ok.reduce((n, l) => n + l.lineTotalPence, 0);
+
+  let problem: string | null = null;
+  let discountPence = 0;
+  if (entered && 'problem' in entered) problem = entered.problem;
+  else if (entered) {
+    const { rule } = entered;
+    const missing = rule.minSpendPence - subtotalPence;
+    if (missing > 0) problem = `Add ${pounds(missing)} more to use this code. It works from ${pounds(rule.minSpendPence)}.`;
+    else discountPence = discountOn(subtotalPence, rule);
+  }
+  shareOut(discountPence, ok.map((l) => l.lineTotalPence)).forEach((share, i) => {
+    if (share === 0) return;
+    const line = ok[i];
+    line.discountPence = share;
+    line.vatPence = vatIncluded(line.lineTotalPence - share, catalogue.get(line.productId)!.vatRateBps);
+  });
+
   return {
     lines,
     itemCount: ok.reduce((n, l) => n + l.quantity, 0),
-    subtotalPence: ok.reduce((n, l) => n + l.lineTotalPence, 0),
+    subtotalPence,
+    discount: entered && { code: entered.code, problem },
+    discountPence,
+    totalPence: subtotalPence - discountPence,
     vatPence: ok.reduce((n, l) => n + l.vatPence, 0),
     canCheckout: lines.length > 0 && ok.length === lines.length,
   };
@@ -91,6 +154,7 @@ function priceLine(line: BasketLineInput, product: CatalogueProduct | undefined)
       quantity: line.quantity,
       unitPricePence: 0,
       lineTotalPence: 0,
+      discountPence: 0,
       vatPence: 0,
       problem: { code: 'not_available', message: 'This item is no longer on the menu here.' },
     };
@@ -129,6 +193,7 @@ function priceLine(line: BasketLineInput, product: CatalogueProduct | undefined)
     quantity: line.quantity,
     unitPricePence,
     lineTotalPence,
+    discountPence: 0,
     vatPence: vatIncluded(lineTotalPence, product.vatRateBps),
     problem,
   };

@@ -54,6 +54,7 @@ async function Sales({ searchParams }: Props) {
           <p className="font-semibold text-ink-muted">Sales</p>
           <p className="text-5xl font-bold text-ink">{formatPence(totals.salesPence)}</p>
           <p className="mt-1 text-sm text-ink-muted">Including {formatPence(totals.vatPence)} VAT</p>
+          {totals.discountPence > 0 && <p className="text-sm text-ink-muted">After {formatPence(totals.discountPence)} of discounts</p>}
           <p className="text-sm text-ink">{change(totals.salesPence, previous.salesPence, period.before)}</p>
         </Card>
         <Stat label="Orders" value={totals.orders.toLocaleString("en-GB")} note={change(totals.orders, previous.orders, period.before)} />

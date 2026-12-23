@@ -16,5 +16,7 @@ export const basketSchema = z.object({
       }),
     )
     .max(MAX_BASKET_LINES, `At most ${MAX_BASKET_LINES} different items.`),
+  /** Any text: one that isn't a code is answered with a problem to show, not an error. */
+  discountCode: z.string().max(100, 'This code is too long.').trim().toUpperCase().optional(),
 });
 export type BasketRequest = z.infer<typeof basketSchema>;

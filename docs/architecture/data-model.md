@@ -36,6 +36,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
 | `payments` | The payment of an order: provider, its reference, amount, status. Never card details. |
+| `discounts` | A code customers type to pay less: percentage or amount, dates, minimum spend, number of uses. Orders and their lines keep a copy of what it took off ([ADR 0012](../decisions/0012-discount-codes.md)). |
 | `catering_enquiries` | A customer asking for catering: the event, their contact details and a status. Not an order ([ADR 0011](../decisions/0011-catering-enquiries.md)). |
 | `catering_enquiry_events` | What staff did with an enquiry: status, note, who and when. Append-only. |
 | `staff_users` | A member of staff: email, scrypt password hash, role (`admin` or `kitchen`), active flag, and whether the password is still temporary. |

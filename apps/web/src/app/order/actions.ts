@@ -10,12 +10,13 @@ export type PriceResult = { ok: true; basket: PricedBasket } | { ok: false; mess
  * Asks the API for the real price of a basket. Server actions are public endpoints: the input is
  * untrusted and passed on only in the shape the API expects, which validates it fully.
  */
-export async function priceBasketAction(locationSlug: string, lines: BasketLineInput[]): Promise<PriceResult> {
+export async function priceBasketAction(locationSlug: string, lines: BasketLineInput[], discountCode?: string): Promise<PriceResult> {
   if (typeof locationSlug !== "string" || !/^[a-z0-9-]{1,60}$/.test(locationSlug) || !Array.isArray(lines)) {
     return { ok: false, message: "This basket can’t be priced." };
   }
   const body = {
     lines: lines.map((l) => ({ productId: l?.productId, optionIds: l?.optionIds, quantity: l?.quantity })),
+    discountCode: discountCode || undefined,
   };
   const result = await apiRequest<PricedBasket>(`/v1/storefront/${TENANT()}/locations/${locationSlug}/basket`, {
     method: "POST",
@@ -34,6 +35,7 @@ export type CheckoutInput = {
   paymentToken: string;
   expectedTotalPence: number;
   lines: BasketLineInput[];
+  discountCode?: string;
 };
 export type CheckoutResult =
   | { ok: true; orderId: string }
@@ -44,10 +46,10 @@ export async function placeOrderAction(locationSlug: string, input: CheckoutInpu
   if (typeof locationSlug !== "string" || !/^[a-z0-9-]{1,60}$/.test(locationSlug) || typeof input !== "object" || input === null) {
     return { ok: false, code: "validation_failed", message: "This order can’t be placed.", fieldErrors: {} };
   }
-  const { idempotencyKey, name, phone, collectionAt, paymentToken, expectedTotalPence, lines } = input;
+  const { idempotencyKey, name, phone, collectionAt, paymentToken, expectedTotalPence, lines, discountCode } = input;
   const result = await apiRequest<CustomerOrder>(`/v1/storefront/${TENANT()}/locations/${locationSlug}/orders`, {
     method: "POST",
-    body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines },
+    body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines, discountCode: discountCode || undefined },
   });
   if (result.ok) return { ok: true, orderId: result.data.id };
 

@@ -3,6 +3,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CollectionService } from '../collection/collection.service.js';
 import { orderReference } from '../common/order-reference.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
+import { DiscountsService } from '../discounts/discounts.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -19,6 +20,9 @@ export interface CustomerOrder {
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
   lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
+  /** Before the discount. */
+  subtotalPence: number;
+  discount: { code: string; amountPence: number } | null;
   totalPence: number;
   vatPence: number;
 }
@@ -27,6 +31,9 @@ const orderSelect = {
   id: true,
   status: true,
   collectionAt: true,
+  subtotalPence: true,
+  discountCode: true,
+  discountPence: true,
   totalPence: true,
   vatPence: true,
   location: { select: { slug: true, name: true, addressLine1: true, city: true, postcode: true, timeZone: true } },
@@ -56,6 +63,7 @@ export class CheckoutService {
     private readonly baskets: BasketService,
     private readonly collection: CollectionService,
     private readonly payments: PaymentProvider,
+    private readonly discounts: DiscountsService,
   ) {}
 
   async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest): Promise<CustomerOrder> {
@@ -101,6 +109,8 @@ export class CheckoutService {
         quantity: l.quantity,
         lineTotalPence: l.lineTotalPence,
       })),
+      subtotalPence: order.subtotalPence,
+      discount: order.discountCode === null ? null : { code: order.discountCode, amountPence: order.discountPence },
       totalPence: order.totalPence,
       vatPence: order.vatPence,
     };
@@ -122,8 +132,15 @@ export class CheckoutService {
   ): Promise<Existing> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const { locationId, basket, products } = await this.baskets.quote(tenantSlug, locationSlug, request, tx);
-        if (!basket.canCheckout || basket.subtotalPence !== request.expectedTotalPence) {
+        if (request.discountCode) {
+          await this.discounts.lock(tx, tenantId, request.discountCode);
+          // The same checkout may have finished while we waited, and used the code for the last time: join it.
+          const twin = await this.findByKey(tenantId, request.idempotencyKey, tx);
+          if (twin) return twin;
+        }
+        const { locationId, basket, discountId, products } = await this.baskets.quote(tenantSlug, locationSlug, request, tx);
+        // Also when a code stopped or started working since the customer saw the total.
+        if (!basket.canCheckout || basket.totalPence !== request.expectedTotalPence) {
           throw new ApiError(HttpStatus.CONFLICT, 'basket_changed', 'Something in your basket has changed. Check it before ordering.');
         }
         const collectionAt = new Date(request.collectionAt);
@@ -145,7 +162,10 @@ export class CheckoutService {
             collectionAt,
             subtotalPence: basket.subtotalPence,
             vatPence: basket.vatPence,
-            totalPence: basket.subtotalPence,
+            discountId,
+            discountCode: discountId && basket.discount ? basket.discount.code : null,
+            discountPence: basket.discountPence,
+            totalPence: basket.totalPence,
             idempotencyKey: request.idempotencyKey,
             requestHash,
           },
@@ -166,6 +186,7 @@ export class CheckoutService {
               quantity: line.quantity,
               vatRateBps: product.vatRateBps,
               lineTotalPence: line.lineTotalPence,
+              discountPence: line.discountPence,
               modifiers: line.options.map(({ name, priceDeltaPence }) => ({ name, priceDeltaPence })),
             };
           }),
@@ -220,8 +241,8 @@ const paymentFailed = () =>
   new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
 
 /** What was ordered, by whom and for when. Not the payment token: a retry may pay differently. */
-function hashRequest(locationSlug: string, { lines, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
+function hashRequest(locationSlug: string, { lines, discountCode, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
   const ordered = lines.map(({ productId, optionIds, quantity }) => [productId, optionIds, quantity]);
-  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence];
+  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : [])];
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }

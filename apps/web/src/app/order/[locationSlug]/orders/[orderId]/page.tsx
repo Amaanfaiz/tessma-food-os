@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { OrderStatusView } from "@/components/storefront/OrderStatusView";
 import { buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
@@ -59,6 +60,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
             </li>
           ))}
         </ul>
+        {order.discount && <DiscountLines subtotalPence={order.subtotalPence} {...order.discount} />}
         <p className="flex items-baseline justify-between gap-4 font-heading text-lg font-semibold text-ink">
           Total <Price pence={order.totalPence} weight="bold" className="text-xl" />
         </p>

@@ -15,6 +15,8 @@ export interface SalesTotals {
   /** What customers paid, VAT included. */
   salesPence: number;
   vatPence: number;
+  /** What discount codes took off. Already left out of salesPence. */
+  discountPence: number;
 }
 export interface SalesReport {
   /** First and last day, YYYY-MM-DD on the kitchen's calendar. The last one is today. */

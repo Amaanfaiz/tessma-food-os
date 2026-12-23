@@ -1,6 +1,6 @@
 import { formatPence } from "./money";
 
-type Totals = { orders: number; salesPence: number; vatPence: number };
+type Totals = { orders: number; salesPence: number; vatPence: number; discountPence: number };
 /** GET /v1/reports/sales: paid orders on the day they were placed, VAT included. */
 export type SalesReport = {
   from: string;
@@ -73,4 +73,4 @@ export function axisPounds(pence: number, topPence: number): string {
   return topPence >= 1_000_000 && pounds > 0 ? `£${(pounds / 1000).toLocaleString("en-GB")}K` : `£${pounds.toLocaleString("en-GB")}`;
 }
 
-export const averageOrder = ({ orders, salesPence }: Totals) => (orders === 0 ? "–" : formatPence(Math.round(salesPence / orders)));
+export const averageOrder = ({ orders, salesPence }: Pick<Totals, "orders" | "salesPence">) => (orders === 0 ? "–" : formatPence(Math.round(salesPence / orders)));
