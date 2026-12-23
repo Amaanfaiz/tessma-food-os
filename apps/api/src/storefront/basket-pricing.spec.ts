@@ -85,9 +85,37 @@ describe('priceBasket', () => {
 
   it('an empty basket cannot be checked out', () => {
     expect(priceBasket([], catalogue)).toEqual({
-      lines: [], itemCount: 0, subtotalPence: 0, discount: null, discountPence: 0, offer: null, points: null, pointsToEarn: 0,
+      lines: [], itemCount: 0, subtotalPence: 0, discount: null, discountPence: 0, offer: null, points: null, delivery: null, pointsToEarn: 0,
       totalPence: 0, vatPence: 0, canCheckout: false,
     });
+  });
+});
+
+describe('delivery', () => {
+  const one = [{ productId: 'p1', optionIds: ['reg'], quantity: 1 }]; // 895 at 20% VAT
+  const to = (minOrderPence = 0, feePence = 199) => ({
+    postcode: 'WA14 1AB',
+    terms: { feePence, minOrderPence, vatRateBps: 2000, travelMinutes: 10, windowMinutes: 15 },
+  });
+  const tenPercent = { code: 'TEN', rule: { kind: 'percent' as const, value: 10, minSpendPence: 0 } };
+  const rewards = { pointsPerPound: 10, offer: null, points: { balance: 100, rewardPoints: 100, rewardPence: 50, use: true } };
+
+  it('adds the fee and its VAT after everything that is taken off, and it earns no points', () => {
+    const basket = priceBasket(one, catalogue, tenPercent, rewards, to());
+    expect(basket).toMatchObject({ subtotalPence: 895, discountPence: 89, totalPence: 955, vatPence: 126 + 33, pointsToEarn: 75, canCheckout: true }); // 895 - 89 - 50 = 756, + 199
+    expect(basket.delivery).toEqual({ postcode: 'WA14 1AB', feePence: 199, travelMinutes: 10, windowMinutes: 15, problem: null });
+    expect(priceBasket(one, catalogue, null, null, to(0, 0))).toMatchObject({ totalPence: 895, vatPence: 149, canCheckout: true });
+  });
+
+  it('counts the food after codes for the minimum, but points don’t lower it', () => {
+    expect(priceBasket(one, catalogue, tenPercent, rewards, to(806))).toMatchObject({ canCheckout: true });
+    const short = priceBasket(one, catalogue, tenPercent, rewards, to(807));
+    expect(short.canCheckout).toBe(false);
+    expect(short.delivery?.problem).toBe('Add £0.01 more for delivery. The minimum for WA14 1AB is £8.07.');
+  });
+
+  it('charges no fee where we don’t deliver, and can’t be ordered like that', () => {
+    expect(priceBasket(one, catalogue, null, null, { postcode: 'M3 3AA', problem: 'No.' })).toMatchObject({ totalPence: 895, canCheckout: false, delivery: { feePence: 0, problem: 'No.' } });
   });
 });
 

@@ -27,6 +27,18 @@ export interface Rewards {
   points: { balance: number; rewardPoints: number; rewardPence: number; use: boolean } | null;
 }
 
+/** Where the customer wants it: the terms if we deliver there now, otherwise why not (ADR 0019). */
+export type EnteredDelivery = { postcode: string } & ({ terms: DeliveryTerms } | { problem: string });
+export interface DeliveryTerms {
+  feePence: number;
+  vatRateBps: number;
+  minOrderPence: number;
+  /** From the kitchen being ready to the earliest arrival. */
+  travelMinutes: number;
+  /** From the earliest to the latest arrival. */
+  windowMinutes: number;
+}
+
 export interface BasketLineInput {
   productId: string;
   optionIds: string[];
@@ -90,9 +102,11 @@ export interface PricedBasket {
   offer: { kind: OfferKind; percent: number; amountPence: number } | null;
   /** null = a guest, or no loyalty here. `canUse` points would take `canUsePence` off this basket. */
   points: { balance: number; canUse: number; canUsePence: number; used: number; amountPence: number } | null;
+  /** null = collected. With a `problem` it can't be ordered like this. */
+  delivery: { postcode: string; feePence: number; travelMinutes: number; windowMinutes: number; problem: string | null } | null;
   /** What this order would earn, for a guest too (who doesn't get them). */
   pointsToEarn: number;
-  /** What the customer pays. */
+  /** What the customer pays, delivery included. */
   totalPence: number;
   vatPence: number;
   canCheckout: boolean;
@@ -127,6 +141,7 @@ export function priceBasket(
   catalogue: Map<string, CatalogueProduct>,
   entered: EnteredDiscount | null = null,
   rewards: Rewards | null = null,
+  deliverTo: EnteredDelivery | null = null,
 ): PricedBasket {
   const lines = input.map((line) => priceLine(line, catalogue.get(line.productId)));
   // Lines with a problem are shown (so the customer can see and remove them) but not charged.
@@ -147,9 +162,13 @@ export function priceBasket(
   const offerPence = rewards?.offer ? discountOn(left, { kind: 'percent', value: rewards.offer.percent }) : 0;
   left -= offerPence;
   const points = rewards?.points ? pointsFor(left, rewards.points) : null;
-  const totalPence = left - (points?.amountPence ?? 0);
+  const foodPence = left - (points?.amountPence ?? 0);
+  // Codes, offers and points are for the food: the fee is added after them, and earns no points.
+  const delivery = deliverTo && deliveryFor(deliverTo, left);
+  const feePence = delivery?.feePence ?? 0;
+  const feeVatPence = deliverTo && 'terms' in deliverTo ? vatIncluded(feePence, deliverTo.terms.vatRateBps) : 0;
 
-  shareOut(subtotalPence - totalPence, ok.map((l) => l.lineTotalPence)).forEach((share, i) => {
+  shareOut(subtotalPence - foodPence, ok.map((l) => l.lineTotalPence)).forEach((share, i) => {
     if (share === 0) return;
     const line = ok[i];
     line.discountPence = share;
@@ -164,11 +183,22 @@ export function priceBasket(
     discountPence,
     offer: rewards?.offer && offerPence > 0 ? { ...rewards.offer, amountPence: offerPence } : null,
     points,
-    pointsToEarn: Math.floor((totalPence * (rewards?.pointsPerPound ?? 0)) / 100),
-    totalPence,
-    vatPence: ok.reduce((n, l) => n + l.vatPence, 0),
-    canCheckout: lines.length > 0 && ok.length === lines.length,
+    delivery,
+    pointsToEarn: Math.floor((foodPence * (rewards?.pointsPerPound ?? 0)) / 100),
+    totalPence: foodPence + feePence,
+    vatPence: ok.reduce((n, l) => n + l.vatPence, feeVatPence),
+    canCheckout: lines.length > 0 && ok.length === lines.length && !delivery?.problem,
   };
+}
+
+/** The minimum counts the food after codes and offers. Points don't lower it: they are the customer's own. */
+function deliveryFor(to: EnteredDelivery, foodPence: number): PricedBasket['delivery'] {
+  const { postcode } = to;
+  if ('problem' in to) return { postcode, feePence: 0, travelMinutes: 0, windowMinutes: 0, problem: to.problem };
+  const { feePence, minOrderPence, travelMinutes, windowMinutes } = to.terms;
+  const missing = minOrderPence - foodPence;
+  const problem = missing > 0 ? `Add ${pounds(missing)} more for delivery. The minimum for ${postcode} is ${pounds(minOrderPence)}.` : null;
+  return { postcode, feePence, travelMinutes, windowMinutes, problem };
 }
 
 function pointsFor(pence: number, { balance, rewardPoints, rewardPence, use }: NonNullable<Rewards['points']>): PricedBasket['points'] {

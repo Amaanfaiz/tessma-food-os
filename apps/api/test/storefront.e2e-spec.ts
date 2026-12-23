@@ -158,6 +158,7 @@ describe('public storefront (e2e)', () => {
         discountPence: 0,
         offer: null,
         points: null,
+        delivery: null,
         pointsToEarn: 0,
         totalPence: 2090,
         vatPence: 348,

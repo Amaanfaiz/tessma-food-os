@@ -60,18 +60,31 @@ export type PricedBasket = {
   offer: { kind: OfferKind; percent: number; amountPence: number } | null;
   /** null = a guest, or no loyalty here. */
   points: { balance: number; canUse: number; canUsePence: number; used: number; amountPence: number } | null;
+  /** null = collected. With a problem it can't be ordered like this. */
+  delivery: DeliveryQuote | null;
   /** What this order would earn, also shown to a guest (who doesn't get them). */
   pointsToEarn: number;
-  /** What the customer pays. */
+  /** What the customer pays, delivery included. */
   totalPence: number;
   vatPence: number;
   canCheckout: boolean;
 };
+export type DeliveryQuote = {
+  postcode: string;
+  feePence: number;
+  /** From the kitchen being ready to the earliest arrival. */
+  travelMinutes: number;
+  /** From the earliest to the latest arrival. */
+  windowMinutes: number;
+  problem: string | null;
+};
+/** When a delivery should arrive. */
+export type Arrival = { from: string; until: string };
 export type OfferKind = "birthday" | "nth_order";
 export type OrderDiscount = { code: string; amountPence: number };
 
 export type CollectionSlots = { timeZone: string; days: { date: string; slots: string[] }[] };
-export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
+export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "completed" | "cancelled";
 export type CancelReason = "sold_out" | "too_busy" | "kitchen_closed" | "customer_asked" | "other";
 /** The kitchen cancelled a paid order. `refunded: false` = the money is still on its way. */
 export type Cancellation = { reason: CancelReason; refunded: boolean };
@@ -82,12 +95,14 @@ export type CustomerOrder = {
   cancellation: Cancellation | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
+  /** null = collected. No address: the page may be shared. */
+  delivery: (Arrival & { postcode: string; feePence: number }) | null;
   lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
   subtotalPence: number;
   discount: OrderDiscount | null;
   /** Loyalty offer and points together. */
   rewardsPence: number;
-  /** Theirs once the order is collected. */
+  /** Theirs once they have the order. */
   pointsEarned: number;
   totalPence: number;
   vatPence: number;

@@ -40,7 +40,7 @@ const toView = (f: Prisma.OrderFeedbackGetPayload<{ select: typeof select }>): F
   handled: f.handledAt && { at: f.handledAt.toISOString(), by: f.handledBy?.name ?? '', note: f.handledNote },
 });
 
-/** Ratings of collected orders: customers send them, admins follow up (ADR 0013). */
+/** Ratings of finished orders: customers send them, admins follow up (ADR 0013). */
 @Injectable()
 export class FeedbackService {
   constructor(
@@ -59,7 +59,7 @@ export class FeedbackService {
     const find = () => this.prisma.orderFeedback.findUnique({ where: { tenantId_orderId: { tenantId, orderId } }, select: { rating: true, comment: true } });
     let sent = await find();
     if (!sent) {
-      if (order.status !== 'completed') throw ApiError.conflict('You can rate an order once you have collected it.');
+      if (order.status !== 'completed') throw ApiError.conflict('You can rate an order once you have it.');
       try {
         await this.prisma.orderFeedback.create({ data: { tenantId, orderId, rating, comment, createdAt: this.clock.now() } });
         return;

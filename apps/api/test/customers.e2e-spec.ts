@@ -161,6 +161,7 @@ describe('customer accounts (e2e)', () => {
       reference: first.reference,
       status: 'placed',
       collectionAt: SLOT,
+      delivery: null,
       location: { slug: 'main', name: a.location.name, timeZone: 'Europe/London' },
       lines: [{ name: 'Rice bowl', quantity: 2 }],
       totalPence: 1000,

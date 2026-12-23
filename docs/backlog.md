@@ -27,5 +27,5 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 22 | Loyalty: messages by email or phone, points that expire, correcting points by hand, points still owed in total (ADR 0016) | Works on the site only, and the manager hasn't confirmed the numbers |
 
 ## Later (Phase 2 and on)
-Delivery at checkout, drivers, tracking and a map (the areas are done, ADR 0018), push updates for many kitchen screens, and the modules
+Drivers with their own sign-in, tracking and a map (areas and delivery at checkout are done, ADR 0018 and 0019), push updates for many kitchen screens, and the modules
 listed as out of scope in [the requirements](requirements/phase-1.md).

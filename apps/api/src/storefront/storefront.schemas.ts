@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ukPostcode } from '../delivery/delivery.schemas.js';
 import { uuid } from '../menu/menu.schemas.js';
 import { MAX_QUANTITY } from './basket-pricing.js';
 
@@ -20,5 +21,7 @@ export const basketSchema = z.object({
   discountCode: z.string().max(100, 'This code is too long.').trim().toUpperCase().optional(),
   /** Pay part of it with as many points as possible. Does nothing for a guest. */
   usePoints: z.boolean().default(false),
+  /** Left out = collected. */
+  delivery: z.object({ postcode: ukPostcode }).optional(),
 });
 export type BasketRequest = z.infer<typeof basketSchema>;

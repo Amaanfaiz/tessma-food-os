@@ -7,7 +7,7 @@ const order = (id: string, status: OrderStatus, lines: [station: string | null, 
   id,
   reference: id,
   status,
-  collectionAt: "2026-12-15T13:00:00.000Z",
+  isDelivery: false, collectionAt: "2026-12-15T13:00:00.000Z",
   lines: lines.map(([stationId, prepStatus], i) => ({
     id: `${id}-${i}`, name: "Dish", brandName: "B", options: [], quantity: 1, stationId, prepStatus,
   })),
@@ -32,7 +32,7 @@ describe("kitchen view", () => {
 
   it("the all screen sees everything, including orders ready to hand over", () => {
     const all = tickets(orders, ALL);
-    expect([ids(all.fresh), ids(all.cooking), ids(all.ready)]).toEqual([["new"], ["half", "lost"], ["done"]]);
+    expect([ids(all.fresh), ids(all.cooking), ids(all.collect), ids(all.send), ids(all.out)]).toEqual([["new"], ["half", "lost"], ["done"], [], []]);
   });
 
   it("dishes without a station get their own tab, only when there are some", () => {

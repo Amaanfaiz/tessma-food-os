@@ -8,8 +8,8 @@ import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { takenOffOrder } from "@/lib/loyalty";
-import { slotDay, slotTime } from "@/lib/collection-text";
-import { STATUS_LABEL, type OrderDetail } from "@/lib/order-types";
+import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
+import { statusLabel, type OrderDetail } from "@/lib/order-types";
 import { staffGet, unwrap } from "@/lib/session";
 
 const PAYMENT = { pending: "Not finished", succeeded: "Paid (simulated)", failed: "Declined" } as const;
@@ -28,8 +28,16 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const order = unwrap(result);
   const when = (iso: string) => `${slotTime(iso, order.timeZone)}, ${slotDay(iso, order.timeZone)}`;
+  const { delivery } = order;
+  const status = statusLabel(order.status, delivery !== null);
   const facts = [
-    ["Collect", when(order.collectionAt)],
+    ...(delivery
+      ? [
+          ["Deliver", `${arrivalTime(delivery, order.timeZone)}, ${slotDay(delivery.from, order.timeZone)}`],
+          ["Address", [delivery.line1, delivery.line2, delivery.city, delivery.postcode].filter(Boolean).join(", ")],
+          ["Ready by", when(order.collectionAt)],
+        ]
+      : [["Collect", when(order.collectionAt)]]),
     ["Kitchen", order.locationName],
     ["Customer", order.customerName],
     ["Phone", order.customerPhone],
@@ -38,7 +46,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
   return (
     <>
       <PageHeader title={`Order ${order.reference}`} back={{ href: "/staff/orders", label: "Orders" }}>
-        <Badge tone={STATUS_LABEL[order.status].tone}>{STATUS_LABEL[order.status].label}</Badge>
+        <Badge tone={status.tone}>{status.label}</Badge>
       </PageHeader>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -60,7 +68,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
                 <span>
                   <span className="font-medium">
                     {h.undone && "Undone: back to "}
-                    {STATUS_LABEL[h.status].label}
+                    {statusLabel(h.status, delivery !== null).label}
                   </span>
                   <span className="text-ink-muted"> · {h.by ?? "Checkout"}</span>
                 </span>
@@ -92,7 +100,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
             </li>
           ))}
         </ul>
-        <DiscountLines subtotalPence={order.subtotalPence} taken={takenOffOrder(order)} />
+        <DiscountLines subtotalPence={order.subtotalPence} taken={takenOffOrder(order)} deliveryPence={delivery?.feePence} />
         <p className="flex justify-between text-lg font-semibold text-ink">
           Total <Price pence={order.totalPence} />
         </p>

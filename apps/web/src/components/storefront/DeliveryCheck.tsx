@@ -42,8 +42,7 @@ export function DeliveryCheck({ locationSlug }: { locationSlug: string }) {
           <>
             <p className="font-semibold">{said.title}</p>
             <p>{said.text}</p>
-            {/* Until the checkout can take an address (ADR 0018). */}
-            {result?.ok && result.answer.delivers && <p className="pt-1 text-sm text-ink-muted">Delivery orders open soon. For now, please collect your order.</p>}
+            {result?.ok && result.answer.delivers && <p className="pt-1 text-sm text-ink-muted">Choose delivery at the checkout.</p>}
           </>
         )}
       </div>

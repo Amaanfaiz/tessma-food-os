@@ -17,7 +17,7 @@ much, and how long it takes. This is the first of four parts: areas, delivery at
 - "Paused" is only said to someone we would normally deliver to.
 
 ## Known limits
-- **Customers can't order delivery yet.** The page says so until the checkout takes an address.
+- Ordering a delivery came next: [ADR 0019](0019-delivery-at-checkout.md).
 - A postcode area isn't a distance: one side of `WA14` may be much further away. A map service would solve it, with approval.
 - Any well-formed postcode is accepted, also one that doesn't exist. Checking needs an address service.
 - Delivery has no hours of its own, no free delivery above an amount, and no limit on how many at once.

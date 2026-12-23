@@ -33,7 +33,7 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
         </p>
       </header>
       {location.brands.length > 1 && (
-        <p className="text-pretty text-ink">Dishes from every brand can go in one basket and are collected together.</p>
+        <p className="text-pretty text-ink">Dishes from every brand can go in one basket.</p>
       )}
       {location.brands.length === 0 ? (
         <EmptyCard icon="shop" title="No menus here yet">

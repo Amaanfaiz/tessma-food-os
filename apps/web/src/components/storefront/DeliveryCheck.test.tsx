@@ -15,12 +15,12 @@ const ask = async (postcode: string) => {
 describe("DeliveryCheck", () => {
   beforeEach(() => void check.mockReset());
 
-  it("says what it costs, where screen readers announce it, and that it can't be ordered yet", async () => {
+  it("says what it costs, where screen readers announce it, and where to choose it", async () => {
     check.mockResolvedValue({ ok: true, answer: { postcode: "WA14 1AB", delivers: true, feePence: 199, minOrderPence: 1200, minMinutes: 30, maxMinutes: 45 } });
     await ask("wa141ab");
     expect(check).toHaveBeenCalledWith("town", "wa141ab");
     expect(screen.getByRole("status").textContent).toContain("Yes, we deliver to WA14 1AB");
-    expect(screen.getByRole("status").textContent).toContain("Delivery orders open soon");
+    expect(screen.getByRole("status").textContent).toContain("Choose delivery at the checkout");
   });
 
   it("points to a postcode that isn't one", async () => {

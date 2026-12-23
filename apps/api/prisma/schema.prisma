@@ -124,6 +124,8 @@ model Location {
   collectionMaxOrders   Int?     @map("collection_max_orders")
   /// Stops deliveries for now, without losing the areas (ADR 0018).
   deliveryPaused        Boolean  @default(false) @map("delivery_paused")
+  /// VAT inside the delivery fee (ADR 0019). 2000 = 20%.
+  deliveryVatRateBps    Int      @default(2000) @map("delivery_vat_rate_bps")
   isActive              Boolean  @default(true) @map("is_active")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -418,10 +420,19 @@ enum OrderStatus {
   accepted
   preparing
   ready
+  /// Delivery orders only (ADR 0019).
+  out_for_delivery
   completed
   cancelled
 
   @@map("order_status")
+}
+
+enum Fulfilment {
+  collection
+  delivery
+
+  @@map("fulfilment")
 }
 
 /// Why staff cancelled an order. The customer sees it in their own words, so there is no free text.
@@ -436,38 +447,48 @@ enum CancelReason {
 }
 
 model Order {
-  id             String        @id @default(uuid(7)) @db.Uuid
-  tenantId       String        @map("tenant_id") @db.Uuid
-  locationId     String        @map("location_id") @db.Uuid
-  status         OrderStatus   @default(pending_payment)
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  tenantId           String        @map("tenant_id") @db.Uuid
+  locationId         String        @map("location_id") @db.Uuid
+  status             OrderStatus   @default(pending_payment)
   /// Set when staff cancel it (ADR 0017). A cancelled order without a reason was never paid.
-  cancelReason   CancelReason? @map("cancel_reason")
-  customerName   String        @map("customer_name") @db.VarChar(80)
-  customerPhone  String        @map("customer_phone") @db.VarChar(20)
-  /// Start of the collection slot the customer chose.
-  collectionAt   DateTime      @map("collection_at") @db.Timestamptz(3)
-  subtotalPence  Int           @map("subtotal_pence")
+  cancelReason       CancelReason? @map("cancel_reason")
+  customerName       String        @map("customer_name") @db.VarChar(80)
+  customerPhone      String        @map("customer_phone") @db.VarChar(20)
+  /// When the kitchen must have it ready: the start of the slot the customer chose. A delivery reaches them later.
+  collectionAt       DateTime      @map("collection_at") @db.Timestamptz(3)
+  subtotalPence      Int           @map("subtotal_pence")
   /// Which code was used, and what it took off. Copied, like every price: changing the code later changes nothing here.
-  discountId     String?       @map("discount_id") @db.Uuid
-  discountCode   String?       @map("discount_code") @db.VarChar(20)
-  discountPence  Int           @default(0) @map("discount_pence")
-  vatPence       Int           @map("vat_pence")
-  totalPence     Int           @map("total_pence")
+  discountId         String?       @map("discount_id") @db.Uuid
+  discountCode       String?       @map("discount_code") @db.VarChar(20)
+  discountPence      Int           @default(0) @map("discount_pence")
+  vatPence           Int           @map("vat_pence")
+  totalPence         Int           @map("total_pence")
+  fulfilment         Fulfilment    @default(collection)
+  /// Delivery only (ADR 0019), all copied when ordering. The fee is part of totalPence, its VAT of vatPence.
+  deliverFrom        DateTime?     @map("deliver_from") @db.Timestamptz(3)
+  deliverUntil       DateTime?     @map("deliver_until") @db.Timestamptz(3)
+  deliveryLine1      String?       @map("delivery_line1") @db.VarChar(120)
+  deliveryLine2      String?       @map("delivery_line2") @db.VarChar(120)
+  deliveryCity       String?       @map("delivery_city") @db.VarChar(80)
+  deliveryPostcode   String?       @map("delivery_postcode") @db.VarChar(10)
+  deliveryFeePence   Int           @default(0) @map("delivery_fee_pence")
+  deliveryVatRateBps Int?          @map("delivery_vat_rate_bps")
   /// Sent by the client on checkout; a retry with the same key returns the same order.
-  idempotencyKey String        @map("idempotency_key") @db.VarChar(80)
+  idempotencyKey     String        @map("idempotency_key") @db.VarChar(80)
   /// SHA-256 of what was ordered, to spot a key reused for a different checkout.
-  requestHash    String        @map("request_hash") @db.Char(64)
+  requestHash        String        @map("request_hash") @db.Char(64)
   /// The account it was ordered with (ADR 0015). Null = ordered as a guest, or the account was deleted.
-  customerId     String?       @map("customer_id") @db.Uuid
+  customerId         String?       @map("customer_id") @db.Uuid
   /// Loyalty (ADR 0016), copied like every price. A customer's points are added up from their orders,
   /// so an order that is cancelled takes its points with it.
-  offerKind      OfferKind?    @map("offer_kind")
-  offerPence     Int           @default(0) @map("offer_pence")
-  pointsUsed     Int           @default(0) @map("points_used")
-  pointsPence    Int           @default(0) @map("points_pence")
+  offerKind          OfferKind?    @map("offer_kind")
+  offerPence         Int           @default(0) @map("offer_pence")
+  pointsUsed         Int           @default(0) @map("points_used")
+  pointsPence        Int           @default(0) @map("points_pence")
   /// Theirs once the order is collected.
-  pointsEarned   Int           @default(0) @map("points_earned")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  pointsEarned       Int           @default(0) @map("points_earned")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   location Location           @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)

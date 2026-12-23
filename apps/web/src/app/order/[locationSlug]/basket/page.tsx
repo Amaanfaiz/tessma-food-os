@@ -18,5 +18,5 @@ async function Basket({ params }: { params: Promise<{ locationSlug: string }> })
   const { locationSlug } = await params;
   const found = await getStorefrontLocation(locationSlug);
   if (!found) notFound();
-  return <BasketView locationSlug={found.location.slug} locationName={found.location.name} />;
+  return <BasketView locationSlug={found.location.slug} locationName={found.location.name} delivers={found.location.delivery === "on"} />;
 }

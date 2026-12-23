@@ -33,7 +33,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `tax_rates` | The VAT rates the business uses ("Standard rate" 2000 = 20%). Products point at one. |
 | `categories`, `products` | A brand's menu. Price in pence, a tax rate, confirmed allergens, available on/off. |
 | `modifier_groups`, `modifiers`, `product_modifier_groups` | Option groups such as size and extras, with min/max choices and extra cost in pence. |
-| `orders` | One customer order at one location, with a name, phone, collection time, totals and an idempotency key. |
+| `orders` | One customer order at one location, with a name, phone, the time it must be ready, totals and an idempotency key. A delivery also has its address, arrival times and fee ([ADR 0019](../decisions/0019-delivery-at-checkout.md)). |
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
 | `payments` | The payment of an order: provider, its reference, amount, status, and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). Never card details. |

@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'basket_changed'
   | 'already_ordered'
   | 'slot_unavailable'
+  | 'delivery_unavailable'
   | 'payment_failed'
   | 'payment_unavailable'
   | 'internal_error';

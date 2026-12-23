@@ -1,4 +1,4 @@
-import type { CancelReason, Cancellation, OrderDiscount, OrderStatus } from "./storefront-types";
+import type { Arrival, CancelReason, Cancellation, OrderDiscount, OrderStatus } from "./storefront-types";
 
 /** Staff views of orders, as the API returns them (no server-only code: the kitchen screen uses these too). */
 export type PrepStatus = "waiting" | "preparing" | "ready";
@@ -11,10 +11,11 @@ export type KitchenLine = {
   stationId: string | null;
   prepStatus: PrepStatus;
 };
-export type KitchenOrder = { id: string; reference: string; status: OrderStatus; collectionAt: string; lines: KitchenLine[] };
+export type KitchenOrder = { id: string; reference: string; status: OrderStatus; /** When it must be ready. */ collectionAt: string; isDelivery: boolean; lines: KitchenLine[] };
 /** Takes back one tap. It names the tap, so pressing it twice can't take back anything else. */
 export type Undo =
   | { step: "accept" }
+  | { step: "send_out" }
   | { step: "complete" }
   | { step: "prep"; from: "preparing" | "ready"; lines: { id: string; to: "waiting" | "preparing" }[] };
 export type KitchenBoard = {
@@ -36,11 +37,14 @@ export type OrderSummary = {
   itemCount: number;
   totalPence: number;
   collectionAt: string;
+  /** null = collected. */
+  delivery: Arrival | null;
   createdAt: string;
 };
 export type OrderPage = { orders: OrderSummary[]; nextCursor: string | null };
-export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount"> & {
+export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "delivery"> & {
   customerPhone: string;
+  delivery: (Arrival & { line1: string; line2: string | null; city: string; postcode: string; feePence: number }) | null;
   subtotalPence: number;
   discount: OrderDiscount | null;
   /** Loyalty offer and points together. */
@@ -65,16 +69,19 @@ export const CANCEL_REASONS: Record<CancelReason, string> = {
   other: "Something else",
 };
 /** Cancelling is possible until the food is handed over. */
-export const canCancel = (status: OrderStatus) => ["placed", "accepted", "preparing", "ready"].includes(status);
+export const canCancel = (status: OrderStatus) => ["placed", "accepted", "preparing", "ready", "out_for_delivery"].includes(status);
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "info";
-/** How staff see each status. (Customers get their own wording on the order page.) */
-export const STATUS_LABEL: Record<OrderStatus, { label: string; tone: Tone }> = {
+const STATUS_LABEL: Record<OrderStatus, { label: string; tone: Tone }> = {
   pending_payment: { label: "Payment not finished", tone: "warning" },
   placed: { label: "New", tone: "info" },
   accepted: { label: "Accepted", tone: "neutral" },
   preparing: { label: "Preparing", tone: "warning" },
   ready: { label: "Ready", tone: "success" },
+  out_for_delivery: { label: "Out for delivery", tone: "info" },
   completed: { label: "Collected", tone: "neutral" },
   cancelled: { label: "Cancelled", tone: "danger" },
 };
+/** How staff see each status. (Customers get their own wording on the order page.) */
+export const statusLabel = (status: OrderStatus, isDelivery: boolean) =>
+  status === "completed" && isDelivery ? { ...STATUS_LABEL.completed, label: "Delivered" } : STATUS_LABEL[status];

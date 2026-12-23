@@ -8,11 +8,11 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
-import { slotDay, slotTime } from "@/lib/collection-text";
+import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { CUSTOMER_SIGN_IN_PATH, type CustomerOrders } from "@/lib/customer";
 import { customerGet, requireCustomer } from "@/lib/customer-session";
 import { pointsText, rewardMessages, type RewardsView } from "@/lib/loyalty";
-import { STATUS_TEXT } from "@/lib/order-status-text";
+import { statusText } from "@/lib/order-status-text";
 
 type Props = PageProps<"/account">;
 
@@ -64,7 +64,7 @@ async function Account({ searchParams }: Props) {
               ))}
             </ul>
             <p className="text-sm text-ink-muted">
-              You earn {pointsText(rewards.data.pointsPerPound)} for every £1, once you collect your order. If an order is cancelled, its points are taken back.
+              You earn {pointsText(rewards.data.pointsPerPound)} for every £1, once you have your order. If an order is cancelled, its points are taken back.
             </p>
           </Card>
         </section>
@@ -91,14 +91,15 @@ async function Account({ searchParams }: Props) {
                   </p>
                   <p className="text-ink">{o.lines.map((l) => `${l.quantity} × ${l.name}`).join(", ")}</p>
                   <p className="text-sm text-ink-muted">
-                    {STATUS_TEXT[o.status].title} · {o.location.name}, {slotTime(o.collectionAt, o.location.timeZone)}, {slotDay(o.collectionAt, o.location.timeZone)}
+                    {statusText(o.status, o.delivery !== null).title} · {o.location.name},{" "}
+                    {o.delivery ? `delivery ${arrivalTime(o.delivery, o.location.timeZone)}` : slotTime(o.collectionAt, o.location.timeZone)}, {slotDay(o.delivery?.from ?? o.collectionAt, o.location.timeZone)}
                   </p>
                   {o.status === "cancelled" ? (
                     o.pointsUsed > 0 && <p className="text-sm text-ink-muted">{pointsText(o.pointsUsed)} returned</p>
                   ) : (o.pointsEarned > 0 || o.pointsUsed > 0) && (
                     <p className="text-sm text-ink-muted">
                       {[
-                        o.pointsEarned > 0 && (o.status === "completed" ? `Earned ${pointsText(o.pointsEarned)}` : `${pointsText(o.pointsEarned)} when you collect it`),
+                        o.pointsEarned > 0 && (o.status === "completed" ? `Earned ${pointsText(o.pointsEarned)}` : `${pointsText(o.pointsEarned)} when you have it`),
                         o.pointsUsed > 0 && `Used ${pointsText(o.pointsUsed)}`,
                       ]
                         .filter(Boolean)

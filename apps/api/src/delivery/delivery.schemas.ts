@@ -23,13 +23,12 @@ export const deliveryAreaSchema = z
   })
   .refine((a) => a.minMinutes <= a.maxMinutes, { message: 'This must be at least the shortest time.', path: ['maxMinutes'] });
 export const deliveryPauseSchema = z.strictObject({ paused: z.boolean() });
-export const deliveryCheckSchema = z.strictObject({
-  postcode: z
-    .string('Enter a postcode.')
-    .max(20, 'Enter a whole UK postcode, like WA14 1AB.')
-    .refine((p) => FULL_POSTCODE.test(tidyCode(p)), 'Enter a whole UK postcode, like WA14 1AB.')
-    .transform(tidyPostcode),
-});
+export const ukPostcode = z
+  .string('Enter a postcode.')
+  .max(20, 'Enter a whole UK postcode, like WA14 1AB.')
+  .refine((p) => FULL_POSTCODE.test(tidyCode(p)), 'Enter a whole UK postcode, like WA14 1AB.')
+  .transform(tidyPostcode);
+export const deliveryCheckSchema = z.strictObject({ postcode: ukPostcode });
 
 export type DeliveryAreaInput = z.infer<typeof deliveryAreaSchema>;
 export type DeliveryPause = z.infer<typeof deliveryPauseSchema>;

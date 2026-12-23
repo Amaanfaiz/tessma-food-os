@@ -25,6 +25,7 @@ async function Checkout({ params }: { params: Promise<{ locationSlug: string }> 
       locationSlug={found.location.slug}
       locationName={found.location.name}
       slots={slots}
+      delivery={found.location.delivery}
       customer={customer && { name: customer.name, phone: customer.phone }}
     />
   );

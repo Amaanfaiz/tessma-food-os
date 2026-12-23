@@ -1,6 +1,6 @@
 import { formatPence } from "./money";
 
-type Totals = { orders: number; salesPence: number; vatPence: number; discountPence: number };
+type Totals = { orders: number; salesPence: number; vatPence: number; discountPence: number; deliveryPence: number };
 /** GET /v1/reports/sales: paid orders on the day they were placed, VAT included. */
 export type SalesReport = {
   from: string;

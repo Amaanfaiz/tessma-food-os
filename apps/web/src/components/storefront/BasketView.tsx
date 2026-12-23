@@ -24,7 +24,7 @@ import { usePricedBasket } from "@/lib/use-priced-basket";
  * The basket, priced by the server every time it changes. Lines the server can't sell (sold out,
  * changed options) are shown with the reason and must be removed before checkout.
  */
-export function BasketView({ locationSlug, locationName }: { locationSlug: string; locationName: string }) {
+export function BasketView({ locationSlug, locationName, delivers = false }: { locationSlug: string; locationName: string; delivers?: boolean }) {
   const [items, updateBasket] = useBasket(locationSlug);
   const [code, setCode] = useDiscountCode(locationSlug);
   const { current, pending, retry } = usePricedBasket(locationSlug, items, code);
@@ -41,7 +41,7 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
       <div className="flex max-w-xl flex-col gap-6">
         {header}
         <EmptyCard icon="bag" title="Your basket is empty">
-          Add dishes from any brand at this kitchen. They’re cooked and collected together.
+          Add dishes from any brand at this kitchen. They’re cooked together.
         </EmptyCard>
       </div>
     );
@@ -121,7 +121,7 @@ export function BasketView({ locationSlug, locationName }: { locationSlug: strin
             Total <Price pence={current.basket.totalPence} weight="bold" />
           </p>
           <p className="text-sm text-ink-muted">
-            Includes VAT of <Price pence={current.basket.vatPence} weight="normal" />. Collection only.
+            Includes VAT of <Price pence={current.basket.vatPence} weight="normal" />. {delivers ? "Collect it, or choose delivery at the checkout." : "Collection only."}
           </p>
           <PointsNote basket={current.basket} />
           {current.basket.canCheckout ? (

@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from '../auth/password.js';
 import { bearerToken, hashSessionToken, newSessionToken } from '../auth/session-token.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { orderReference } from '../common/order-reference.js';
+import { arrival } from '../delivery/delivery-times.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -35,10 +36,12 @@ export interface CustomerOrdersPage {
     reference: string;
     status: OrderStatus;
     collectionAt: string;
+    /** null = collected. */
+    delivery: { from: string; until: string } | null;
     location: { slug: string; name: string; timeZone: string };
     lines: { name: string; quantity: number }[];
     totalPence: number;
-    /** Theirs once the order is collected. */
+    /** Theirs once they have the order. */
     pointsEarned: number;
     pointsUsed: number;
   }[];
@@ -143,6 +146,8 @@ export class CustomersService {
         id: true,
         status: true,
         collectionAt: true,
+        deliverFrom: true,
+        deliverUntil: true,
         totalPence: true,
         pointsEarned: true,
         pointsUsed: true,
@@ -152,10 +157,11 @@ export class CustomersService {
     });
     const page = rows.slice(0, limit);
     return {
-      orders: page.map(({ collectionAt, lines, ...o }) => ({
+      orders: page.map(({ collectionAt, deliverFrom, deliverUntil, lines, ...o }) => ({
         ...o,
         reference: orderReference(o.id),
         collectionAt: collectionAt.toISOString(),
+        delivery: arrival({ deliverFrom, deliverUntil }),
         lines: lines.map((l) => ({ name: l.productName, quantity: l.quantity })),
       })),
       nextCursor: rows.length > limit ? page[page.length - 1].id : null,

@@ -4,6 +4,7 @@ import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
+import { arrival } from '../delivery/delivery-times.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus, PrepStatus } from '../generated/prisma/enums.js';
 import { PaymentProvider } from '../payments/payment-provider.js';
@@ -25,6 +26,7 @@ const kitchenSelect = {
   id: true,
   status: true,
   collectionAt: true,
+  fulfilment: true,
   lines: { select: lineSelect, orderBy: { id: 'asc' } },
 } as const satisfies Prisma.OrderSelect;
 
@@ -42,11 +44,12 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   reference: orderReference(o.id),
   status: o.status,
   collectionAt: o.collectionAt.toISOString(),
+  isDelivery: o.fulfilment === 'delivery',
   lines: o.lines.map(toLine),
 });
 
 /** Position in the normal life of an order. A step already passed is not an error (double tap, two screens). */
-const PROGRESS: OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'completed'];
+const PROGRESS: OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'out_for_delivery', 'completed'];
 const PREP: PrepStatus[] = ['waiting', 'preparing', 'ready'];
 
 /** A handed-over order can come back for this long. Later it is history, not a wrong tap. */
@@ -57,6 +60,7 @@ export const SHOW_CANCELLED_MINUTES = 10;
 /**
  * Staff view of orders and the kitchen's steps (ADR 0006):
  *   placed → accepted (whole order) → preparing (first dish started) → ready (last dish ready) → completed.
+ *   A delivery goes from ready to out_for_delivery first (ADR 0019).
  * Every step locks the order row first, so stations working at the same time can't miss each other.
  */
 @Injectable()
@@ -84,6 +88,8 @@ export class OrdersService {
         customerName: true,
         totalPence: true,
         collectionAt: true,
+        deliverFrom: true,
+        deliverUntil: true,
         createdAt: true,
         location: { select: { name: true, timeZone: true } },
         lines: { select: { quantity: true, brand: { select: { name: true } } }, orderBy: { id: 'asc' } },
@@ -102,6 +108,7 @@ export class OrdersService {
         itemCount: o.lines.reduce((n, l) => n + l.quantity, 0),
         totalPence: o.totalPence,
         collectionAt: o.collectionAt.toISOString(),
+        delivery: arrival(o),
         createdAt: o.createdAt.toISOString(),
       })),
       nextCursor: rows.length > limit ? page[page.length - 1].id : null,
@@ -115,6 +122,13 @@ export class OrdersService {
         ...kitchenSelect,
         customerName: true,
         customerPhone: true,
+        deliverFrom: true,
+        deliverUntil: true,
+        deliveryLine1: true,
+        deliveryLine2: true,
+        deliveryCity: true,
+        deliveryPostcode: true,
+        deliveryFeePence: true,
         subtotalPence: true,
         discountCode: true,
         discountPence: true,
@@ -130,12 +144,21 @@ export class OrdersService {
       },
     });
     if (!o) throw ApiError.notFound('Order');
+    const times = arrival(o);
     return {
       ...toKitchenOrder(o),
       locationName: o.location.name,
       timeZone: o.location.timeZone,
       customerName: o.customerName,
       customerPhone: o.customerPhone,
+      delivery: times && {
+        ...times,
+        line1: o.deliveryLine1 ?? '',
+        line2: o.deliveryLine2,
+        city: o.deliveryCity ?? '',
+        postcode: o.deliveryPostcode ?? '',
+        feePence: o.deliveryFeePence,
+      },
       subtotalPence: o.subtotalPence,
       discount: o.discountCode === null ? null : { code: o.discountCode, amountPence: o.discountPence },
       rewardsPence: o.offerPence + o.pointsPence,
@@ -199,11 +222,20 @@ export class OrdersService {
   }
 
   accept(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
-    return this.step(auth, orderId, 'placed', 'accepted', 'Only a new order can be accepted.');
+    return this.step(auth, orderId, 'accepted', () => ['placed', 'Only a new order can be accepted.']);
   }
 
+  /** A driver took it. */
+  sendOut(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
+    return this.step(auth, orderId, 'out_for_delivery', (isDelivery) => {
+      if (!isDelivery) throw ApiError.conflict('This order will be collected, so it can’t be sent out.');
+      return ['ready', 'The order isn’t ready yet.'];
+    });
+  }
+
+  /** The customer has it. */
   complete(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
-    return this.step(auth, orderId, 'ready', 'completed', 'The order isn’t ready yet.');
+    return this.step(auth, orderId, 'completed', (isDelivery) => (isDelivery ? ['out_for_delivery', 'Send the order out first.'] : ['ready', 'The order isn’t ready yet.']));
   }
 
   /** A station starts or finishes some of an order's dishes; the order's own status follows. */
@@ -243,9 +275,9 @@ export class OrdersService {
    */
   async cancel(auth: AuthContext, orderId: string, { reason }: Cancel): Promise<OrderDetail> {
     const { tenantId, userId: actorUserId } = auth;
-    await this.change(auth, orderId, async (tx, status) => {
+    await this.change(auth, orderId, async (tx, status, isDelivery) => {
       if (status === 'cancelled') return; // the first reason stays
-      if (status === 'completed') throw ApiError.conflict('This order has been collected, so it can’t be cancelled.');
+      if (status === 'completed') throw ApiError.conflict(`This order has been ${isDelivery ? 'delivered' : 'collected'}, so it can’t be cancelled.`);
       if (status === 'pending_payment') throw ApiError.conflict('This order hasn’t been paid, so there is nothing to cancel.');
       await tx.order.update({ where: { tenantId_id: { tenantId, id: orderId } }, data: { cancelReason: reason, status: 'cancelled' } });
       await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: status, toStatus: 'cancelled', actorUserId } });
@@ -281,19 +313,24 @@ export class OrdersService {
   /** Takes back one wrong tap. Already taken back answers 200; moved on since then is a 409. */
   undo(auth: AuthContext, orderId: string, undo: Undo): Promise<KitchenOrder> {
     const { tenantId, userId: actorUserId } = auth;
-    return this.change(auth, orderId, async (tx, status) => {
+    return this.change(auth, orderId, async (tx, status, isDelivery) => {
       const movedOn = () => ApiError.conflict('This order has moved on, so that can’t be undone any more.');
       const record = (changes?: Prisma.InputJsonObject) =>
         this.audit.record({ tenantId, actorUserId, action: `order.undo_${undo.step}`, entityType: 'order', entityId: orderId, changes }, tx);
 
       if (undo.step !== 'prep') {
-        const [from, to]: OrderStatus[] = undo.step === 'accept' ? ['accepted', 'placed'] : ['completed', 'ready'];
+        const taps: Record<typeof undo.step, [from: OrderStatus, to: OrderStatus]> = {
+          accept: ['accepted', 'placed'],
+          send_out: ['out_for_delivery', 'ready'],
+          complete: ['completed', isDelivery ? 'out_for_delivery' : 'ready'],
+        };
+        const [from, to] = taps[undo.step];
         if (status === to) return;
         if (status !== from) throw movedOn();
         if (undo.step === 'complete') {
           const since = new Date(this.clock.now().getTime() - UNDO_COLLECTED_MINUTES * 60_000);
           const recent = await tx.orderStatusEvent.count({ where: { tenantId, orderId, toStatus: 'completed', createdAt: { gte: since } } });
-          if (recent === 0) throw ApiError.conflict(`Collected more than ${UNDO_COLLECTED_MINUTES} minutes ago, so it can’t be undone.`);
+          if (recent === 0) throw ApiError.conflict(`Handed over more than ${UNDO_COLLECTED_MINUTES} minutes ago, so it can’t be undone.`);
         }
         await this.setStatus(tx, auth, orderId, from, to);
         return record();
@@ -315,8 +352,10 @@ export class OrdersService {
     });
   }
 
-  private step(auth: AuthContext, orderId: string, from: OrderStatus, to: OrderStatus, refusal: string): Promise<KitchenOrder> {
-    return this.change(auth, orderId, async (tx, status) => {
+  /** `rule`: the status it must come from, and what to say if it doesn't. */
+  private step(auth: AuthContext, orderId: string, to: OrderStatus, rule: (isDelivery: boolean) => [from: OrderStatus, refusal: string]): Promise<KitchenOrder> {
+    return this.change(auth, orderId, async (tx, status, isDelivery) => {
+      const [from, refusal] = rule(isDelivery);
       if (PROGRESS.indexOf(status) >= PROGRESS.indexOf(to)) return; // already done
       if (status !== from) throw ApiError.conflict(status === 'cancelled' ? 'This order was cancelled.' : refusal);
       await this.setStatus(tx, auth, orderId, from, to);
@@ -330,15 +369,15 @@ export class OrdersService {
   private change(
     auth: AuthContext,
     orderId: string,
-    work: (tx: Prisma.TransactionClient, status: OrderStatus) => Promise<void>,
+    work: (tx: Prisma.TransactionClient, status: OrderStatus, isDelivery: boolean) => Promise<void>,
   ): Promise<KitchenOrder> {
     const { tenantId } = auth;
     return this.prisma.$transaction(async (tx) => {
       // Without this lock, two stations finishing at once would each see the other's dish unfinished.
       await tx.$queryRaw`SELECT 1 FROM orders WHERE tenant_id = ${tenantId}::uuid AND id = ${orderId}::uuid FOR UPDATE`;
-      const order = await tx.order.findFirst({ where: { ...ownOrders(auth), id: orderId }, select: { status: true } });
+      const order = await tx.order.findFirst({ where: { ...ownOrders(auth), id: orderId }, select: { status: true, fulfilment: true } });
       if (!order) throw ApiError.notFound('Order');
-      await work(tx, order.status);
+      await work(tx, order.status, order.fulfilment === 'delivery');
       return toKitchenOrder(await tx.order.findFirstOrThrow({ where: { tenantId, id: orderId }, select: kitchenSelect }));
     });
   }

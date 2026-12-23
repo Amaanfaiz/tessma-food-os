@@ -56,11 +56,13 @@ const ACTIONS: Record<string, string> = {
   "order.accepted": "Accepted order",
   "order.cancelled": "Cancelled order",
   "order.refunded": "Refunded order",
-  "order.completed": "Marked as collected: order",
+  "order.completed": "Handed over order",
+  "order.out_for_delivery": "Sent out order",
   "order.dishes_preparing": "Started dishes of order",
   "order.dishes_ready": "Marked dishes ready of order",
   "order.undo_accept": "Undid accepting order",
-  "order.undo_complete": "Undid collecting order",
+  "order.undo_complete": "Undid handing over order",
+  "order.undo_send_out": "Undid sending out order",
   "order.undo_prep": "Undid a step of order",
 };
 

@@ -3,6 +3,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CollectionService } from '../collection/collection.service.js';
 import { orderReference } from '../common/order-reference.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
+import { arrival, arrivalAfter } from '../delivery/delivery-times.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -12,7 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
 import type { CheckoutRequest } from './checkout.schemas.js';
 
-/** What a customer sees of their order. Deliberately no name or phone: the link may be shared. */
+/** What a customer sees of their order. Deliberately no name, phone or full address: the link may be shared. */
 export interface CustomerOrder {
   id: string;
   /** Short code to say at the counter. */
@@ -22,13 +23,15 @@ export interface CustomerOrder {
   cancellation: { reason: CancelReason; refunded: boolean } | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
+  /** null = collected. */
+  delivery: { postcode: string; from: string; until: string; feePence: number } | null;
   lines: { name: string; brandName: string; options: string[]; quantity: number; lineTotalPence: number }[];
   /** Before the discount. */
   subtotalPence: number;
   discount: { code: string; amountPence: number } | null;
   /** Loyalty offer and points together. Not which: the link may be shared, and one of them is a birthday. */
   rewardsPence: number;
-  /** Theirs once the order is collected. 0 for a guest. */
+  /** Theirs once they have the order. 0 for a guest. */
   pointsEarned: number;
   totalPence: number;
   vatPence: number;
@@ -42,6 +45,10 @@ const orderSelect = {
   cancelReason: true,
   payment: { select: { refundedAt: true } },
   collectionAt: true,
+  deliverFrom: true,
+  deliverUntil: true,
+  deliveryPostcode: true,
+  deliveryFeePence: true,
   subtotalPence: true,
   discountCode: true,
   discountPence: true,
@@ -112,6 +119,7 @@ export class CheckoutService {
   async getOrder(tenantSlug: string, orderId: string): Promise<CustomerOrder> {
     const order = await this.prisma.order.findFirst({ where: { id: orderId, tenant: { slug: tenantSlug } }, select: orderSelect });
     if (!order) throw ApiError.notFound('Order');
+    const times = arrival(order);
     return {
       id: order.id,
       reference: orderReference(order.id),
@@ -119,6 +127,7 @@ export class CheckoutService {
       cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null },
       location: order.location,
       collectionAt: order.collectionAt.toISOString(),
+      delivery: times && { postcode: order.deliveryPostcode ?? '', ...times, feePence: order.deliveryFeePence },
       lines: order.lines.map((l) => ({
         name: l.productName,
         brandName: l.brand.name,
@@ -160,7 +169,8 @@ export class CheckoutService {
           const twin = await this.findByKey(tenantId, request.idempotencyKey, tx);
           if (twin) return twin;
         }
-        const { locationId, basket, discountId, products } = await this.baskets.quote(tenantSlug, locationSlug, request, customerId, tx);
+        const { locationId, basket, discountId, products, deliveryVatRateBps } = await this.baskets.quote(tenantSlug, locationSlug, request, customerId, tx);
+        if (basket.delivery?.problem) throw new ApiError(HttpStatus.CONFLICT, 'delivery_unavailable', basket.delivery.problem);
         // Also when a code stopped or started working since the customer saw the total.
         if (!basket.canCheckout || basket.totalPence !== request.expectedTotalPence) {
           throw new ApiError(HttpStatus.CONFLICT, 'basket_changed', 'Something in your basket has changed. Check it before ordering.');
@@ -172,7 +182,7 @@ export class CheckoutService {
         const twin = await this.findByKey(tenantId, request.idempotencyKey, tx);
         if (twin) return twin;
         if (!(await this.collection.isFree(tx, tenantId, locationId, collectionAt))) {
-          throw new ApiError(HttpStatus.CONFLICT, 'slot_unavailable', 'That collection time is no longer available. Choose another.');
+          throw new ApiError(HttpStatus.CONFLICT, 'slot_unavailable', 'That time is no longer available. Choose another.');
         }
 
         const order = await tx.order.create({
@@ -182,6 +192,17 @@ export class CheckoutService {
             customerName: request.customer.name,
             customerPhone: request.customer.phone,
             collectionAt,
+            ...(request.delivery &&
+              basket.delivery && {
+                fulfilment: 'delivery' as const,
+                ...arrivalAfter(collectionAt, basket.delivery),
+                deliveryLine1: request.delivery.line1,
+                deliveryLine2: request.delivery.line2 || null,
+                deliveryCity: request.delivery.city,
+                deliveryPostcode: request.delivery.postcode,
+                deliveryFeePence: basket.delivery.feePence,
+                deliveryVatRateBps,
+              }),
             subtotalPence: basket.subtotalPence,
             vatPence: basket.vatPence,
             discountId,
@@ -272,8 +293,8 @@ const paymentFailed = () =>
   new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
 
 /** What was ordered, by whom and for when. Not the payment token: a retry may pay differently. */
-function hashRequest(locationSlug: string, { lines, discountCode, usePoints, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
+function hashRequest(locationSlug: string, { lines, discountCode, usePoints, delivery, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
   const ordered = lines.map(({ productId, optionIds, quantity }) => [productId, optionIds, quantity]);
-  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : []), ...(usePoints ? [{ usePoints }] : [])];
+  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : []), ...(usePoints ? [{ usePoints }] : []), ...(delivery ? [{ delivery }] : [])];
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }
