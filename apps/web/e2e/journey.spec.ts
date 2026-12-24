@@ -247,6 +247,20 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("button", { name: /sold out/ })).toHaveCount(0);
 });
 
+test("an admin finds every page behind the menu button on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/staff/sign-in");
+  await signIn(page, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  const links = page.getByRole("navigation", { name: "Staff" }).getByRole("link");
+  await expect(links).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(links).toHaveCount(14);
+  await links.getByText("Sales", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sales", exact: true })).toBeVisible();
+  await expect(links).toHaveCount(0);
+});
+
 test("an admin adds someone, who chooses their own password and only then gets in", async ({ browser }) => {
   const { page: admin, problems: adminProblems } = await openWindow(browser);
   const { page: cook, problems: cookProblems } = await openWindow(browser);
@@ -333,6 +347,7 @@ test("a customer asks for catering and an admin follows it up", async ({ browser
   await admin.goto("/staff/sign-in");
   await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
   await admin.getByRole("link", { name: "Catering", exact: true }).click();
+  await expect(admin.getByRole("heading", { name: "Catering enquiries" })).toBeVisible(); // the Overview links to the enquiry too
   await admin.getByRole("link", { name: reference }).click();
   await expect(admin.getByRole("heading", { name: `Enquiry ${reference}` })).toBeVisible();
   await expect(text(admin, "£1,200.00")).toBeVisible();
@@ -1033,6 +1048,7 @@ test("an admin quotes for catering, and the customer declines one and accepts th
 
   await test.step("makes a quote; the price follows every change", async () => {
     await admin.getByRole("link", { name: "Catering", exact: true }).click();
+    await expect(admin.getByRole("heading", { name: "Catering enquiries" })).toBeVisible(); // the Overview links to the enquiry too
     await admin.getByRole("link", { name: reference }).click();
     await field(admin, "Package").selectOption({ label: "Street food mix, £13.50 per guest" });
     await expect(text(admin, "£540.00").first()).toBeVisible();

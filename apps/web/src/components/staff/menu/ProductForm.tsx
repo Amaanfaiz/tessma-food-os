@@ -70,7 +70,7 @@ export function ProductForm({ brandId, product, categories, taxRates, modifierGr
       </div>
 
       <fieldset className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4" aria-describedby="allergen-help">
-        <legend className="px-1 text-lg font-bold text-ink">Allergens</legend>
+        <legend className="px-1 text-lg font-semibold text-ink">Allergens</legend>
         <p id="allergen-help" className="text-sm text-ink-muted">
           Tick every allergen in the dish, from the recipe and supplier information. Leaving all unticked means the dish
           contains none of the 14. Never guess.

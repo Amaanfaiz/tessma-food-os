@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/staff/PageHeader";
+import { MoreLink, PageHeader } from "@/components/staff/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/SelectField";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
@@ -61,7 +60,7 @@ async function Activity({ searchParams }: Props) {
       {events.length === 0 ? (
         <EmptyState title="Nothing here">Nobody has done this yet, or not with these filters.</EmptyState>
       ) : (
-        <ol aria-label="Activity, newest first" className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ol aria-label="Activity, newest first" className="divide-y divide-border rounded-lg border border-border bg-surface shadow-card">
           {events.map((e) => {
             const saved = details(e.changes);
             return (
@@ -87,9 +86,9 @@ async function Activity({ searchParams }: Props) {
         </ol>
       )}
       {nextCursor && (
-        <Link href={`/staff/activity?${filters}&cursor=${nextCursor}`} className="inline-flex min-h-11 items-center self-start font-semibold text-primary-700 underline">
+        <MoreLink href={`/staff/activity?${filters}&cursor=${nextCursor}`}>
           Older activity
-        </Link>
+        </MoreLink>
       )}
       <p className="text-sm text-ink-muted">Under each change are the values that were saved, not what they were before. Names are the ones used today.</p>
     </>

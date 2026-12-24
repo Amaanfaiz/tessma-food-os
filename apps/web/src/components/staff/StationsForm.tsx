@@ -81,7 +81,7 @@ function Routes({ locationId, setup }: { locationId: string; setup: StationSetup
   const [state, action, pending] = useActionState(saveStationRoutesAction.bind(null, locationId), initialFormState);
   return (
     <form key={state.attempt} action={action} className="flex flex-col gap-4">
-      <h3 className="text-lg font-bold text-ink">Who cooks what</h3>
+      <h3 className="text-lg font-semibold text-ink">Who cooks what</h3>
       <FormAlert state={state} />
       {setup.categories.map((c) => (
         <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">

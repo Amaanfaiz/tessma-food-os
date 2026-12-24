@@ -10,7 +10,8 @@ Blueprint reference: §42 (UI/UX), §41 (WCAG 2.2 AA).
    few taps (§42).
 2. **One platform, many brands.** Layout, spacing and components are shared; each brand only
    supplies its accent colour (from the database). No brand is hard-coded.
-3. **Accessible by default.** Every colour pair is tested; every control is at least 44 px;
+3. **Accessible by default.** Every colour pair is tested; every control is at least 44 px
+   (one exception, for a mouse only: see Staff pages);
    focus is always visible; motion respects "reduce motion".
 
 ## Tokens (`apps/web/src/app/globals.css`)
@@ -57,12 +58,26 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `Icon` | Small line icons drawn in code; always decorative |
 | `Badge` | Tones: neutral, success, warning, danger, info, accent |
 | `Card` | Surface with border and soft shadow |
+| `Tabs` | Links that switch between lists on one page, such as open and finished orders |
+| `DataTable`, `DataRow`, `Cell` | A list as a table. Each row starts with a link; number columns are right-aligned; scrolls sideways inside itself on a phone |
+| `Stat` | One number with its name above it, optionally a link to the page behind it |
 | `Price` | Integer pence → `£8.95`; reduced price announced as "Was …, now …" |
 | `AllergenList` | The 14 UK allergens by their legal names; says "No allergens declared." rather than nothing |
 | `QuantityStepper` | Labelled −/+ buttons, limits, count announced to screen readers |
 | `LoadingState`, `EmptyState`, `ErrorState` | The shared looks for every screen's non-success states |
 | `BrandTheme` | Wraps an area in a brand's accent colour |
 | `CustomerTheme` | Wraps an area in the customer look, and loads its fonts |
+
+## Staff pages
+
+- **Menu.** Admins have fourteen pages, so they are grouped: every day, menus and kitchens, customers
+  and offers, business. From 1280 px the groups stand down the side; below that they are behind a
+  **Menu** button. Kitchen staff and drivers have few links and get one row. All links are in
+  `src/lib/staff-nav.ts`; put a new page in a group there.
+- **Page.** `PageHeader` (title, way back, one main action), then `Tabs`, then the list, then `MoreLink`.
+- **Lists.** `DataTable` when people compare columns; cards when each item is a few lines of text.
+- **Row height.** With a mouse, the links down the side are 32 px high so all of them fit on a laptop.
+  Touch screens keep 44 px.
 
 ## Storefront design (Days 6–7 preview)
 

@@ -57,7 +57,7 @@ async function MenuAdmin({ params }: { params: Promise<{ brandId: string }> }) {
                       <div className="flex min-w-60 flex-1 flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
                           {isAdmin ? (
-                            <Link href={`${base}/products/${p.id}`} className="font-semibold text-ink underline-offset-4 hover:underline">
+                            <Link href={`${base}/products/${p.id}`} className="font-semibold text-primary-700 underline">
                               {p.name}
                             </Link>
                           ) : (
@@ -101,7 +101,7 @@ async function MenuAdmin({ params }: { params: Promise<{ brandId: string }> }) {
               <li key={g.id}>
                 <Card className="flex h-full flex-col gap-1">
                   {isAdmin ? (
-                    <Link href={`${base}/option-groups/${g.id}`} className="font-semibold text-ink underline-offset-4 hover:underline">
+                    <Link href={`${base}/option-groups/${g.id}`} className="font-semibold text-primary-700 underline">
                       {g.name}
                     </Link>
                   ) : (

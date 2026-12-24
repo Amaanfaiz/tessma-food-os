@@ -32,7 +32,7 @@ async function Brands() {
                 <span aria-hidden="true" className="w-2 shrink-0 bg-accent" />
                 <div className="flex flex-1 flex-col gap-1 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <Link href={`/staff/brands/${brand.id}`} className="text-lg font-semibold text-ink underline-offset-4 hover:underline">
+                    <Link href={`/staff/brands/${brand.id}`} className="text-lg font-semibold text-primary-700 underline">
                       {brand.name}
                     </Link>
                     {!brand.isActive && <Badge tone="warning">Inactive</Badge>}

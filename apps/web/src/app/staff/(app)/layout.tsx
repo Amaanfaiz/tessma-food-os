@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { signOutAction } from "@/app/staff/actions";
-import { StaffNav, StaffNavLinks } from "@/components/staff/StaffNav";
+import { MenuNav, RowNav, SideNav } from "@/components/staff/StaffNav";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { requireAnyRole } from "@/lib/session";
+import { ROW_LINKS } from "@/lib/staff-nav";
 import { STAFF_ROLES } from "@/lib/staff-roles";
 
 export const metadata: Metadata = { title: "Staff · Tessma Food OS", robots: { index: false } };
@@ -13,11 +14,11 @@ export const metadata: Metadata = { title: "Staff · Tessma Food OS", robots: { 
 export default function StaffLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col bg-canvas">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-4">
+      <header className="relative border-b border-border bg-surface">
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 xl:px-6">
+          <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
             <p className="font-bold text-ink">Tessma Food OS</p>
-            <Suspense fallback={<StaffNavLinks links={[]} />}>
+            <Suspense>
               <Navigation />
             </Suspense>
           </div>
@@ -26,25 +27,40 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8">{children}</main>
+      <div className="flex flex-1">
+        <Suspense>
+          <Sidebar />
+        </Suspense>
+        {/* min-w-0: a wide table scrolls inside the page instead of stretching it. */}
+        <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:py-8">{children}</main>
+      </div>
     </div>
   );
 }
 
+/** Which links someone gets depends on their role, so none are shown until that is known. */
 async function Navigation() {
+  const { role } = (await requireAnyRole()).me.user;
+  return role === "admin" ? <MenuNav /> : <RowNav links={ROW_LINKS[role]} />;
+}
+
+async function Sidebar() {
   const { me } = await requireAnyRole();
-  return <StaffNav role={me.user.role} />;
+  return me.user.role === "admin" ? <SideNav /> : null;
 }
 
 async function SignedInAs() {
   const { me } = await requireAnyRole();
   const role = STAFF_ROLES[me.user.role];
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p className="text-sm text-ink">
-        <span className="font-semibold">{me.user.name}</span> · {me.tenant.name}
+        <span className="font-semibold">{me.user.name}</span>
+        <span className="hidden sm:inline"> · {me.tenant.name}</span>
       </p>
-      <Badge tone={role.tone}>{role.label}</Badge>
+      <span className="hidden sm:inline">
+        <Badge tone={role.tone}>{role.label}</Badge>
+      </span>
       <Link href="/staff/password" className="text-sm font-semibold text-primary-700 underline">
         Change password
       </Link>

@@ -32,9 +32,9 @@ async function Discounts() {
         <ul className="flex flex-col gap-3">
           {discounts.map((d) => (
             <li key={d.id}>
-              <Card className="flex flex-col gap-1 p-4">
+              <Card className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Link href={`/staff/discounts/${d.id}`} className="text-lg font-semibold text-ink underline-offset-4 hover:underline">
+                  <Link href={`/staff/discounts/${d.id}`} className="text-lg font-semibold text-primary-700 underline">
                     {d.code}
                   </Link>
                   <Badge tone={DISCOUNT_STATUS[d.status].tone}>{DISCOUNT_STATUS[d.status].label}</Badge>

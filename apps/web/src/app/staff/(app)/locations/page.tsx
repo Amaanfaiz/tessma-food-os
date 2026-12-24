@@ -30,9 +30,9 @@ async function Locations() {
         <ul className="flex flex-col gap-3">
           {list.map((location) => (
             <li key={location.id}>
-              <Card className="flex flex-col gap-1 p-4">
+              <Card className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
-                  <Link href={`/staff/locations/${location.id}`} className="text-lg font-semibold text-ink underline-offset-4 hover:underline">
+                  <Link href={`/staff/locations/${location.id}`} className="text-lg font-semibold text-primary-700 underline">
                     {location.name}
                   </Link>
                   {!location.isActive && <Badge tone="warning">Inactive</Badge>}
