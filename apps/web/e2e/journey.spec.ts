@@ -749,6 +749,12 @@ test("a customer has an order delivered", async ({ browser }) => {
     await delivery().getByRole("button", { name: "Give it back to the kitchen" }).click();
     await expect(delivery()).not.toContainText("Example Road");
     await expect(ticket()).toContainText("Brought back: Nobody came to the door");
+    const overview = await staff.context().newPage(); // the kitchen screen stays open
+    await overview.goto("/staff");
+    const line = overview.getByRole("listitem").filter({ hasText: `Order ${reference}` });
+    await expect(line).toContainText("Brought back");
+    await expect(line).toContainText("Nobody came to the door");
+    await overview.close();
   });
 
   await test.step("the kitchen can send it out itself, and take that back", async () => {
@@ -1005,9 +1011,13 @@ test("an admin quotes for catering, and the customer declines one and accepts th
   });
   const reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
 
-  await test.step("the admin adds an extra to the prices", async () => {
+  const waiting = () => admin.getByRole("region", { name: /^Needs attention/ }).getByRole("listitem").filter({ hasText: `Catering ${reference}` });
+
+  await test.step("the admin sees it on the front page, and adds an extra to the prices", async () => {
     await admin.goto("/staff/sign-in");
     await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await expect(waiting()).toContainText("New enquiry");
+    await expect(waiting()).toContainText("Office lunch for 40");
     await admin.getByRole("link", { name: "Catering", exact: true }).click();
     await admin.getByRole("link", { name: "Packages and prices" }).click();
     await admin.getByRole("link", { name: "Add a package or extra" }).click();
@@ -1079,6 +1089,18 @@ test("an admin quotes for catering, and the customer declines one and accepts th
     await admin.getByRole("link", { name: "Catering enquiries" }).click();
     await admin.getByRole("link", { name: "Finished", exact: true }).click();
     await expect(admin.getByRole("row").filter({ hasText: reference, visible: true })).toContainText("Accepted");
+  });
+
+  await test.step("the front page points out the answer until somebody follows it up", async () => {
+    await admin.getByRole("link", { name: "Overview", exact: true }).click();
+    await expect(waiting()).toContainText("Quote accepted");
+    await waiting().getByRole("link").click();
+    await field(admin, "Note").fill("Phoned to say thank you.");
+    await admin.getByRole("button", { name: "Save update" }).click();
+    await expect(text(admin, "Phoned to say thank you.")).toBeVisible();
+    await admin.getByRole("link", { name: "Overview", exact: true }).click();
+    await expect(admin.getByRole("region", { name: /^Needs attention/ })).toBeVisible();
+    await expect(waiting()).toHaveCount(0);
   });
 
   await test.step("a wrong link finds nothing", async () => {

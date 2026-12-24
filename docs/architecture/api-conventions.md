@@ -133,6 +133,10 @@ Admins only: `GET /v1/catering-menu` → `{ items, settings }`; `POST …/items`
 moved on). Public, by the token in the link: `GET /v1/storefront/:tenantSlug/catering-quotes/:token` → `{ state, business, reference, quote | null }`
 and `POST …/answer` `{ answer: accepted | declined }`; the same answer twice is a 200, another one a 409.
 
+## Needs attention ([ADR 0026](../decisions/0026-needs-attention.md))
+`GET /v1/attention`, admins and kitchen staff → `[{ kind, count, items }]`, most urgent first, without empty kinds and with at most five
+items each. Orders: `refund`, `brought_back`, `not_accepted`, `late_delivery`, `late`. Admins also get `low_rating`, `quote_answered` and `new_enquiry`.
+
 ## Customer accounts ([ADR 0015](../decisions/0015-customer-accounts.md))
 Under `/v1/storefront/:tenantSlug/account`. Public: `POST sign-up` `{ name, email, password }` (201) and `POST sign-in`
 → `{ token, expiresAt, customer }`. With the customer's token (`CustomerGuard`; a staff token is a 401): `GET` and `PUT`

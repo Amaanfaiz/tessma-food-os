@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AttentionModule } from './attention/attention.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CateringModule } from './catering/catering.module.js';
@@ -26,6 +27,7 @@ import { TillModule } from './till/till.module.js';
   imports: [
     PrismaModule,
     AuditModule,
+    AttentionModule,
     MessagesModule,
     AuthModule,
     OrganisationModule,
