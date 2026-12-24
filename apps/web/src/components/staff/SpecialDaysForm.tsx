@@ -59,7 +59,7 @@ function AddDay({ locationId }: { locationId: string }) {
   const [state, action, pending] = useActionState(saveSpecialDayAction.bind(null, locationId), initialFormState);
   return (
     <form key={state.attempt} action={action} noValidate className="flex flex-col gap-4">
-      <h3 className="text-lg font-bold text-ink">Add a date</h3>
+      <h3 className="text-lg font-semibold text-ink">Add a date</h3>
       <FormAlert state={state} />
       <DayFields state={state} />
       <div>

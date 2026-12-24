@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { buttonClass } from "@/components/ui/Button";
 
 export function PageHeader({ title, back, children }: { title: string; back?: { href: string; label: string }; children?: ReactNode }) {
   return (
@@ -20,10 +21,16 @@ export function PageHeader({ title, back, children }: { title: string; back?: { 
 /** A link styled as a primary button. */
 export function ButtonLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="inline-flex min-h-11 items-center rounded-md bg-primary-600 px-4 font-semibold text-on-primary hover:bg-primary-700"
-    >
+    <Link href={href} className={buttonClass()}>
+      {children}
+    </Link>
+  );
+}
+
+/** Under a list: the next part of it. */
+export function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex min-h-11 items-center self-start font-semibold text-primary-700 underline">
       {children}
     </Link>
   );

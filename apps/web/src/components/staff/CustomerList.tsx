@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { searchCustomersAction } from "@/app/staff/customer-actions";
 import { Button } from "@/components/ui/Button";
-import { cx } from "@/components/ui/cx";
+import { Cell, DataRow, DataTable } from "@/components/ui/DataTable";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/TextField";
 import { dateText, offersText, type CustomerPage, type ViewKey } from "@/lib/customer-list";
@@ -50,37 +49,20 @@ export function CustomerList({ view, label, first, timeZone }: { view: ViewKey; 
           {search ? "Check the spelling, or look under Everyone. Someone who ordered without an account isn’t listed." : "Customers appear here once they have an account."}
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full text-left text-ink">
-            <caption className="sr-only">{label}</caption>
-            <thead className="border-b border-border text-sm text-ink-muted">
-              <tr>
-                {["Customer", "Phone", "Orders", "Spent", "Last order", "Offers"].map((h) => (
-                  <th key={h} scope="col" className={cx("px-4 py-3 font-semibold whitespace-nowrap", (h === "Orders" || h === "Spent") && "text-right")}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {customers.map((c) => (
-                <tr key={c.id} className="border-b border-border align-top last:border-0">
-                  <th scope="row" className="px-4 py-2 font-normal">
-                    <Link href={`/staff/customers/${c.id}`} className="inline-flex min-h-6 items-center font-semibold text-primary-700 underline">
-                      {c.name}
-                    </Link>
-                    <span className="block text-sm text-ink-muted">{c.email}</span>
-                  </th>
-                  <td className="px-4 py-3 whitespace-nowrap">{c.phone ?? "Not given"}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{c.orders.toLocaleString("en-GB")}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatPence(c.spentPence)}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">{c.lastOrderAt ? dateText(c.lastOrderAt, timeZone) : "Never"}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">{offersText(c.offers)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption={label}
+          columns={[{ label: "Customer" }, { label: "Phone" }, { label: "Orders", right: true }, { label: "Spent", right: true }, { label: "Last order" }, { label: "Offers" }]}
+        >
+          {customers.map((c) => (
+            <DataRow key={c.id} href={`/staff/customers/${c.id}`} title={c.name} below={c.email}>
+              <Cell nowrap>{c.phone ?? "Not given"}</Cell>
+              <Cell right>{c.orders.toLocaleString("en-GB")}</Cell>
+              <Cell right>{formatPence(c.spentPence)}</Cell>
+              <Cell nowrap>{c.lastOrderAt ? dateText(c.lastOrderAt, timeZone) : "Never"}</Cell>
+              <Cell nowrap>{offersText(c.offers)}</Cell>
+            </DataRow>
+          ))}
+        </DataTable>
       )}
       {nextCursor && (
         <div>

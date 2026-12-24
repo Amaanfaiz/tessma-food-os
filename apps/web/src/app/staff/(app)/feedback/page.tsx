@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { HandleFeedbackForm } from "@/components/staff/HandleFeedbackForm";
-import { PageHeader } from "@/components/staff/PageHeader";
+import { MoreLink, PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { cx } from "@/components/ui/cx";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { Tabs } from "@/components/ui/Tabs";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { LOW_RATING, ratingText, ratingTone, type Feedback, type FeedbackPage } from "@/lib/feedback";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
@@ -47,24 +47,7 @@ async function FeedbackList({ searchParams }: Props) {
           Average rating <strong className="font-bold">{summary.average.toFixed(1)}</strong> of 5
         </p>
       )}
-      <nav aria-label="Feedback lists">
-        <ul className="flex flex-wrap gap-2">
-          {tabs.map((t) => (
-            <li key={t.key}>
-              <Link
-                href={`/staff/feedback?view=${t.key}`}
-                aria-current={t.key === view ? "page" : undefined}
-                className={cx(
-                  "inline-flex min-h-11 items-center rounded-md border px-4 font-semibold",
-                  t.key === view ? "border-primary-600 bg-primary-50 text-primary-700" : "border-border-strong bg-surface text-ink hover:bg-canvas",
-                )}
-              >
-                {t.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <Tabs label="Feedback lists" tabs={tabs.map((t) => ({ href: `/staff/feedback?view=${t.key}`, label: t.label, current: t.key === view }))} />
       {feedback.length === 0 ? (
         <EmptyState title={view === "attention" ? "Nothing to follow up" : "No feedback yet"}>
           {view === "attention" ? `Ratings of ${LOW_RATING} or lower show up here until someone has dealt with them.` : "Customers can rate an order once they have collected it."}
@@ -79,9 +62,9 @@ async function FeedbackList({ searchParams }: Props) {
         </ul>
       )}
       {nextCursor && (
-        <Link href={`/staff/feedback?view=${view}&cursor=${nextCursor}`} className="inline-flex min-h-11 items-center self-start font-semibold text-primary-700 underline">
+        <MoreLink href={`/staff/feedback?view=${view}&cursor=${nextCursor}`}>
           Older feedback
-        </Link>
+        </MoreLink>
       )}
     </>
   );

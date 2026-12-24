@@ -148,7 +148,7 @@ function NewOrder({ locationId, menus, onSent, onStartNew }: { locationId: strin
         {menu.categories.length === 0 && <EmptyState title="No dishes yet" />}
         {menu.categories.map((c) => (
           <section key={c.id} aria-label={c.name} className="flex flex-col gap-2">
-            <h2 className="text-lg font-bold text-ink">{c.name}</h2>
+            <h2 className="text-lg font-semibold text-ink">{c.name}</h2>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {c.products.map((p) => {
                 const soldOut = !canBeOrdered(p);

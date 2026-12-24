@@ -30,9 +30,9 @@ async function Team() {
       <ul className="flex flex-col gap-3">
         {unwrap(staff).map((s) => (
           <li key={s.id}>
-            <Card className="flex flex-col gap-1 p-4">
+            <Card className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link href={`/staff/team/${s.id}`} className="text-lg font-semibold text-ink underline-offset-4 hover:underline">
+                <Link href={`/staff/team/${s.id}`} className="text-lg font-semibold text-primary-700 underline">
                   {s.name}
                   {s.id === me.user.id && " (you)"}
                 </Link>

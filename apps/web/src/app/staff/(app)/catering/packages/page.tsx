@@ -51,7 +51,7 @@ function Items({ title, items, empty }: { title: string; items: CateringItem[]; 
         <ul className="flex flex-col gap-3">
           {items.map((i) => (
             <li key={i.id}>
-              <Card className="flex flex-col gap-1 p-4">
+              <Card className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link href={`/staff/catering/packages/${i.id}`} className="font-semibold text-primary-700 underline">
                     {i.name}

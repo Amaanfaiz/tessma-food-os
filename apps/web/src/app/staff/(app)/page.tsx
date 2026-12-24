@@ -1,17 +1,18 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { AttentionList } from "@/components/staff/AttentionList";
 import { AutoRefresh } from "@/components/staff/AutoRefresh";
-import { ButtonLink } from "@/components/staff/PageHeader";
-import { Card } from "@/components/ui/Card";
+import { ButtonLink, PageHeader } from "@/components/staff/PageHeader";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import type { Brand, Location } from "@/lib/api";
+import { Stat } from "@/components/ui/Stat";
 import type { AttentionGroup } from "@/lib/attention";
+import type { OrderPage } from "@/lib/order-types";
+import { averageOrder, change, PERIODS, type SalesReport } from "@/lib/sales";
+import { formatPence } from "@/lib/money";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 export default function StaffHome() {
   return (
-    <Suspense fallback={<LoadingState label="Loading overview…" rows={2} />}>
+    <Suspense fallback={<LoadingState label="Loading overview…" />}>
       <Overview />
     </Suspense>
   );
@@ -19,23 +20,20 @@ export default function StaffHome() {
 
 async function Overview() {
   const { me } = await requireStaff();
-  const [attention, brands, locations] = await Promise.all([
+  const isAdmin = me.user.role === "admin";
+  const [attention, orders, sales] = await Promise.all([
     staffGet<AttentionGroup[]>("/v1/attention"),
-    staffGet<Brand[]>("/v1/brands"),
-    staffGet<Location[]>("/v1/locations"),
+    staffGet<OrderPage>("/v1/orders?view=open&limit=100"),
+    isAdmin ? staffGet<SalesReport>("/v1/reports/sales?days=1") : null, // the API refuses it to anyone else
   ]);
-  const activeBrands = unwrap(brands).filter((b) => b.isActive).length;
-  const activeLocations = unwrap(locations).filter((l) => l.isActive).length;
+  const open = unwrap(orders);
+  const today = sales && unwrap(sales);
+  const { before } = PERIODS[0];
   return (
     <>
-      <header>
-        <h1 className="text-3xl font-bold text-ink">Hello, {me.user.name}</h1>
-        <p className="mt-1 text-ink-muted">
-          {me.user.role === "admin"
-            ? "Follow orders, and manage brands, menus and locations."
-            : "Open the kitchen display to accept and prepare orders."}
-        </p>
-      </header>
+      <PageHeader title={`Hello, ${me.user.name}`}>
+        <ButtonLink href="/staff/kitchen">Open kitchen display</ButtonLink>
+      </PageHeader>
       <AutoRefresh />
       {/* Never "nothing is waiting" when we don't know. */}
       {attention.ok || attention.status === 401 ? (
@@ -43,24 +41,26 @@ async function Overview() {
       ) : (
         <ErrorState title="We couldn’t check what needs attention">This page tries again by itself.</ErrorState>
       )}
-      <div className="flex flex-wrap gap-3">
-        <ButtonLink href="/staff/kitchen">Open kitchen display</ButtonLink>
-        <ButtonLink href="/staff/orders">See orders</ButtonLink>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="p-5">
-          <p className="text-3xl font-bold text-ink">{activeBrands}</p>
-          <Link href="/staff/brands" className="font-semibold text-primary-700 underline">
-            Active brands
-          </Link>
-        </Card>
-        <Card className="p-5">
-          <p className="text-3xl font-bold text-ink">{activeLocations}</p>
-          <Link href="/staff/locations" className="font-semibold text-primary-700 underline">
-            Active locations
-          </Link>
-        </Card>
-      </div>
+      <section aria-labelledby="today-heading" className="flex flex-col gap-3">
+        <h2 id="today-heading" className="text-xl font-bold text-ink">
+          Today
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Stat label="Open orders" href="/staff/orders" value={`${open.orders.length}${open.nextCursor ? "+" : ""}`}>
+            Not handed over yet, also for later days
+          </Stat>
+          {today && (
+            <>
+              <Stat label="Sales so far" href="/staff/sales?days=1" value={formatPence(today.totals.salesPence)}>
+                {change(today.totals.salesPence, today.previous.salesPence, before)}
+              </Stat>
+              <Stat label="Paid orders" href="/staff/sales?days=1" value={today.totals.orders.toLocaleString("en-GB")}>
+                {today.totals.orders > 0 ? `${averageOrder(today.totals)} on average` : change(0, today.previous.orders, before)}
+              </Stat>
+            </>
+          )}
+        </div>
+      </section>
     </>
   );
 }

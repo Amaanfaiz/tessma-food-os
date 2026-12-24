@@ -56,7 +56,7 @@ export function DeliverySettingsForm({ locationId, settings: { paused, areas } }
         </ul>
       )}
       <div className="flex flex-col gap-4">
-        <h3 className="text-lg font-bold text-ink">Add an area</h3>
+        <h3 className="text-lg font-semibold text-ink">Add an area</h3>
         <AreaForm locationId={locationId} area={null} />
       </div>
     </div>

@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { PageHeader } from "@/components/staff/PageHeader";
 import { SalesChart } from "@/components/staff/SalesChart";
 import { Card } from "@/components/ui/Card";
-import { cx } from "@/components/ui/cx";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { Stat } from "@/components/ui/Stat";
+import { Tabs } from "@/components/ui/Tabs";
 import type { Location } from "@/lib/api";
 import { formatPence } from "@/lib/money";
 import { averageOrder, change, columns, orderCount, PERIODS, type SalesReport } from "@/lib/sales";
@@ -37,11 +37,11 @@ async function Sales({ searchParams }: Props) {
   return (
     <>
       <div className="flex flex-wrap gap-x-8 gap-y-3">
-        <Choices label="Period" options={PERIODS.map((p) => ({ label: p.label, href: href(p.days, location?.id), current: p === period }))} />
+        <Tabs label="Period" tabs={PERIODS.map((p) => ({ label: p.label, href: href(p.days, location?.id), current: p === period }))} />
         {locations.length > 1 && (
-          <Choices
+          <Tabs
             label="Kitchen"
-            options={[
+            tabs={[
               { label: "All kitchens", href: href(period.days), current: !location },
               ...locations.map((l) => ({ label: l.name, href: href(period.days, l.id), current: l === location })),
             ]}
@@ -50,16 +50,18 @@ async function Sales({ searchParams }: Props) {
       </div>
 
       <section aria-label="Totals" className="grid gap-4 sm:grid-cols-3">
-        <Card className="p-5">
-          <p className="font-semibold text-ink-muted">Sales</p>
-          <p className="text-5xl font-bold text-ink">{formatPence(totals.salesPence)}</p>
-          <p className="mt-1 text-sm text-ink-muted">Including {formatPence(totals.vatPence)} VAT</p>
-          {totals.discountPence > 0 && <p className="text-sm text-ink-muted">After {formatPence(totals.discountPence)} of discounts</p>}
-          {totals.deliveryPence > 0 && <p className="text-sm text-ink-muted">With {formatPence(totals.deliveryPence)} of delivery fees, which no brand or dish counts</p>}
-          <p className="text-sm text-ink">{change(totals.salesPence, previous.salesPence, period.before)}</p>
-        </Card>
-        <Stat label="Orders" value={totals.orders.toLocaleString("en-GB")} note={change(totals.orders, previous.orders, period.before)} />
-        <Stat label="Average order" value={averageOrder(totals)} note={previous.orders === 0 ? "Nothing to compare with yet" : `${averageOrder(previous)} ${period.days === 1 ? "" : "in "}${period.before}`} />
+        <Stat label="Sales" value={formatPence(totals.salesPence)} large>
+          <p>Including {formatPence(totals.vatPence)} VAT</p>
+          {totals.discountPence > 0 && <p>After {formatPence(totals.discountPence)} of discounts</p>}
+          {totals.deliveryPence > 0 && <p>With {formatPence(totals.deliveryPence)} of delivery fees, which no brand or dish counts</p>}
+          <p className="text-ink">{change(totals.salesPence, previous.salesPence, period.before)}</p>
+        </Stat>
+        <Stat label="Orders" value={totals.orders.toLocaleString("en-GB")}>
+          {change(totals.orders, previous.orders, period.before)}
+        </Stat>
+        <Stat label="Average order" value={averageOrder(totals)}>
+          {previous.orders === 0 ? "Nothing to compare with yet" : `${averageOrder(previous)} ${period.days === 1 ? "" : "in "}${period.before}`}
+        </Stat>
       </section>
 
       {totals.orders === 0 ? (
@@ -114,42 +116,9 @@ async function Sales({ searchParams }: Props) {
   );
 }
 
-function Choices({ label, options }: { label: string; options: { label: string; href: string; current: boolean }[] }) {
-  return (
-    <nav aria-label={label}>
-      <ul className="flex flex-wrap gap-2">
-        {options.map((o) => (
-          <li key={o.href}>
-            <Link
-              href={o.href}
-              aria-current={o.current ? "page" : undefined}
-              className={cx(
-                "inline-flex min-h-11 items-center rounded-md border px-4 font-semibold",
-                o.current ? "border-primary-600 bg-primary-50 text-primary-700" : "border-border-strong bg-surface text-ink hover:bg-canvas",
-              )}
-            >
-              {o.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-function Stat({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <Card className="p-5">
-      <p className="font-semibold text-ink-muted">{label}</p>
-      <p className="text-3xl font-bold text-ink">{value}</p>
-      <p className="mt-1 text-sm text-ink">{note}</p>
-    </Card>
-  );
-}
-
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card className="p-5">
+    <Card>
       <h2 className="mb-3 text-xl font-bold text-ink">{title}</h2>
       {children}
     </Card>

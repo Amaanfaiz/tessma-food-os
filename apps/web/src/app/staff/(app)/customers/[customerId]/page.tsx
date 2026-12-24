@@ -64,7 +64,7 @@ async function CustomerView({ params }: { params: Promise<{ customerId: string }
           <h2 className="text-xl font-bold text-ink">Offers</h2>
           <StopOffers customerId={customer.id} channel="email" allowed={customer.offers.email} />
           <StopOffers customerId={customer.id} channel="sms" allowed={customer.offers.sms} note={customer.phone ? undefined : "They haven’t given a phone number, so they can’t get texts."} />
-          <h3 className="font-semibold text-ink">What they agreed to</h3>
+          <h3 className="text-lg font-semibold text-ink">What they agreed to</h3>
           {customer.consents.length === 0 ? (
             <p className="text-ink-muted">They never said yes to offers.</p>
           ) : (
