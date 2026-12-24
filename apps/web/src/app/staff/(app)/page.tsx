@@ -45,7 +45,7 @@ async function Overview() {
         <h2 id="today-heading" className="text-xl font-bold text-ink">
           Today
         </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-3">
           <Stat label="Open orders" href="/staff/orders" value={`${open.orders.length}${open.nextCursor ? "+" : ""}`}>
             Not handed over yet, also for later days
           </Stat>
