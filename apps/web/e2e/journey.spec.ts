@@ -176,6 +176,18 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await expect(customer.getByRole("button", { name: "Add Skin-on Fries" })).toHaveCount(0);
   });
 
+  await test.step("an admin gives a dish another drawing", async () => {
+    const drawing = customer.getByRole("listitem").filter({ hasText: "Loaded Fries", visible: true }).locator("img");
+    await expect(drawing).toHaveAttribute("src", "/pictures/food/fries.svg");
+    await staff.getByRole("link", { name: "Loaded Fries" }).click();
+    await expect(staff.getByRole("radio", { name: "Fries", exact: true })).toBeChecked();
+    await staff.getByRole("radio", { name: "Side in a pot" }).check();
+    await staff.getByRole("button", { name: "Save changes" }).click();
+    await expect(staff.getByRole("button", { name: "Mark Loaded Fries sold out" })).toBeVisible();
+    await customer.reload();
+    await expect(drawing).toHaveAttribute("src", "/pictures/food/side_pot.svg");
+  });
+
   await test.step("a full collection time can't be chosen any more", async () => {
     await customer.getByRole("button", { name: "Add Loaded Fries" }).click();
     await basket.click();

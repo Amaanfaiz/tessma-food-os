@@ -1,0 +1,56 @@
+/** Which drawing goes with each made-up dish and brand (ADR 0027). */
+import type { PrismaClient } from '../src/generated/prisma/client.js';
+import type { FoodPicture } from '../src/generated/prisma/enums.js';
+
+const BRANDS: Record<string, FoodPicture> = {
+  bunmob: 'burger',
+  chickwave: 'fried_chicken',
+  biryanism: 'biryani',
+  bch: 'chicken_wings',
+  'dough-parade': 'pizza',
+  'noodle-harbour': 'noodles',
+  'sugar-lane': 'waffle',
+};
+
+/** The first match wins, so the more exact words come first. */
+const DISHES: [RegExp, FoodPicture][] = [
+  [/rice box|bowl/i, 'rice_bowl'],
+  [/biryani/i, 'biryani'],
+  [/thigh box/i, 'rice_bowl'],
+  [/wrap/i, 'wrap'],
+  [/burger|smash|mushroom melt/i, 'burger'],
+  [/fries/i, 'fries'],
+  [/onion rings|bhajis/i, 'onion_rings'],
+  [/wings/i, 'chicken_wings'],
+  [/tenders|grilled chicken|family box|box for two/i, 'fried_chicken'],
+  [/butter chicken|karahi|masala/i, 'curry'],
+  [/naan/i, 'naan'],
+  [/margherita|pepperoni|garden feast|bbq chicken|four cheese|fiery beef/i, 'pizza'],
+  [/garlic bread|dough balls/i, 'garlic_bread'],
+  [/noodles|chow mein/i, 'noodles'],
+  [/dumplings/i, 'dumplings'],
+  [/spring rolls/i, 'spring_rolls'],
+  [/slaw|raita|dip|mac and cheese|corn on the cob/i, 'side_pot'],
+  [/waffle/i, 'waffle'],
+  [/brownie|cookie dough|date pudding/i, 'brownie'],
+  [/shake|lassi/i, 'milkshake'],
+  [/cola|lemonade|water/i, 'cold_drink'],
+];
+
+/** Only while nothing has a drawing yet, so the seed never overwrites a choice made in the admin screens. */
+export async function seedPictures(prisma: PrismaClient, tenantId: string): Promise<void> {
+  const chosen = { where: { tenantId, picture: { not: null } } };
+  if ((await prisma.product.count(chosen)) + (await prisma.brand.count(chosen)) > 0) return;
+  const products = await prisma.product.findMany({ where: { tenantId }, select: { id: true, name: true } });
+  const without = products.filter((p) => !DISHES.some(([words]) => words.test(p.name)));
+  await prisma.$transaction([
+    ...Object.entries(BRANDS).map(([slug, picture]) => prisma.brand.updateMany({ where: { tenantId, slug }, data: { picture } })),
+    ...[...new Set(DISHES.map(([, picture]) => picture))].map((picture) =>
+      prisma.product.updateMany({
+        where: { tenantId, id: { in: products.filter((p) => DISHES.find(([words]) => words.test(p.name))?.[1] === picture).map((p) => p.id) } },
+        data: { picture },
+      }),
+    ),
+  ]);
+  console.log(`Pictures: ${products.length - without.length} dishes have a drawing; without one: ${without.map((p) => p.name).join(', ') || 'none'}.`);
+}

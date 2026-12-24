@@ -4,9 +4,9 @@ How to design the Tessma Food OS screens in [Google Stitch](https://stitch.withg
 The design rules are in [DESIGN.md](DESIGN.md), in
 [Google's format](https://github.com/google-labs-code/design.md).
 
-**Status, 23 December 2026:** Look A is chosen. Customer screens 1 to 7 and the sign-in screens 16 to 18
-(direction 1, "Deep Teal") are approved and saved in [export](export/). The other loyalty and staff screens are
-still to do. Next: the menu pages with drawn food, 19 to 23.
+**Status, 23 December 2026:** Look A is chosen. Customer screens 1 to 7, the sign-in screens 16 to 18
+(direction 1, "Deep Teal") and the menu pages 19 to 23 (direction 1, "Warm Editorial Grid") are approved and saved in
+[export](export/). The other loyalty and staff screens are still to do.
 
 ## Before you start
 
@@ -339,7 +339,6 @@ Approving these screens also approves this extra work.
 | In the design | What is missing today |
 |---|---|
 | Food photos (1) | Dishes have no photo field, and there's nowhere to store pictures. The version without a photo works today |
-| Food drawings (19 to 23) | The app has no way to say which drawing a dish or brand uses. It needs a small setting for that, but no photo storage |
 | Numbers and next collections (13) | The overview only counts active brands and locations |
 | All loyalty screens (8, 9, 10, 15) | Nothing exists yet: no customer accounts, consent, points or discounts at checkout |
 | Codes by text message (8) | Needs a paid SMS service, so needs approval. Until then the code would be simulated |

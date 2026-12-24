@@ -3,7 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
 import { ApiError, withWriteErrors } from '../common/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { Allergen } from '../generated/prisma/enums.js';
+import type { Allergen, FoodPicture } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   MIN_MAX,
@@ -40,6 +40,7 @@ export interface ProductDto {
   taxRateId: string;
   vatRateBps: number;
   allergens: Allergen[];
+  picture: FoodPicture | null;
   isAvailable: boolean;
   sortOrder: number;
   modifierGroupIds: string[];
@@ -78,6 +79,7 @@ const productSelect = {
   pricePence: true,
   taxRateId: true,
   allergens: true,
+  picture: true,
   isAvailable: true,
   sortOrder: true,
   taxRate: { select: { rateBps: true } },

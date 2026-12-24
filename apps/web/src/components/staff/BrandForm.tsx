@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveBrandAction } from "@/app/staff/actions";
+import { PictureField } from "@/components/staff/PictureField";
 import { Badge } from "@/components/ui/Badge";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button } from "@/components/ui/Button";
@@ -40,6 +41,7 @@ export function BrandForm({ brand, companies }: { brand?: Brand; companies: Comp
         error={errors.description}
       />
       <ColourField initial={v?.primaryColor ?? brand?.primaryColor ?? "#0a665a"} error={errors.primaryColor} />
+      <PictureField value={v?.picture ?? brand?.picture} error={errors.picture} hint="Shown beside the brand’s name." />
       {brand && (
         <Checkbox
           name="isActive"
@@ -106,7 +108,7 @@ function ColourField({ initial, error }: { initial: string; error?: string }) {
       />
       {valid && (
         <BrandTheme color={colour} className="flex flex-wrap items-center gap-3">
-          <span className="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent">Add to basket</span>
+          <span className="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent">Menu banner</span>
           <Badge tone="accent">New</Badge>
           <span className="text-sm text-ink-muted">Contrast {ratio?.toFixed(2)}:1 (minimum 4.5:1)</span>
         </BrandTheme>

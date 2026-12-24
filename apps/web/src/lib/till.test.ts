@@ -7,13 +7,13 @@ const dish = (over: Partial<StorefrontProduct> = {}): StorefrontProduct => ({
   name: "Burger",
   description: "",
   pricePence: 600,
-  allergens: [],
+  allergens: [], picture: null,
   isAvailable: true,
   optionGroups: [{ id: "g", name: "Size", minSelect: 1, maxSelect: 1, options: [{ id: "large", name: "Large", priceDeltaPence: 150 }] }],
   ...over,
 });
 const menus = (product: StorefrontProduct): StorefrontMenu[] => [
-  { brand: { slug: "b", name: "B", description: "", primaryColor: "#000000" }, categories: [{ id: "c", name: "Food", products: [product] }] },
+  { brand: { slug: "b", name: "B", description: "", primaryColor: "#000000", picture: null }, categories: [{ id: "c", name: "Food", products: [product] }] },
 ];
 
 describe("till", () => {

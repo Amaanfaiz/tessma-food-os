@@ -6,6 +6,8 @@ import { BasketBar } from "@/components/storefront/BasketBar";
 import { DeliveryCheck } from "@/components/storefront/DeliveryCheck";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { BrandTheme } from "@/components/ui/BrandTheme";
+import { cx } from "@/components/ui/cx";
+import { PictureSpot } from "@/components/ui/FoodPicture";
 import { Icon } from "@/components/ui/Icon";
 import { LoadingState } from "@/components/ui/states";
 import { getStorefrontLocation } from "@/lib/storefront";
@@ -23,6 +25,8 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
   const found = await getStorefrontLocation(locationSlug);
   if (!found) notFound();
   const { location } = found;
+  // Three (or five and more) stand in rows of three with the drawing below; two and four go two by two.
+  const tall = location.brands.length === 3 || location.brands.length > 4;
   return (
     <div className="flex flex-col gap-6">
       <header>
@@ -40,19 +44,25 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
           This kitchen isn’t serving any brands right now.
         </EmptyCard>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className={cx("grid grid-cols-1 gap-4", tall ? "lg:grid-cols-3" : "md:grid-cols-2")}>
           {location.brands.map((b) => (
             <li key={b.slug}>
               <BrandTheme color={b.primaryColor} className="h-full">
                 <Link
                   href={`/order/${location.slug}/${b.slug}`}
-                  className="flex h-full min-h-28 items-center justify-between gap-4 rounded-lg bg-accent p-6 text-on-accent shadow-card hover:brightness-95"
+                  className={cx(
+                    "flex h-full min-h-28 items-center justify-between gap-4 rounded-lg bg-accent p-5 text-on-accent shadow-card hover:brightness-95 sm:p-6",
+                    tall && "lg:flex-col lg:items-stretch",
+                  )}
                 >
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="font-heading text-2xl font-bold">{b.name}</span>
+                    <span className={cx("flex items-center gap-3 font-heading text-xl font-bold min-[22rem]:text-2xl", tall && "lg:justify-between")}>
+                      <span className="min-w-0 wrap-anywhere">{b.name}</span>
+                      <Icon name="arrow-right" className="size-6 shrink-0" />
+                    </span>
                     {b.description && <span className="text-pretty">{b.description}</span>}
                   </span>
-                  <Icon name="arrow-right" className="size-6" />
+                  <PictureSpot picture={b.picture} className={cx("size-16 min-[22rem]:size-20 sm:size-28", tall && "lg:size-36 lg:self-center")} />
                 </Link>
               </BrandTheme>
             </li>

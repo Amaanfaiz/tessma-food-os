@@ -140,6 +140,14 @@ describe('organisation endpoints, roles and tenant isolation (e2e)', () => {
       expect(res.body.data).toMatchObject({ id, description: 'Wings and dips.', isActive: false, name: 'Alpha Wings' });
     });
 
+    it('a brand can have a drawing, or none', async () => {
+      const url = `/v1/brands/${a.brands[1].id}`;
+      expect((await as(adminA).patch(url, { picture: 'chicken_wings' }).expect(200)).body.data.picture).toBe('chicken_wings');
+      expect((await as(adminA).patch(url, { picture: null }).expect(200)).body.data.picture).toBeNull();
+      await as(adminA).patch(url, { picture: 'pineapple' }).expect(400);
+      await as(kitchenA).patch(url, { picture: 'burger' }).expect(403);
+    });
+
     it('400 for an empty update or an unknown field', async () => {
       await as(adminA).patch(`/v1/brands/${a.brands[0].id}`, {}).expect(400);
       await as(adminA).patch(`/v1/brands/${a.brands[0].id}`, { tenantId: b.tenant.id }).expect(400);

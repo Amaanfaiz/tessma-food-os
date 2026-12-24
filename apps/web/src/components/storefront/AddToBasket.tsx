@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AllergenList } from "@/components/ui/AllergenList";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button } from "@/components/ui/Button";
+import { PictureTile } from "@/components/ui/FoodPicture";
 import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { Icon } from "@/components/ui/Icon";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
@@ -46,8 +47,8 @@ export function AddToBasket({ locationSlug, brand, product }: Props) {
   return (
     <>
       <Button
-        variant="accent"
         aria-label={`Add ${product.name}`}
+        className="scroll-my-24" // never focused under the bars that stay on screen
         onClick={() =>
           product.optionGroups.length === 0
             ? add({ ...base, optionIds: [], optionNames: [], quantity: 1, estimatePence: product.pricePence })
@@ -82,14 +83,16 @@ export function AddToBasket({ locationSlug, brand, product }: Props) {
   );
 }
 
-/** Also used by the till, with its own hint for the note. */
+/** Also used by the till, with its own hint for the note and no drawing: staff need the room. */
 export function OptionsDialog({
+  showPicture = true,
   noteHint = "For example: no onions, less spicy. Extras that cost money can’t be added here. Tell us about allergies at the checkout.",
   brand,
   product,
   onClose,
   onAdd,
 }: {
+  showPicture?: boolean;
   noteHint?: string;
   brand: StorefrontBrand;
   product: StorefrontProduct;
@@ -136,8 +139,9 @@ export function OptionsDialog({
             else onAdd(selections, quantity, note);
           }}
         >
+          {showPicture && <PictureTile picture={product.picture} className="h-24 rounded-none sm:h-28" />}
           <div className="flex items-start justify-between gap-4 border-b border-border p-6 pb-4">
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1 pr-10">
               <p className="text-sm font-semibold text-ink-muted">{brand.name}</p>
               <h2 id={`${id}-title`} className="text-2xl font-bold text-ink">
                 {product.name}
@@ -149,7 +153,7 @@ export function OptionsDialog({
               type="button"
               onClick={() => ref.current?.close()}
               aria-label="Close"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-ink hover:bg-canvas"
+              className="absolute top-3 right-3 inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-ink hover:bg-canvas"
             >
               <Icon name="close" />
             </button>
@@ -202,7 +206,7 @@ export function OptionsDialog({
 
           <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border bg-surface px-6 py-4">
             <QuantityStepper value={quantity} onChange={setQuantity} label={product.name} />
-            <Button type="submit" variant="accent" size="lg" className="flex-1 whitespace-nowrap">
+            <Button type="submit" size="lg" className="flex-1 whitespace-nowrap">
               Add {quantity} · {formatPence(unit * quantity)}
             </Button>
           </div>

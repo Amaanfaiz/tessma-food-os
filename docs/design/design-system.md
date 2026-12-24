@@ -56,6 +56,7 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `Button` | Variants: primary, accent (brand), secondary, ghost, danger. 44/48 px. `loading` blocks repeat presses (checkout). `buttonClass()` gives links the same look |
 | `ChoiceRow` | A radio button or checkbox whose whole row can be pressed. Teal when chosen, for every brand |
 | `SplitPage` | For getting in: a teal panel with a drawing from `public/pictures`, and one card with the form. A strip on top on phones |
+| `FoodPicture`, `PictureTile`, `PictureSpot` | A drawing of a kind of food: alone, on a soft tint of the brand's colour, or on a pale circle. Nothing if there is none |
 | `PasswordField` | A password with a Show button. Hidden again after a failed try |
 | `Icon` | Small line icons drawn in code; always decorative |
 | `Badge` | Tones: neutral, success, warning, danger, info, accent |
@@ -100,7 +101,7 @@ Mobile-first; two columns from 1024 px (menu + sticky basket).
 
 - The site header and the demo notice stay on every page.
 - The collection code uses the plain font, because it is read out loud.
-- No dish photos: the app has nowhere to store them yet.
+- Drawings, not photos ([ADR 0027](../decisions/0027-drawn-pictures.md)). On a brand's colour they stand on a pale circle, so they are clear on any colour.
 - Allergens keep their full legal names, and hints sit above their fields.
 
 The preview uses a **synthetic sample menu** (`src/design/sample-menu.ts`), not real dishes or prices.
@@ -113,5 +114,5 @@ and code stay in step. Real brand logos, photos and menus need the manager's app
 ## Google Stitch
 
 The redesign starts from [the Stitch brief](stitch/screen-prompts.md): the rules Stitch must follow
-([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. Customer screens 1 to 7 and the
-sign-in screens 16 to 18 are approved and built; the other loyalty and staff screens are not designed yet. This page stays the source of truth for the code.
+([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. Customer screens 1 to 7, the
+sign-in screens 16 to 18 and the menu pages 19 to 23 are approved and built; the other loyalty and staff screens are not designed yet. This page stays the source of truth for the code.

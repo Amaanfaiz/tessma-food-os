@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { saveProductAction } from "@/app/staff/menu-actions";
+import { PictureField } from "@/components/staff/PictureField";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormAlert } from "@/components/ui/FormAlert";
@@ -50,6 +51,7 @@ export function ProductForm({ brandId, product, categories, taxRates, modifierGr
         defaultValue={v?.description ?? product?.description}
         error={e.description}
       />
+      <PictureField value={v?.picture ?? product?.picture} error={e.picture} hint="A drawing of this kind of food, shown beside the dish." />
       <div className="grid gap-6 sm:grid-cols-2">
         <TextField
           label="Price (£)"
