@@ -49,7 +49,7 @@ async function Sales({ searchParams }: Props) {
         )}
       </div>
 
-      <section aria-label="Totals" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="Totals" className="grid gap-4 md:grid-cols-3">
         <Stat label="Sales" value={formatPence(totals.salesPence)} large>
           <p>Including {formatPence(totals.vatPence)} VAT</p>
           {totals.discountPence > 0 && <p>After {formatPence(totals.discountPence)} of discounts</p>}
