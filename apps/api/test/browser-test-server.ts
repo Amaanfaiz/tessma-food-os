@@ -16,6 +16,6 @@ const prisma = new PrismaService();
 const old = await prisma.tenant.findUnique({ where: { slug: 'tessma-demo' }, select: { id: true } });
 if (old) await deleteTenant(prisma, old.id);
 await prisma.$disconnect();
-execSync('npx tsx prisma/seed.ts', { stdio: 'inherit', env });
+execSync('npx tsx prisma/seed.ts', { stdio: 'inherit', env: { ...env, SEED_EXTRAS: process.env.SEED_EXTRAS ?? 'off' } }); // the small menu: its names and prices are in the tests
 
 await import(new URL('../dist/main.js', import.meta.url).href);
