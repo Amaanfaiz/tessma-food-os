@@ -211,6 +211,43 @@ Using the staff look, design two screens.
 2) Loyalty settings, for admins: a switch "Loyalty is on"; "Points for every £1 spent" (1); "Points needed for a reward" (100); "Reward value" (£5.00); "Points last for" (12 months). Beside the form, one sentence says what the settings mean for a customer: "A customer who spends £100 gets £5 off." Button "Save changes".
 ```
 
+## Sign-in screens
+
+Use the same project, so they keep Look A. Run 16 first, pick one direction, then run 17 and 18.
+The side picture is drawn, not a photo, so it can be built without buying or licensing pictures.
+
+### 16. Customer sign-in: choose the direction
+
+```text
+Using the same design system, design the customer sign-in page of our food ordering website. Show it on a desktop 1280 px wide and on a phone 390 px wide. It must feel appetising, polished and premium, not like a plain form.
+
+Desktop: two halves. One half is a rich visual panel made of simple flat illustrated food and brand-coloured shapes (burger, fried chicken, stew bowl), drawn, not photographed. On it: the heading "One basket, every craving" and three short benefits with small icons: "Earn points on every order", "Check out faster", "See your past orders".
+The other half: the heading "Welcome back", the text "Sign in to see your orders and points.", fields Email and Password with a "Show" button inside the password field, a full-width "Sign in" button, then "New here? Create an account" and "Carry on as a guest".
+Phone: a short version of the visual panel on top, the form below it, with the Sign in button visible without scrolling.
+Also show the wrong password version, with the message "Email or password is wrong. Please try again." above the fields.
+
+Don't add social sign-in, "Remember me" or "Forgot password". Don't put text on a busy part of the picture.
+Give me three clearly different directions for this same page.
+```
+
+### 17. Create an account
+
+```text
+Using the direction I picked, design the "Create your account" page, desktop 1280 px and phone 390 px.
+Same visual panel, with the heading "Good food remembers you" and the benefits: "Earn points on every order", "A birthday treat every year", "Something extra on every fifth order".
+Form: heading "Create your account", text "It takes a minute. You can also order without an account." Fields: Name, Email, Password with a "Show" button and the hint "At least 12 characters". Then an optional group "Offers and news" with two unticked checkboxes: "Email me offers" and "Text me offers". Full-width button "Create account", then "Already have an account? Sign in".
+Also show one version with an error between the Password label and its field: "Use at least 12 characters."
+```
+
+### 18. Staff sign-in
+
+```text
+Design the staff sign-in page, desktop 1280 px and tablet 1280 x 800. Same family as the customer pages but calmer: white and light grey, teal, one sans-serif font, no serif.
+One half is a deep teal panel with a simple line drawing of a kitchen pass with order tickets, the name "Tessma Food OS" and the text "Orders, kitchen and deliveries in one place."
+The other half: heading "Staff sign-in", fields Email and Password with a "Show" button, a large full-width "Sign in" button, and the text "Accounts are created by an admin."
+Don't add "Remember me", "Forgot password" or social sign-in.
+```
+
 ## Checklist for every screen
 
 - [ ] Text is easy to read on its background, and also on the yellow brand
