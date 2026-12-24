@@ -1,0 +1,191 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sample Street Kitchen — Warm Editorial Grid (Phone)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0A665A',
+        'primary-hover': '#08544A',
+        'primary-soft': '#E7F5F2',
+        'on-primary': '#FFFFFF',
+        'surface': '#FFFFFF',
+        'canvas': '#FAF6F0',
+        'border': '#E6DDD0',
+        'border-strong': '#7A6E61',
+        'ink': '#1F1916',
+        'ink-secondary': '#433B34',
+        'ink-muted': '#5E554D',
+        'focus': '#1D4ED8',
+        'danger': '#A31D1D',
+        'danger-soft': '#FDF0F0',
+        'success': '#1D6B34',
+        'success-soft': '#EDF9F0',
+        'warning': '#7A4A00',
+        'warning-soft': '#FFF7E6',
+        'info': '#1E4FBF',
+        'info-soft': '#EEF4FF',
+        'brand-burger': '#B3261E',
+        'on-brand-burger': '#FFFFFF',
+        'brand-chicken': '#F2B705',
+        'on-brand-chicken': '#000000',
+        'brand-stew': '#3D5A80',
+        'on-brand-stew': '#FFFFFF',
+        'brand-pizza': '#1D6B34',
+        'on-brand-pizza': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '14px',
+        'lg': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['30px', { lineHeight: '1.2', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '1.35', fontWeight: '700' }],
+        'title': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-md': ['16px', { lineHeight: '1.5', fontWeight: '400' }],
+        'label-lg': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'label-md': ['16px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-sm': ['14px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-canvas flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header: Back link + Kitchen heading & address -->
+    <header class="px-md pt-sm pb-md flex flex-col gap-xs">
+      <a href="#all-kitchens" class="min-h-[44px] self-start inline-flex items-center gap-xs px-sm -ml-sm rounded-md text-primary font-label text-label-md hover:bg-primary-soft">
+        <span class="material-symbols-outlined text-title" aria-hidden="true">arrow_back</span>
+        <span>All kitchens</span>
+      </a>
+
+      <h1 class="font-headline text-headline-lg text-ink leading-tight">Sample Street Kitchen</h1>
+      <p class="font-body text-body-sm text-ink">1 Sample Street, Testford</p>
+      <p class="font-body text-body-sm text-ink-secondary">Dishes from every brand can go in one basket.</p>
+    </header>
+
+    <main class="px-md flex flex-col gap-md">
+      <!-- Three large brand cards -->
+      <section aria-label="Brands at Sample Street Kitchen" class="flex flex-col gap-md">
+        <!-- Patty Parade -->
+        <a href="#patty-parade" class="bg-brand-burger text-on-brand-burger rounded-lg p-md flex items-center justify-between gap-md shadow-sm">
+          <div class="flex-1 min-w-0 flex flex-col gap-xs">
+            <h2 class="font-headline text-headline-sm text-on-brand-burger">Patty Parade</h2>
+            <p class="font-body text-body-sm text-on-brand-burger text-balance">Smashed, stacked and served hot</p>
+          </div>
+          <div class="w-[88px] h-[72px] shrink-0 flex items-center justify-center" aria-hidden="true">
+            <svg viewBox="0 0 140 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="70" cy="60" rx="58" ry="48" fill="#FFFFFF" fill-opacity="0.14"></ellipse>
+              <path d="M18 48C18 26 38 14 70 14C102 14 122 26 122 48H18Z" fill="#F6C177"></path>
+              <path d="M14 54H126V60H14V54Z" fill="#2E8B57"></path>
+              <path d="M16 60H124L108 74L88 64L70 76L52 64L32 72L16 60Z" fill="#F2B705"></path>
+              <rect x="16" y="68" width="108" height="14" rx="7" fill="#4A2511"></rect>
+              <path d="M20 92H120C120 102 110 108 100 108H40C30 108 20 102 20 92Z" fill="#E6A456"></path>
+            </svg>
+          </div>
+        </a>
+
+        <!-- Cluck Harbour -->
+        <a href="#cluck-harbour" class="bg-brand-chicken text-on-brand-chicken rounded-lg p-md flex items-center justify-between gap-md shadow-sm">
+          <div class="flex-1 min-w-0 flex flex-col gap-xs">
+            <h2 class="font-headline text-headline-sm text-on-brand-chicken">Cluck Harbour</h2>
+            <p class="font-body text-body-sm text-on-brand-chicken">Crispy chicken, big flavour</p>
+          </div>
+          <div class="w-[88px] h-[72px] shrink-0 flex items-center justify-center" aria-hidden="true">
+            <svg viewBox="0 0 140 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="70" cy="60" rx="58" ry="48" fill="#000000" fill-opacity="0.08"></ellipse>
+              <rect x="66" y="72" width="14" height="32" rx="7" transform="rotate(-22 66 72)" fill="#FAF6F0"></rect>
+              <circle cx="84" cy="100" r="8" fill="#FAF6F0"></circle>
+              <path d="M32 46C32 22 52 10 74 16C96 22 104 46 90 66C76 84 52 82 40 68C34 60 32 52 32 46Z" fill="#B86B1B"></path>
+              <circle cx="56" cy="36" r="4.5" fill="#8C4B0C"></circle>
+              <circle cx="74" cy="50" r="4" fill="#8C4B0C"></circle>
+            </svg>
+          </div>
+        </a>
+
+        <!-- Slow Pot Club -->
+        <a href="#slow-pot-club" class="bg-brand-stew text-on-brand-stew rounded-lg p-md flex items-center justify-between gap-md shadow-sm">
+          <div class="flex-1 min-w-0 flex flex-col gap-xs">
+            <h2 class="font-headline text-headline-sm text-on-brand-stew">Slow Pot Club</h2>
+            <p class="font-body text-body-sm text-on-brand-stew">Slow-cooked stews and rice</p>
+          </div>
+          <div class="w-[88px] h-[72px] shrink-0 flex items-center justify-center" aria-hidden="true">
+            <svg viewBox="0 0 140 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="70" cy="60" rx="58" ry="48" fill="#FFFFFF" fill-opacity="0.14"></ellipse>
+              <path d="M50 20C48 14 52 10 50 6" stroke="#FAF6F0" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.8"></path>
+              <path d="M72 18C70 12 74 8 72 4" stroke="#FAF6F0" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.8"></path>
+              <ellipse cx="70" cy="48" rx="44" ry="14" fill="#B3261E"></ellipse>
+              <circle cx="56" cy="46" r="7" fill="#F2B705"></circle>
+              <circle cx="80" cy="44" r="6" fill="#FAF6F0"></circle>
+              <path d="M26 48C26 82 44 100 70 100C96 100 114 82 114 48H26Z" fill="#FAF6F0"></path>
+            </svg>
+          </div>
+        </a>
+      </section>
+
+      <!-- Smaller white card: Do we deliver to you? -->
+      <section aria-labelledby="heading-postcode-m" class="bg-surface border border-border rounded-lg p-md shadow-sm">
+        <h2 id="heading-postcode-m" class="font-title text-label-lg text-ink pb-sm">Do we deliver to you?</h2>
+        <form class="flex flex-col gap-sm" action="#check-postcode">
+          <div class="flex flex-col gap-xs">
+            <label for="postcode-input-m" class="font-label text-body-sm text-ink">Your postcode</label>
+            <input id="postcode-input-m" type="text" placeholder="e.g. TF1 2AB" class="min-h-[48px] w-full rounded-md border border-border-strong bg-surface px-md font-body text-body-md text-ink">
+          </div>
+          <button type="submit" class="min-h-[48px] w-full rounded-full bg-primary text-on-primary font-label text-label-md">Check postcode</button>
+        </form>
+      </section>
+    </main>
+
+    <!-- Fixed bottom basket bar -->
+    <div class="fixed bottom-0 left-0 right-0 z-30 flex justify-center pointer-events-none">
+      <div class="w-full max-w-[390px] px-md pb-sm pointer-events-auto">
+        <a href="#basket" class="w-full min-h-[52px] px-lg rounded-full bg-primary text-on-primary shadow-md flex items-center justify-between">
+          <span class="font-label text-label-md">View basket · 4 items</span>
+          <span class="font-label text-label-md tabular-nums">£26.50</span>
+        </a>
+      </div>
+    </div>
+
+  </div>
+
+
+</body></html>
