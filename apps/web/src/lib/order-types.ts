@@ -81,6 +81,8 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   /** Loyalty offer and points together. */
   rewardsPence: number;
   vatPence: number;
+  /** On the bill of guests who haven't paid yet (ADR 0028). */
+  openTable: { locationId: string; tableId: string } | null;
   paymentStatus: "pending" | "succeeded" | "failed" | null;
   /** null = not paid yet. */
   paymentMethod: "online" | "cash" | "card" | null;

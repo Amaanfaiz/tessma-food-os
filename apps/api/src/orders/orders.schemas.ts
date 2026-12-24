@@ -126,6 +126,8 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   /** Loyalty offer and points together (ADR 0016). */
   rewardsPence: number;
   vatPence: number;
+  /** On the bill of guests who haven't paid yet (ADR 0028). */
+  openTable: { locationId: string; tableId: string } | null;
   paymentStatus: PaymentStatus | null;
   paymentMethod: PaymentMethod | null;
   /** Cancelled by staff. `refunded: false` = if it was paid, the refund isn't confirmed: cancel again to retry it. */

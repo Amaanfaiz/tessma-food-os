@@ -11,7 +11,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
 import { toOrderLines } from '../storefront/order-lines.js';
 import { StorefrontService } from '../storefront/storefront.service.js';
-import type { TillMenu, TillOrder, TillReceipt } from './till.schemas.js';
+import { billForRound } from '../tables/table-bill.js';
+import type { TableOrder, TillMenu, TillOrder, TillReceipt } from './till.schemas.js';
 
 const MINUTE = 60_000;
 const existingSelect = { id: true, totalPence: true, requestHash: true } as const;
@@ -44,7 +45,7 @@ export class TillService {
   }
 
   /** Safe to repeat: one idempotency key gives at most one order. */
-  async place(auth: AuthContext, locationId: string, order: TillOrder): Promise<TillReceipt> {
+  async place(auth: AuthContext, locationId: string, order: TillOrder | TableOrder): Promise<TillReceipt> {
     const { tenantId } = auth;
     const requestHash = createHash('sha256').update(JSON.stringify(['till', locationId, order])).digest('hex');
     const find = () => this.prisma.order.findUnique({ where: { tenantId_idempotencyKey: { tenantId, idempotencyKey: order.idempotencyKey } }, select: existingSelect });
@@ -53,8 +54,9 @@ export class TillService {
       try {
         placed = await this.prisma.$transaction((tx) => this.create(tx, auth, locationId, order, requestHash));
       } catch (error) {
-        // The same order arrived twice at once: the other request stored it. Join it.
-        placed = prismaErrorCode(error) === 'P2002' ? await find() : null;
+        // The same order arrived twice at once: the other request stored it. Join it. At a table this one
+        // waited for the other, and then found a bill it didn't expect.
+        placed = prismaErrorCode(error) === 'P2002' || error instanceof ApiError ? await find() : null;
         if (!placed) throw error;
       }
     }
@@ -64,9 +66,10 @@ export class TillService {
     return { id: placed.id, reference: orderReference(placed.id), totalPence: placed.totalPence };
   }
 
-  private async create(tx: Prisma.TransactionClient, auth: AuthContext, locationId: string, order: TillOrder, requestHash: string): Promise<Existing> {
+  private async create(tx: Prisma.TransactionClient, auth: AuthContext, locationId: string, order: TillOrder | TableOrder, requestHash: string): Promise<Existing> {
     const { tenantId, userId: actorUserId } = auth;
     const location = await this.location(tx, tenantId, locationId);
+    const bill = order.kind === 'table' ? await billForRound(tx, tenantId, locationId, order.tableId, order.billId) : null;
     const quote = await this.baskets.quote(location.tenant.slug, location.slug, { lines: order.lines, usePoints: false }, null, tx);
     const { basket } = quote;
     if (!basket.canCheckout || basket.totalPence !== order.expectedTotalPence) {
@@ -80,8 +83,9 @@ export class TillService {
         tenantId,
         locationId,
         channel: order.kind === 'phone' ? 'phone' : 'counter',
-        tableLabel: order.kind === 'eat_in' ? order.table : null,
-        customerName: order.name || null,
+        tableLabel: order.kind === 'eat_in' ? order.table : (bill?.label ?? null),
+        tableBillId: bill?.id,
+        customerName: (order.kind !== 'table' && order.name) || null,
         customerPhone: order.kind === 'phone' ? order.phone : null,
         allergies: order.allergies,
         status: 'placed',

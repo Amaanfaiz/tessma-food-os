@@ -25,11 +25,12 @@ const lineSelect = {
   brand: { select: { name: true } },
   station: { select: { id: true, name: true, isActive: true } },
 } as const satisfies Prisma.OrderLineSelect;
-const originSelect = { channel: true, tableLabel: true, payment: { select: { status: true } } } as const satisfies Prisma.OrderSelect;
-const toOrigin = ({ channel, tableLabel, payment }: { channel: OrderChannel; tableLabel: string | null; payment: { status: PaymentStatus } | null }) => ({
+const originSelect = { channel: true, tableLabel: true, tableBillId: true, payment: { select: { status: true } } } as const satisfies Prisma.OrderSelect;
+const toOrigin = ({ channel, tableLabel, tableBillId, payment }: { channel: OrderChannel; tableLabel: string | null; tableBillId: string | null; payment: { status: PaymentStatus } | null }) => ({
   channel,
   tableLabel,
-  unpaid: channel !== 'online' && payment?.status === 'pending',
+  // Guests at a table get their food first and pay for all of it at the end (ADR 0028).
+  unpaid: channel !== 'online' && tableBillId === null && payment?.status === 'pending',
 });
 const kitchenSelect = {
   ...originSelect,
@@ -160,6 +161,8 @@ export class OrdersService {
         createdAt: true,
         location: { select: { name: true, timeZone: true } },
         cancelReason: true,
+        locationId: true,
+        bill: { select: { tableId: true, closedAt: true } },
         payment: { select: { status: true, refundedAt: true, provider: true } },
         events: { select: { fromStatus: true, toStatus: true, createdAt: true, actor: { select: { name: true } } }, orderBy: { id: 'asc' } },
       },
@@ -187,6 +190,7 @@ export class OrdersService {
       totalPence: o.totalPence,
       vatPence: o.vatPence,
       createdAt: o.createdAt.toISOString(),
+      openTable: o.bill && !o.bill.closedAt ? { locationId: o.locationId, tableId: o.bill.tableId } : null,
       paymentStatus: o.payment?.status ?? null,
       paymentMethod: o.payment && paymentMethod(o.payment.provider),
       cancellation: o.cancelReason && { reason: o.cancelReason, refunded: o.payment?.refundedAt != null },
@@ -276,8 +280,9 @@ export class OrdersService {
     await this.change(auth, orderId, async (tx, status) => {
       const { tenantId, userId: actorUserId } = auth;
       const key = { tenantId_orderId: { tenantId, orderId } };
-      const payment = await tx.payment.findUnique({ where: key, select: { status: true, provider: true, amountPence: true, order: { select: { channel: true } } } });
+      const payment = await tx.payment.findUnique({ where: key, select: { status: true, provider: true, amountPence: true, order: { select: { channel: true, tableBillId: true } } } });
       if (!payment || payment.order.channel === 'online') throw ApiError.conflict('This order is paid online.');
+      if (payment.order.tableBillId) throw ApiError.conflict('This order is on a table’s bill. Take the money there, for the whole table.');
       if (payment.status === 'succeeded') {
         if (payment.provider === tillProvider(method)) return; // a double tap
         throw ApiError.conflict('This order has already been paid.');

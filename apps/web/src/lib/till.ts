@@ -1,4 +1,5 @@
 import type { BasketItem } from "./basket";
+import { formatPence, parsePounds } from "./money";
 import { canBeOrdered } from "./options";
 import type { StorefrontMenu, StorefrontProduct } from "./storefront-types";
 
@@ -35,6 +36,15 @@ export function priceNow(menus: StorefrontMenu[], item: Pick<BasketItem, "produc
     price += option.priceDeltaPence;
   }
   return price;
+}
+
+/** `changePence: null` = nothing typed in, or it isn't enough. */
+export type CashGiven = { changePence: number | null; problem?: string };
+export function cashGiven(received: string, totalPence: number): CashGiven {
+  if (received.trim() === "") return { changePence: null };
+  const pence = parsePounds(received);
+  if (pence === null) return { changePence: null, problem: "Enter an amount, like 20 or 20.50." };
+  return pence < totalPence ? { changePence: null, problem: `That is ${formatPence(totalPence - pence)} too little.` } : { changePence: pence - totalPence };
 }
 
 /** Notes a customer is likely to hand over: the next £5, £10, £20 and £50 that cover it. */

@@ -56,6 +56,7 @@ Always this shape, whatever went wrong:
 | 409 | `allergies_unread` | Accepting an order with an allergy without `allergiesRead: true` |
 | 409 | `delivery_unavailable` | Checkout: we can't deliver this there now; the message says why |
 | 409 | `already_ordered` | Checkout: this key already placed a different order (`details` has its `orderId`) |
+| 409 | `table_changed` | A table: other guests are there now, or its total is another one than the waiter saw |
 | 402 | `payment_failed` | Checkout: the payment was declined; nothing was ordered |
 | 429 | `too_many_attempts` | 5 failed sign-ins for one email, or 5 wrong current passwords, in 15 minutes |
 | 502 | `payment_unavailable` | Checkout: the provider didn't answer; retry with the same key |
@@ -192,6 +193,10 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   (`cash`, `card`, or `later` for a phone order), `lines`, `expectedTotalPence` and `idempotencyKey` → `{ id, reference, totalPence }`.
   `POST /v1/orders/:orderId/payment` `{ method }` takes the money later. Cancelling takes `moneyReturned: true` once staff gave cash or
   card money back. Orders have `channel`, `tableLabel` and `unpaid`; `customerName` and `customerPhone` can be null.
+- Tables ([ADR 0028](../decisions/0028-tables-and-bills.md)), under `/v1/locations/:locationId/tables`: admins `POST` `{ label, seats }` and
+  `PATCH /:tableId`; admins and that kitchen's staff `GET` (every table and its open bill), `GET /:tableId` (the bill with its rounds),
+  `POST /:tableId/orders` (like the till, with `billId`: the bill the waiter saw, or `null`) and `POST /:tableId/bills/:billId/payment`
+  `{ method, expectedTotalPence }` (`method: null` when everything was cancelled). An order's `openTable` says it is on an unpaid bill.
 - Drivers ([ADR 0020](../decisions/0020-drivers.md)), role `driver` only: `GET /v1/driver/orders` → `{ now, mine, waiting, cancelled }`
   (customer details in `mine` only); `POST /v1/driver/orders/:orderId/take`, `.../delivered`, `.../return` with `{ reason }`
   (`nobody_home`, `wrong_address`, `refused`, `other`, `mistake`). Each answers with the new list; a repeated step is a 200, someone
