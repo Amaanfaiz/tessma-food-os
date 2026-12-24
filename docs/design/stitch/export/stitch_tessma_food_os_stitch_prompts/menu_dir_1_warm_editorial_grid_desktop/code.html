@@ -1,0 +1,402 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patty Parade — Direction 1: Warm Editorial Grid (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0A665A',
+        'primary-hover': '#08544A',
+        'primary-soft': '#E7F5F2',
+        'on-primary': '#FFFFFF',
+        'surface': '#FFFFFF',
+        'canvas': '#FAF6F0',
+        'border': '#E6DDD0',
+        'border-strong': '#7A6E61',
+        'ink': '#1F1916',
+        'ink-secondary': '#433B34',
+        'ink-muted': '#5E554D',
+        'focus': '#1D4ED8',
+        'danger': '#A31D1D',
+        'danger-soft': '#FDF0F0',
+        'success': '#1D6B34',
+        'success-soft': '#EDF9F0',
+        'warning': '#7A4A00',
+        'warning-soft': '#FFF7E6',
+        'info': '#1E4FBF',
+        'info-soft': '#EEF4FF',
+        'brand-burger': '#B3261E',
+        'on-brand-burger': '#FFFFFF',
+        'brand-chicken': '#F2B705',
+        'on-brand-chicken': '#000000',
+        'brand-stew': '#3D5A80',
+        'on-brand-stew': '#FFFFFF',
+        'brand-pizza': '#1D6B34',
+        'on-brand-pizza': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '14px',
+        'lg': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['30px', { lineHeight: '1.2', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '1.35', fontWeight: '700' }],
+        'title': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-md': ['16px', { lineHeight: '1.5', fontWeight: '400' }],
+        'label-lg': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'label-md': ['16px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-sm': ['14px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-body antialiased">
+  <div class="min-h-[1024px] w-full max-w-[1280px] mx-auto bg-canvas flex flex-col pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top navigation: Back link & brand links -->
+    <header class="px-xl pt-lg pb-md flex flex-col gap-md">
+      <a href="#sample-street-kitchen" class="min-h-[44px] self-start inline-flex items-center gap-xs px-sm -ml-sm rounded-md text-primary font-label text-label-md hover:bg-primary-soft focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">
+        <span class="material-symbols-outlined text-title" aria-hidden="true">arrow_back</span>
+        <span>Sample Street Kitchen</span>
+      </a>
+
+      <nav aria-label="Brands at Sample Street Kitchen" class="flex flex-wrap items-center gap-md">
+        <a href="#patty-parade" aria-current="page" class="min-h-[44px] px-md py-sm rounded-md bg-brand-burger text-on-brand-burger font-label text-label-md inline-flex items-center gap-xs ring-2 ring-ink ring-offset-2 ring-offset-canvas focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">
+          <span class="material-symbols-outlined text-title" aria-hidden="true">check</span>
+          <span>Patty Parade</span>
+        </a>
+        <a href="#cluck-harbour" class="min-h-[44px] px-md py-sm rounded-md bg-brand-chicken text-on-brand-chicken font-label text-label-md inline-flex items-center hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Cluck Harbour</a>
+        <a href="#slow-pot-club" class="min-h-[44px] px-md py-sm rounded-md bg-brand-stew text-on-brand-stew font-label text-label-md inline-flex items-center hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Slow Pot Club</a>
+      </nav>
+    </header>
+
+    <!-- Wide banner in Patty Parade's red: text left, drawn burger & fries right -->
+    <section aria-label="Patty Parade" class="px-xl pb-md">
+      <div class="bg-brand-burger text-on-brand-burger rounded-lg px-xl py-lg grid grid-cols-12 items-center gap-lg overflow-hidden">
+        <div class="col-span-7 flex flex-col gap-xs">
+          <h1 class="font-headline text-[44px] leading-tight font-bold text-on-brand-burger">Patty Parade</h1>
+          <p class="font-body text-title text-on-brand-burger">Smashed, stacked and served hot</p>
+        </div>
+
+        <!-- Drawn burger and fries on soft shape (never behind text) -->
+        <div class="col-span-5 flex justify-end" aria-hidden="true">
+          <svg viewBox="0 0 280 150" class="w-[260px] h-[140px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="148" cy="78" rx="122" ry="62" fill="#FFFFFF" fill-opacity="0.14"></ellipse>
+            <!-- Fries carton (right) -->
+            <g transform="translate(152, 18)">
+              <rect x="18" y="4" width="12" height="54" rx="4" transform="rotate(-10 18 4)" fill="#F2B705"></rect>
+              <rect x="34" y="0" width="12" height="58" rx="4" fill="#F6C177"></rect>
+              <rect x="50" y="6" width="12" height="54" rx="4" transform="rotate(8 50 6)" fill="#F2B705"></rect>
+              <rect x="64" y="12" width="12" height="48" rx="4" transform="rotate(14 64 12)" fill="#F6C177"></rect>
+              <path d="M12 46H82L74 108H20L12 46Z" fill="#FAF6F0"></path>
+              <path d="M14 54H80" stroke="#B3261E" stroke-width="5"></path>
+            </g>
+            <!-- Burger (left, overlapping) -->
+            <g transform="translate(20, 22)">
+              <path d="M12 48C12 22 36 6 68 6C100 6 124 22 124 48H12Z" fill="#F6C177"></path>
+              <ellipse cx="48" cy="24" rx="4" ry="2.2" transform="rotate(-15 48 24)" fill="#FAF6F0"></ellipse>
+              <ellipse cx="70" cy="18" rx="4" ry="2.2" fill="#FAF6F0"></ellipse>
+              <ellipse cx="92" cy="26" rx="4" ry="2.2" transform="rotate(20 92 26)" fill="#FAF6F0"></ellipse>
+              <path d="M6 54C16 46 28 60 38 52C48 44 60 60 70 52C80 44 92 60 102 52C112 44 122 58 130 52V60H6V54Z" fill="#2E8B57"></path>
+              <path d="M10 60H126L110 76L88 64L68 78L48 64L26 74L10 60Z" fill="#F2B705"></path>
+              <rect x="10" y="68" width="116" height="16" rx="8" fill="#4A2511"></rect>
+              <rect x="12" y="86" width="112" height="14" rx="7" fill="#5E3018"></rect>
+              <path d="M14 102H122C122 114 112 120 100 120H36C24 120 14 114 14 102Z" fill="#E6A456"></path>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sticky section jump buttons -->
+    <nav aria-label="Menu sections" class="sticky top-0 z-20 bg-canvas border-b border-border px-xl py-sm flex items-center gap-sm">
+      <a href="#burgers" class="min-h-[44px] px-md rounded-md bg-surface border border-border-strong font-label text-label-md text-ink inline-flex items-center hover:bg-primary-soft focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Burgers</a>
+      <a href="#sides" class="min-h-[44px] px-md rounded-md bg-surface border border-border-strong font-label text-label-md text-ink inline-flex items-center hover:bg-primary-soft focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Sides</a>
+      <a href="#drinks" class="min-h-[44px] px-md rounded-md bg-surface border border-border-strong font-label text-label-md text-ink inline-flex items-center hover:bg-primary-soft focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Drinks</a>
+    </nav>
+
+    <!-- Menu sections: 3-column cards when 3+ dishes, 2-column otherwise -->
+    <main class="px-xl py-lg flex flex-col gap-xl">
+      <!-- Burgers (6 dishes, 3 per row) -->
+      <section id="burgers" aria-labelledby="heading-burgers" class="flex flex-col gap-md">
+        <h2 id="heading-burgers" class="font-headline text-headline-md text-ink">Burgers</h2>
+
+        <div class="grid grid-cols-3 gap-md">
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-danger-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 50C18 28 38 14 60 14C82 14 102 28 102 50H18Z" fill="#F6C177"></path>
+                <ellipse cx="44" cy="30" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="62" cy="24" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="78" cy="32" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <path d="M14 54C24 48 34 60 44 52C54 44 64 60 74 52C84 44 96 58 106 52V58H14V54Z" fill="#2E8B57"></path>
+                <path d="M16 58H104L90 72L72 62L58 74L42 62L26 70L16 58Z" fill="#F2B705"></path>
+                <rect x="16" y="66" width="88" height="14" rx="7" fill="#4A2511"></rect>
+                <rect x="18" y="82" width="84" height="12" rx="6" fill="#5E3018"></rect>
+                <path d="M20 96H100C100 106 90 110 80 110H40C30 110 20 106 20 96Z" fill="#E6A456"></path>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Double Stack Burger</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Two smashed beef patties, cheddar, house sauce.</p>
+              <p class="font-body text-body-sm text-ink">Contains gluten, milk, mustard</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£8.50</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-warning-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 52C18 30 38 16 60 16C82 16 102 30 102 52H18Z" fill="#F6C177"></path>
+                <ellipse cx="48" cy="30" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="70" cy="26" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <path d="M16 56H104L92 70L74 60L58 72L40 60L24 68L16 56Z" fill="#FAF6F0"></path>
+                <path d="M20 66C20 56 36 52 60 52C84 52 100 56 100 66V78C100 84 94 86 86 86H34C26 86 20 84 20 78V66Z" fill="#6D4C41"></path>
+                <path d="M16 86C26 80 38 90 50 84C62 78 74 90 86 84C96 78 102 84 104 86V92H16V86Z" fill="#2E8B57"></path>
+                <path d="M20 94H100C100 104 90 108 80 108H40C30 108 20 104 20 94Z" fill="#E6A456"></path>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Mushroom Melt</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Roasted flat mushroom, melted Swiss, thyme butter.</p>
+              <p class="font-body text-body-sm text-ink">Contains gluten, milk</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£7.50</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-danger-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 50C18 28 38 14 60 14C82 14 102 28 102 50H18Z" fill="#F6C177"></path>
+                <ellipse cx="44" cy="30" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="62" cy="24" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="78" cy="32" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <path d="M14 54C24 48 34 60 44 52C54 44 64 60 74 52C84 44 96 58 106 52V58H14V54Z" fill="#2E8B57"></path>
+                <path d="M16 58H104L90 72L72 62L58 74L42 62L26 70L16 58Z" fill="#F2B705"></path>
+                <rect x="16" y="66" width="88" height="14" rx="7" fill="#4A2511"></rect>
+                <rect x="18" y="82" width="84" height="12" rx="6" fill="#5E3018"></rect>
+                <path d="M20 96H100C100 106 90 110 80 110H40C30 110 20 106 20 96Z" fill="#E6A456"></path>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Smoky Barbecue Burger</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Smashed beef patty, smoked bacon, barbecue glaze.</p>
+              <p class="font-body text-body-sm text-ink">Contains gluten, milk, mustard</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£9.00</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-warning-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 52C18 30 38 16 60 16C82 16 102 30 102 52H18Z" fill="#F6C177"></path>
+                <ellipse cx="48" cy="30" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="70" cy="26" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <path d="M16 56H104L92 70L74 60L58 72L40 60L24 68L16 56Z" fill="#FAF6F0"></path>
+                <path d="M20 66C20 56 36 52 60 52C84 52 100 56 100 66V78C100 84 94 86 86 86H34C26 86 20 84 20 78V66Z" fill="#6D4C41"></path>
+                <path d="M16 86C26 80 38 90 50 84C62 78 74 90 86 84C96 78 102 84 104 86V92H16V86Z" fill="#2E8B57"></path>
+                <path d="M20 94H100C100 104 90 108 80 108H40C30 108 20 104 20 94Z" fill="#E6A456"></path>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Spicy Bean Burger</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Spiced black bean patty, pickled jalapeños, salsa.</p>
+              <p class="font-body text-body-sm text-ink">Contains gluten</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£7.50</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-danger-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 50C18 28 38 14 60 14C82 14 102 28 102 50H18Z" fill="#F6C177"></path>
+                <ellipse cx="44" cy="30" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="62" cy="24" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="78" cy="32" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <path d="M14 54C24 48 34 60 44 52C54 44 64 60 74 52C84 44 96 58 106 52V58H14V54Z" fill="#2E8B57"></path>
+                <path d="M16 58H104L90 72L72 62L58 74L42 62L26 70L16 58Z" fill="#F2B705"></path>
+                <rect x="16" y="66" width="88" height="14" rx="7" fill="#D99B4E"></rect>
+                <path d="M20 96H100C100 106 90 110 80 110H40C30 110 20 106 20 96Z" fill="#E6A456"></path>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Crispy Chicken Burger</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Buttermilk fried chicken thigh, slaw, brioche bun.</p>
+              <p class="font-body text-body-sm text-ink">Contains gluten, egg</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£8.00</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-danger-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 50C18 28 38 14 60 14C82 14 102 28 102 50H18Z" fill="#F6C177"></path>
+                <ellipse cx="44" cy="30" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="62" cy="24" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <ellipse cx="78" cy="32" rx="3.5" ry="2" fill="#FAF6F0"></ellipse>
+                <path d="M14 54C24 48 34 60 44 52C54 44 64 60 74 52C84 44 96 58 106 52V58H14V54Z" fill="#2E8B57"></path>
+                <path d="M16 58H104L90 72L72 62L58 74L42 62L26 70L16 58Z" fill="#F2B705"></path>
+                <rect x="16" y="66" width="88" height="16" rx="8" fill="#4A2511"></rect>
+                <path d="M20 96H100C100 106 90 110 80 110H40C30 110 20 106 20 96Z" fill="#E6A456"></path>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Classic Cheeseburger</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Single smashed beef patty, melted cheddar, pickles.</p>
+              <p class="font-body text-body-sm text-ink">Contains gluten, milk</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£7.00</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Sides (2 dishes, 2 per row) -->
+      <section id="sides" aria-labelledby="heading-sides" class="flex flex-col gap-md">
+        <h2 id="heading-sides" class="font-headline text-headline-md text-ink">Sides</h2>
+
+        <div class="grid grid-cols-2 gap-md">
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-warning-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="28" y="16" width="12" height="58" rx="4" transform="rotate(-10 28 16)" fill="#F2B705"></rect>
+                <rect x="46" y="12" width="12" height="62" rx="4" fill="#F6C177"></rect>
+                <rect x="64" y="16" width="12" height="58" rx="4" transform="rotate(8 64 16)" fill="#F2B705"></rect>
+                <rect x="80" y="24" width="12" height="50" rx="4" transform="rotate(14 80 24)" fill="#F6C177"></rect>
+                <path d="M24 54H96L86 106H34L24 54Z" fill="#B3261E"></path>
+                <ellipse cx="60" cy="80" rx="14" ry="8" fill="#FAF6F0"></ellipse>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Sea Salt Fries</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Skin-on fries tossed in flaky sea salt.</p>
+              <p class="font-body text-body-sm text-ink">No allergens declared</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£3.50</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Sold out card: fade only the drawing, keep all text dark, Sold out in bottom right -->
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-warning-soft p-sm flex items-center justify-center shrink-0 opacity-40" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="52" cy="52" r="24" stroke="#D99B4E" stroke-width="12"></circle>
+                <circle cx="72" cy="68" r="22" stroke="#C7883A" stroke-width="11"></circle>
+                <circle cx="52" cy="52" r="24" stroke="#F6C177" stroke-width="4" stroke-opacity="0.5"></circle>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Onion Rings</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Crisp battered sweet onion rings.</p>
+              <p class="font-body text-body-sm text-ink">Contains gluten</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£4.00</span>
+                <span class="min-h-[44px] px-md rounded-full bg-danger-soft text-danger font-label text-label-md inline-flex items-center shrink-0">Sold out</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Drinks -->
+      <section id="drinks" aria-labelledby="heading-drinks" class="flex flex-col gap-md">
+        <h2 id="heading-drinks" class="font-headline text-headline-md text-ink">Drinks</h2>
+
+        <div class="grid grid-cols-2 gap-md">
+          <article class="bg-surface border border-border rounded-lg p-md flex gap-md items-center shadow-sm">
+            <div class="w-32 h-32 rounded-md bg-primary-soft p-sm flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M68 20L76 8" stroke="#0A665A" stroke-width="5" stroke-linecap="round"></path>
+                <path d="M64 38L68 20" stroke="#0A665A" stroke-width="5" stroke-linecap="round"></path>
+                <circle cx="80" cy="40" r="14" fill="#F2B705"></circle>
+                <path d="M34 38H86L78 104H42L34 38Z" fill="#FFF7E6" stroke="#D9C6A5" stroke-width="3"></path>
+                <path d="M38 54H82L77 100H43L38 54Z" fill="#F2B705" fill-opacity="0.65"></path>
+                <rect x="46" y="62" width="12" height="12" rx="2" transform="rotate(12 46 62)" fill="#FFFFFF" fill-opacity="0.7"></rect>
+                <rect x="62" y="70" width="12" height="12" rx="2" transform="rotate(-10 62 70)" fill="#FFFFFF" fill-opacity="0.7"></rect>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title text-ink">Cloudy Lemonade</h3>
+              <p class="font-body text-body-sm text-ink-secondary">Pressed lemon, sparkling water, cane sugar.</p>
+              <p class="font-body text-body-sm text-ink">No allergens declared</p>
+              <div class="pt-xs flex items-center justify-between gap-sm">
+                <span class="font-label text-label-lg tabular-nums text-ink">£2.50</span>
+                <button type="button" class="min-h-[44px] px-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Add</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed bottom basket bar -->
+    <div class="fixed bottom-0 left-0 right-0 z-30 flex justify-center pointer-events-none">
+      <div class="w-full max-w-[1280px] px-xl pb-md pointer-events-auto">
+        <a href="#basket" class="w-full min-h-[56px] px-lg rounded-full bg-primary text-on-primary shadow-md flex items-center justify-between hover:bg-primary-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">
+          <span class="font-label text-label-lg">View basket · 4 items</span>
+          <span class="font-label text-label-lg tabular-nums">£26.50</span>
+        </a>
+      </div>
+    </div>
+
+  </div>
+
+
+</body></html>

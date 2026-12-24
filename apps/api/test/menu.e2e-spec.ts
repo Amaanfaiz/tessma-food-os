@@ -153,6 +153,19 @@ describe('menu catalogue: roles, brand boundaries and tenant isolation (e2e)', (
       await as(adminA).patch(`/v1/products/${id}`, { allergensConfirmed: true }).expect(400); // nothing to change
     });
 
+    it('a drawing can be chosen, changed and taken away; only known ones, and only by an admin', async () => {
+      const path = `/v1/brands/${a.brands[0].id}/products`;
+      const created = (await as(adminA).post(path, product({ name: 'Drawn Burger', picture: 'burger' })).expect(201)).body.data;
+      expect(created.picture).toBe('burger');
+      const url = `/v1/products/${created.id}`;
+      expect((await as(adminA).patch(url, { picture: 'wrap' }).expect(200)).body.data.picture).toBe('wrap');
+      expect((await as(adminA).patch(url, { pricePence: 900 }).expect(200)).body.data.picture).toBe('wrap');
+      expect(detailPaths(await as(adminA).patch(url, { picture: '../secret' }).expect(400))).toEqual(['picture']);
+      await as(kitchenA).patch(url, { picture: 'fries' }).expect(403);
+      expect((await as(adminA).patch(url, { picture: null }).expect(200)).body.data.picture).toBeNull();
+      expect((await as(adminA).post(path, product({ name: 'No Drawing' })).expect(201)).body.data.picture).toBeNull();
+    });
+
     it("AC-07: another tenant's product is 404 to read and to change, and it is unchanged", async () => {
       const rateId = rateB;
       const catB = (await as(adminB).post(`/v1/brands/${b.brands[0].id}/categories`, { name: 'Biryani' }).expect(201)).body.data.id;

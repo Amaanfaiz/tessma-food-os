@@ -92,6 +92,8 @@ model Brand {
   description  String   @default("") @db.VarChar(500)
   /// Brand colour for storefronts, "#RRGGBB".
   primaryColor String   @default("#0a665a") @map("primary_color") @db.Char(7)
+  /// Null: the brand is shown without a drawing.
+  picture      FoodPicture?
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -281,6 +283,32 @@ model CategoryStation {
 // ---------- Menu: category → product, modifier groups ----------
 
 /// The 14 allergens UK food law requires businesses to declare.
+/// The drawings in the web app (ADR 0027). One is shared by dishes of the same kind.
+enum FoodPicture {
+  burger
+  fries
+  onion_rings
+  chicken_wings
+  fried_chicken
+  wrap
+  curry
+  biryani
+  rice_bowl
+  naan
+  pizza
+  garlic_bread
+  noodles
+  dumplings
+  spring_rolls
+  side_pot
+  waffle
+  brownie
+  milkshake
+  cold_drink
+
+  @@map("food_picture")
+}
+
 enum Allergen {
   celery
   cereals_gluten
@@ -347,6 +375,8 @@ model Product {
   taxRateId   String     @map("tax_rate_id") @db.Uuid
   /// The allergens the business has confirmed. An empty list means "none", never "unknown".
   allergens   Allergen[]
+  /// Null: the dish is shown without a drawing.
+  picture     FoodPicture?
   isAvailable Boolean    @default(true) @map("is_available")
   sortOrder   Int        @default(0) @map("sort_order")
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)

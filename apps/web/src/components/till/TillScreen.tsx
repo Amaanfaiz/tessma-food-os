@@ -279,6 +279,7 @@ function NewOrder({ locationId, menus, onSent, onStartNew }: { locationId: strin
           brand={choosing.brand}
           product={choosing.product}
           noteHint={NOTE_HINT}
+          showPicture={false}
           onClose={() => setChoosing(null)}
           onAdd={(selections, quantity, note) => {
             add(choosing.brand, choosing.product, selections, quantity, note);

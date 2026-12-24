@@ -1,7 +1,7 @@
 import type { Message } from "./messages";
 
 /** Shapes the public storefront API returns (no internal fields). Safe for client components. */
-export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string };
+export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string; /** A drawing (lib/pictures). */ picture: string | null };
 export type StorefrontLocation = {
   slug: string;
   name: string;
@@ -29,6 +29,7 @@ export type StorefrontProduct = {
   description: string;
   pricePence: number;
   allergens: string[];
+  picture: string | null;
   isAvailable: boolean;
   optionGroups: StorefrontOptionGroup[];
 };

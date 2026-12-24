@@ -6,6 +6,8 @@ import { BrandSwitcher } from "@/components/storefront/BrandSwitcher";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { BrandTheme } from "@/components/ui/BrandTheme";
+import { cx } from "@/components/ui/cx";
+import { PictureSpot } from "@/components/ui/FoodPicture";
 import { LoadingState } from "@/components/ui/states";
 import { getStorefrontLocation, getStorefrontMenu } from "@/lib/storefront";
 
@@ -32,9 +34,12 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
       </div>
 
       <BrandTheme color={brand.primaryColor} className="flex flex-col gap-6">
-        <header className="rounded-lg bg-accent p-6 text-on-accent shadow-card">
-          <h1 className="text-3xl font-bold">{brand.name}</h1>
-          {brand.description && <p className="mt-1 text-pretty">{brand.description}</p>}
+        <header className="flex items-center justify-between gap-4 rounded-lg bg-accent px-5 py-4 text-on-accent shadow-card sm:px-8 sm:py-6">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold wrap-anywhere sm:text-5xl">{brand.name}</h1>
+            {brand.description && <p className="mt-1 text-pretty sm:text-lg">{brand.description}</p>}
+          </div>
+          <PictureSpot picture={brand.picture} className="size-20 sm:size-32" />
         </header>
 
         {categories.length === 0 ? (
@@ -44,10 +49,11 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
         ) : (
           <>
             {categories.length > 1 && (
-              <nav aria-label="Menu sections">
-                <ul className="flex flex-wrap gap-2">
+              <nav aria-label="Menu sections" className="sticky top-0 z-10 -mx-4 -my-3 border-b border-border bg-canvas/95 backdrop-blur">
+                {/* One row that scrolls sideways, so it never covers the menu. */}
+                <ul className="flex gap-2 overflow-x-auto px-4 py-3">
                   {categories.map((c) => (
-                    <li key={c.id}>
+                    <li key={c.id} className="shrink-0">
                       <a
                         href={`#category-${c.id}`}
                         className="inline-flex min-h-11 items-center rounded-full border border-border-strong bg-surface px-4 font-semibold text-ink hover:bg-primary-50"
@@ -60,11 +66,11 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
               </nav>
             )}
             {categories.map((c) => (
-              <section key={c.id} id={`category-${c.id}`} aria-labelledby={`category-${c.id}-title`} className="flex scroll-mt-4 flex-col gap-4">
+              <section key={c.id} id={`category-${c.id}`} aria-labelledby={`category-${c.id}-title`} className="flex scroll-mt-24 flex-col gap-4">
                 <h2 id={`category-${c.id}-title`} className="text-2xl font-bold text-ink">
                   {c.name}
                 </h2>
-                <ul className="grid gap-4 sm:grid-cols-2">
+                <ul className={cx("grid gap-3 sm:gap-4 md:grid-cols-2", c.products.length > 2 && "xl:grid-cols-3")}>
                   {c.products.map((p) => (
                     <li key={p.id}>
                       <ProductCard product={p} brand={brand} locationSlug={location.slug} />

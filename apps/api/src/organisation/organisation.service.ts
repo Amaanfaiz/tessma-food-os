@@ -3,6 +3,7 @@ import type { AuthContext } from '../auth/auth.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ApiError, withWriteErrors } from '../common/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import type { FoodPicture } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateBrand, CreateLocation, UpdateBrand, UpdateLocation } from './organisation.schemas.js';
 
@@ -18,6 +19,7 @@ export interface BrandDto {
   name: string;
   description: string;
   primaryColor: string;
+  picture: FoodPicture | null;
   isActive: boolean;
 }
 
@@ -41,6 +43,7 @@ const brandSelect = {
   name: true,
   description: true,
   primaryColor: true,
+  picture: true,
   isActive: true,
 } as const;
 

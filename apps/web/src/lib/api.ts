@@ -20,6 +20,7 @@ export type Brand = {
   name: string;
   description: string;
   primaryColor: string;
+  picture: string | null;
   isActive: boolean;
 };
 export type Location = {
@@ -62,6 +63,7 @@ export type Product = {
   taxRateId: string;
   vatRateBps: number;
   allergens: string[];
+  picture: string | null;
   isAvailable: boolean;
   sortOrder: number;
   modifierGroupIds: string[];
