@@ -17,7 +17,10 @@ import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 /** "Paid in cash", "Refunded (simulated)", "Not paid yet" */
 function paymentText({ paymentStatus, paymentMethod, cancellation, openTable }: OrderDetail): string {
-  if (paymentStatus === "pending" && paymentMethod === null) return cancellation || !openTable ? (cancellation ? "Never paid" : "Not paid yet") : "On the table’s bill";
+  if (paymentStatus === "pending" && paymentMethod === null) {
+    if (cancellation) return "Never paid";
+    return openTable ? "On the table’s bill" : "Not paid yet";
+  }
   if (paymentStatus !== "succeeded") return paymentStatus === null ? "None" : { pending: "Not finished", failed: "Declined" }[paymentStatus];
   return `${cancellation?.refunded ? "Refunded" : "Paid"} ${{ online: "(simulated)", cash: "in cash", card: "on the card machine" }[paymentMethod ?? "online"]}`;
 }
