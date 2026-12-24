@@ -5,7 +5,8 @@ The design rules are in [DESIGN.md](DESIGN.md), in
 [Google's format](https://github.com/google-labs-code/design.md).
 
 **Status, 23 December 2026:** Look A is chosen. Customer screens 1 to 7 and the sign-in screens 16 to 18
-(direction 1, "Deep Teal") are approved and saved in [export](export/). The other loyalty and staff screens are still to do.
+(direction 1, "Deep Teal") are approved and saved in [export](export/). The other loyalty and staff screens are
+still to do. Next: the menu pages with drawn food, 19 to 23.
 
 ## Before you start
 
@@ -248,6 +249,80 @@ The other half: heading "Staff sign-in", fields Email and Password with a "Show"
 Don't add "Remember me", "Forgot password" or social sign-in.
 ```
 
+## Menu pages with drawn food
+
+A richer version of screens 1 to 4, in the same project and the same Look A. Run 19 first, pick one
+direction, then run 20 to 23 one at a time. All the food is drawn, like the sign-in pages, so no photos
+are bought or licensed. One drawing is shared by dishes of the same kind, so a new dish never needs a new picture.
+
+### 19. Brand menu: choose the direction
+
+```text
+Using the same design system and the same flat illustrated food style as our sign-in page, redesign the menu page of our food ordering website. Show it on a phone 390 px wide and on a desktop 1280 px wide. It must feel appetising, polished and premium, not like a plain list.
+
+From top to bottom:
+- A link back to "Sample Street Kitchen"
+- Links for the three brands at this kitchen, each in its own colour: Patty Parade (red), Cluck Harbour (yellow, with dark text) and Slow Pot Club (blue). Patty Parade is the current one, marked with a tick as well as a ring.
+- A wide banner in Patty Parade's red: the name, "Smashed, stacked and served hot", and a drawn burger and fries on one side. Text never sits on top of the drawing.
+- Buttons that jump to the sections: Burgers, Sides, Drinks. They stay at the top while scrolling.
+- Dish cards under a heading for each section. Every card has a drawn picture of that kind of food on a soft tint, the name, a one-line description, allergens in words, the price and an "Add" button:
+  Burgers: Double Stack Burger £8.50, contains gluten, milk, mustard. Mushroom Melt £7.50, contains gluten, milk.
+  Sides: Sea Salt Fries £3.50, no allergens declared. Onion Rings £4.00, contains gluten, sold out: a quieter card with the words "Sold out" and no Add button.
+  Drinks: Cloudy Lemonade £2.50, no allergens declared.
+- A bar fixed to the bottom: "View basket · 4 items" and "£26.50".
+
+Phone: one card per row, with the drawing small and to the side, so at least three dishes fit on the screen. Desktop: two or three cards per row.
+Drawings only, no photographs. Don't add ratings, reviews, calories, "popular" labels, search, favourites, offers or delivery times.
+Give me three clearly different directions for this same page. Keep the content, readable text and 44 px touch targets in all three.
+```
+
+### 20. Choose a kitchen
+
+```text
+Using the direction I picked, design the first page: choose a kitchen. Phone 390 px and desktop 1280 px.
+At the top, a welcoming teal banner with drawn food from all the brands on one side, the heading "Tessma Demo Foods" and the text "Choose a kitchen to see what it's cooking."
+Then two kitchen cards, each one large link with a simple drawing of a kitchen shopfront, the name, the address, and its brands as small coloured labels with their names:
+"Sample Street Kitchen, 1 Sample Street, Testford": Patty Parade, Cluck Harbour, Slow Pot Club
+"Mill Lane Kitchen, 2 Mill Lane, Testford": Patty Parade, Slow Pot Club
+Below them, a quieter card: "Catering for an event", "Weddings, office lunches and parties. Tell us what you're planning."
+Also show the empty version: "No kitchens are open for orders right now. Please check back later."
+Don't add a map, distances, ratings, opening times or a search box.
+```
+
+### 21. Choose a brand
+
+```text
+Using the same direction, design the page for one kitchen. Phone 390 px and desktop 1280 px.
+A link back to "All kitchens", the heading "Sample Street Kitchen" and "1 Sample Street, Testford". One line: "Dishes from every brand can go in one basket."
+Three large brand cards, the stars of the page. Same layout, each in its own colour with its own drawn food:
+Patty Parade, red, a burger: "Smashed, stacked and served hot"
+Cluck Harbour, yellow with dark text, fried chicken: "Crispy chicken, big flavour"
+Slow Pot Club, blue, a steaming stew bowl: "Slow-cooked stews and rice"
+Then a smaller card, "Do we deliver to you?", with the field "Your postcode" and the button "Check postcode". Also show it after an answer: "Yes, we deliver to you", "Delivery is £2.49, for orders of £12.00 or more."
+A bar fixed to the bottom: "View basket · 4 items" and "£26.50".
+Also show how the page looks with four brands, so the cards never leave an awkward gap.
+```
+
+### 22. Choose options for a dish
+
+```text
+Using the same direction, design the window that opens after pressing "Add" on Double Stack Burger. Phone 390 px: a sheet from the bottom, over the dimmed menu. Desktop 1280 px: a centred window.
+At the top: the drawn burger on a soft red tint, a close button, the brand name Patty Parade, the dish name, "Two smashed patties, cheese and pickles", and the allergens in words: gluten, milk, mustard. Keep the drawing short, so the first choices show without scrolling.
+"Choose a size (Required: pick 1)": Regular, selected, and Large +£2.00.
+"Extras (Optional: up to 3)": Extra cheese +£1.00, Pickles, Crispy onions +£0.50.
+A field "Note for the kitchen (optional)" with the hint "For example: no onions, less spicy. Tell us about allergies at the checkout."
+Fixed at the bottom: a quantity control with minus and plus, and a button in the brand's colour, "Add 1 · £8.50".
+Also show the version where the size is missing, with "Choose a size" in words under that group.
+```
+
+### 23. The set of food drawings
+
+```text
+Using exactly the same illustration style as the pages above, draw a set of 12 food pictures on one sheet, in a grid of 4 by 3. Each is one item, centred, the same size and seen from the same angle, on a plain background, with no text, logos, faces or hands:
+burger, fries, onion rings, fried chicken pieces, chicken wrap, stew bowl, rice bowl, pizza, noodles, dumplings, waffle dessert, cold drink.
+Flat shapes, few colours, no gradients and no fine detail, so each one is still clear at 72 px and can be redrawn as a simple SVG.
+```
+
 ## Checklist for every screen
 
 - [ ] Text is easy to read on its background, and also on the yellow brand
@@ -264,6 +339,7 @@ Approving these screens also approves this extra work.
 | In the design | What is missing today |
 |---|---|
 | Food photos (1) | Dishes have no photo field, and there's nowhere to store pictures. The version without a photo works today |
+| Food drawings (19 to 23) | The app has no way to say which drawing a dish or brand uses. It needs a small setting for that, but no photo storage |
 | Numbers and next collections (13) | The overview only counts active brands and locations |
 | All loyalty screens (8, 9, 10, 15) | Nothing exists yet: no customer accounts, consent, points or discounts at checkout |
 | Codes by text message (8) | Needs a paid SMS service, so needs approval. Until then the code would be simulated |
