@@ -6,7 +6,8 @@ import { basketSchema, shortText } from '../storefront/storefront.schemas.js';
 
 const payNow = z.enum(TILL_METHODS, 'Choose cash or card.');
 
-const common = {
+/** What every order taken by staff has. */
+export const tillLines = {
   /** Made once per order by the till; a retry sends the same one. */
   idempotencyKey: z.uuid('Must be a UUID.'),
   lines: basketSchema.shape.lines.min(1, 'Add a dish first.'),
@@ -21,13 +22,15 @@ const optionalName = shortText(80).optional();
 export const tillOrderSchema = z.discriminatedUnion(
   'kind',
   [
-    z.strictObject({ ...common, kind: z.literal('eat_in'), table: shortText(10).pipe(z.string().min(1, 'Enter the table number.')), name: optionalName, payment: payNow }),
-    z.strictObject({ ...common, kind: z.literal('takeaway'), name: optionalName, payment: payNow }),
-    z.strictObject({ ...common, kind: z.literal('phone'), name: shortText(80).pipe(z.string().min(1, 'Enter the customer’s name.')), phone: ukPhone, payment: z.enum([...TILL_METHODS, 'later'], 'Choose how it is paid.') }),
+    z.strictObject({ ...tillLines, kind: z.literal('eat_in'), table: shortText(10).pipe(z.string().min(1, 'Enter the table number.')), name: optionalName, payment: payNow }),
+    z.strictObject({ ...tillLines, kind: z.literal('takeaway'), name: optionalName, payment: payNow }),
+    z.strictObject({ ...tillLines, kind: z.literal('phone'), name: shortText(80).pipe(z.string().min(1, 'Enter the customer’s name.')), phone: ukPhone, payment: z.enum([...TILL_METHODS, 'later'], 'Choose how it is paid.') }),
   ],
   'Choose eat in, takeaway or phone.',
 );
 export type TillOrder = z.infer<typeof tillOrderSchema>;
+/** One round for guests who pay at the end (ADR 0028). Made by the tables' own route, never sent to the till's. */
+export type TableOrder = z.infer<z.ZodObject<typeof tillLines>> & { kind: 'table'; tableId: string; billId: string | null; payment: 'later' };
 
 export interface TillMenu {
   location: { id: string; name: string };

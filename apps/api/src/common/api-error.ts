@@ -13,6 +13,7 @@ export type ErrorCode =
   | 'conflict'
   | 'basket_changed'
   | 'already_ordered'
+  | 'table_changed'
   | 'slot_unavailable'
   | 'delivery_unavailable'
   | 'allergies_unread'

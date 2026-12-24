@@ -6,13 +6,14 @@ import type { Area, AuditPage, ListAudit } from './audit.schemas.js';
 
 const startsWith = (...prefixes: string[]): Prisma.AuditEventWhereInput => ({ OR: prefixes.map((p) => ({ action: { startsWith: p } })) });
 const SIGN_INS: Prisma.AuditEventWhereInput = { action: { in: ['auth.sign_in', 'auth.sign_out'] } };
-const ORDERS = startsWith('order.');
+/** Paying a table is daily work, like the orders on its bill. */
+const ORDERS = startsWith('order.', 'table.paid', 'table.freed');
 
 const IN_AREA: Record<Area, Prisma.AuditEventWhereInput> = {
   all: {},
   changes: { NOT: [ORDERS, SIGN_INS] },
   menu: startsWith('brand.', 'category.', 'product.', 'modifier', 'tax_rate.'),
-  locations: startsWith('location.', 'station.'),
+  locations: startsWith('location.', 'station.', 'table.created', 'table.updated'),
   team: startsWith('staff.', 'auth.password'),
   discounts: startsWith('discount.', 'loyalty.'),
   customers: startsWith('catering_', 'feedback.', 'customer.'),
@@ -62,6 +63,7 @@ export class AuditLogService {
       location: (where) => this.prisma.location.findMany({ where, select }),
       catering_item: (where) => this.prisma.cateringItem.findMany({ where, select }),
       station: (where) => this.prisma.station.findMany({ where, select }),
+      dining_table: async (where) => (await this.prisma.diningTable.findMany({ where, select: { id: true, label: true } })).map((t) => ({ id: t.id, name: t.label })),
       staff_user: (where) => this.prisma.staffUser.findMany({ where, select }),
       discount: async (where) => (await this.prisma.discount.findMany({ where, select: { id: true, code: true } })).map((d) => ({ id: d.id, name: d.code })),
       order_feedback: async (where) =>
