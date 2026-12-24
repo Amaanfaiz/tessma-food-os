@@ -24,7 +24,7 @@ describe("staff navigation", () => {
     const admin = ADMIN_GROUPS.flatMap((g) => g.links.map((l) => l.href));
     expect(new Set(admin).size).toBe(admin.length);
     render(<RowNav links={ROW_LINKS.kitchen} />);
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Orders", "Kitchen", "Till", "Brands", "Locations"]);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Orders", "Kitchen", "Till", "Tables", "Brands", "Locations"]);
     expect(ROW_LINKS.driver.map((l) => l.label)).toEqual(["Deliveries"]);
   });
 

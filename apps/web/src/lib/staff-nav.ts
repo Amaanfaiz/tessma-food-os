@@ -9,6 +9,7 @@ const DAILY = [
   { href: "/staff/orders", label: "Orders" },
   { href: "/staff/kitchen", label: "Kitchen" },
   { href: "/staff/till", label: "Till" },
+  { href: "/staff/tables", label: "Tables" },
 ];
 const KITCHENS = [
   { href: "/staff/brands", label: "Brands" },

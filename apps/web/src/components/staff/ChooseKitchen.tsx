@@ -7,7 +7,7 @@ import { staffGet, unwrap } from "@/lib/session";
 import { PageHeader } from "./PageHeader";
 
 /** Which kitchen to open a screen for. With only one there is nothing to choose. */
-export async function ChooseKitchen({ screen }: { screen: "kitchen" | "till" }) {
+export async function ChooseKitchen({ screen }: { screen: "kitchen" | "till" | "tables" }) {
   const kitchens = unwrap(await staffGet<Location[]>("/v1/locations")).filter((l) => l.isActive);
   if (kitchens.length === 1) redirect(`/staff/${screen}/${kitchens[0].id}`);
   return (

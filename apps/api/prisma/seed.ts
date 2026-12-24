@@ -152,6 +152,11 @@ async function main() {
       ],
     });
   }
+  // Made-up tables (ADR 0028). Only while there are none, so an admin's own are kept.
+  if ((await prisma.diningTable.count({ where: { tenantId, locationId } })) === 0) {
+    const seats = [2, 2, 4, 4, 4, 6, 6, 8];
+    await prisma.diningTable.createMany({ data: seats.map((n, i) => ({ tenantId, locationId, label: String(i + 1), seats: n })) });
+  }
   // Demo loyalty rules (ADR 0016). An admin's own changes are kept.
   await prisma.loyaltySettings.upsert({ where: { tenantId }, create: { tenantId, ...SUGGESTED, isActive: true }, update: {} });
 

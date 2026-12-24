@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CancelOrder } from "@/components/staff/CancelOrder";
@@ -15,8 +16,8 @@ import type { StaffMessage } from "@/lib/messages";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 /** "Paid in cash", "Refunded (simulated)", "Not paid yet" */
-function paymentText({ paymentStatus, paymentMethod, cancellation, unpaid }: OrderDetail): string {
-  if (unpaid) return cancellation ? "Never paid" : "Not paid yet";
+function paymentText({ paymentStatus, paymentMethod, cancellation, openTable }: OrderDetail): string {
+  if (paymentStatus === "pending" && paymentMethod === null) return cancellation || !openTable ? (cancellation ? "Never paid" : "Not paid yet") : "On the table’s bill";
   if (paymentStatus !== "succeeded") return paymentStatus === null ? "None" : { pending: "Not finished", failed: "Declined" }[paymentStatus];
   return `${cancellation?.refunded ? "Refunded" : "Paid"} ${{ online: "(simulated)", cash: "in cash", card: "on the card machine" }[paymentMethod ?? "online"]}`;
 }
@@ -142,6 +143,14 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
           Includes VAT of <Price pence={order.vatPence} />.
         </p>
       </section>
+      {order.openTable && !order.cancellation && (
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-ink">The guests at table {order.tableLabel} haven’t paid yet.</p>
+          <Link href={`/staff/tables/${order.openTable.locationId}/${order.openTable.tableId}`} className="inline-flex min-h-11 items-center font-semibold text-primary-700 underline">
+            Open the table
+          </Link>
+        </Card>
+      )}
       {order.unpaid && canCancel(order.status) && <TakePayment key={`pay-${order.id}`} id={order.id} totalPence={order.totalPence} />}
       <CancelOrder
         key={order.id}

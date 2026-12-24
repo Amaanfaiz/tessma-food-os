@@ -6,6 +6,7 @@ import { LocationBrandsForm, LocationForm } from "@/components/staff/LocationFor
 import { PageHeader } from "@/components/staff/PageHeader";
 import { SpecialDaysForm, specialHours } from "@/components/staff/SpecialDaysForm";
 import { StationsForm } from "@/components/staff/StationsForm";
+import { TablesForm } from "@/components/staff/TablesForm";
 import { Badge } from "@/components/ui/Badge";
 import { LoadingState } from "@/components/ui/states";
 import type { Brand, CollectionSettings, Location, SpecialDay } from "@/lib/api";
@@ -13,6 +14,7 @@ import { calendarDay } from "@/lib/collection-text";
 import { termsText, type DeliverySettings } from "@/lib/delivery";
 import type { StationSetup } from "@/lib/order-types";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import type { Floor } from "@/lib/tables";
 import { WEEKDAYS } from "@/lib/weekdays";
 
 export default function LocationPage({ params }: PageProps<"/staff/locations/[locationId]">) {
@@ -26,13 +28,14 @@ export default function LocationPage({ params }: PageProps<"/staff/locations/[lo
 async function LocationDetail({ params }: { params: Promise<{ locationId: string }> }) {
   const { locationId } = await params;
   const { me } = await requireStaff();
-  const [result, brands, collection, stations, special, deliveryResult] = await Promise.all([
+  const [result, brands, collection, stations, special, deliveryResult, floor] = await Promise.all([
     staffGet<Location>(`/v1/locations/${encodeURIComponent(locationId)}`),
     staffGet<Brand[]>("/v1/brands"),
     staffGet<CollectionSettings>(`/v1/locations/${encodeURIComponent(locationId)}/collection-settings`),
     staffGet<StationSetup>(`/v1/locations/${encodeURIComponent(locationId)}/stations`),
     staffGet<SpecialDay[]>(`/v1/locations/${encodeURIComponent(locationId)}/special-days`),
     staffGet<DeliverySettings>(`/v1/locations/${encodeURIComponent(locationId)}/delivery`),
+    staffGet<Floor>(`/v1/locations/${encodeURIComponent(locationId)}/tables`),
   ]);
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const location = unwrap(result);
@@ -41,6 +44,7 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
   const setup = unwrap(stations);
   const specialDays = unwrap(special);
   const delivery = unwrap(deliveryResult);
+  const { tables } = unwrap(floor);
   const isAdmin = me.user.role === "admin";
   return (
     <>
@@ -84,6 +88,12 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
               Kitchen stations
             </h2>
             <StationsForm locationId={location.id} setup={setup} />
+          </section>
+          <section id="tables" aria-labelledby="tables-heading" className="flex scroll-mt-4 flex-col gap-4 lg:order-last">
+            <h2 id="tables-heading" className="text-xl font-bold text-ink">
+              Tables
+            </h2>
+            <TablesForm locationId={location.id} tables={tables} />
           </section>
         </div>
       ) : (

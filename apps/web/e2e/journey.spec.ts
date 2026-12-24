@@ -1143,3 +1143,79 @@ test("an admin quotes for catering, and the customer declines one and accepts th
 
   expect([...customerProblems, ...adminProblems]).toEqual([]);
 });
+
+test("a waiter looks after a table: two orders, food before payment, one bill at the end", async ({ browser }) => {
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const { page: waiter, problems: waiterProblems } = await openWindow(browser);
+  const button = (name: string | RegExp) => waiter.getByRole("button", { name }).filter({ visible: true });
+  const ticket = (reference: string) => waiter.getByRole("article", { name: `Order ${reference}` });
+  const table = waiter.getByRole("link", { name: /^Table Window/ });
+  const sent = async () => (await text(waiter, /^Sent to the kitchen: /).innerText()).match(/[0-9A-F]{6}/)![0];
+
+  await test.step("an admin adds a table", async () => {
+    await admin.goto("/staff/locations");
+    await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+    await admin.getByRole("link", { name: "Locations", exact: true }).click();
+    await admin.getByRole("link", { name: /Altrincham/ }).filter({ visible: true }).click();
+    await field(admin, "New table").fill("Window");
+    await field(admin, "Seats").fill("none");
+    await admin.getByRole("button", { name: "Add table" }).click();
+    await expect(text(admin, "Enter the number of seats.")).toBeVisible();
+    await field(admin, "Seats").fill("3");
+    await admin.getByRole("button", { name: "Add table" }).click();
+    await expect(field(admin, "Name of table Window")).toHaveValue("Window");
+  });
+
+  await test.step("on a phone, the waiter sends the first dishes for a free table", async () => {
+    await waiter.setViewportSize({ width: 390, height: 844 });
+    await waiter.goto("/staff/tables");
+    await signIn(waiter, "kitchen@tessma.example.test", password("BROWSER_TEST_KITCHEN_PASSWORD"));
+    await waiter.getByRole("link", { name: "Tables", exact: true }).click();
+    await expect(table).toContainText("Free · 3 seats");
+    await table.click();
+    await button("BIRYANISM").click();
+    await button(/^Cucumber Raita/).click();
+    await waiter.getByRole("link", { name: "Check and send · 1 · £2.50" }).click();
+    await waiter.getByLabel("Someone has a food allergy").filter({ visible: true }).check();
+    await field(waiter, "What are they allergic to?").fill("peanuts");
+    await button("Send to the kitchen").click();
+    await expect(waiter.getByRole("heading", { name: "Ordered so far" })).toBeVisible();
+  });
+  const first = await sent();
+
+  await test.step("the kitchen reads the allergy and cooks; the waiter serves", async () => {
+    await waiter.getByRole("link", { name: "Kitchen", exact: true }).click();
+    await expect(ticket(first)).toContainText("Table Window");
+    await expect(ticket(first)).toContainText("peanuts");
+    await ticket(first).getByRole("button", { name: /^Accept/ }).click();
+    await ticket(first).getByRole("button", { name: /^Allergy read, accept/ }).click();
+    await ticket(first).getByRole("button", { name: /^Ready/ }).click();
+    await waiter.getByRole("link", { name: "Tables", exact: true }).click();
+    await expect(table).toContainText("Ready to serve");
+    await table.click();
+    await button(`Served ${first}`).click();
+    await expect(text(waiter, "Served").first()).toBeVisible();
+  });
+
+  await test.step("more dishes go on the same bill, with the allergy filled in", async () => {
+    await button("Add dishes").click();
+    await expect(field(waiter, "What are they allergic to?")).toHaveValue("peanuts");
+    await button("BIRYANISM").click();
+    await button(/^Cucumber Raita/).click();
+    await button("Send to the kitchen").click();
+    await expect(button("Paid £5.00")).toBeVisible();
+    await expect(text(waiter, "One order hasn’t been served yet.")).toBeVisible();
+  });
+
+  await test.step("the guests pay once and the table is free", async () => {
+    await button("£10.00").click();
+    await expect(text(waiter, "Change: £5.00")).toBeVisible();
+    await button("Paid £5.00").click();
+    await expect(waiter.getByRole("heading", { name: "Table Window is free" })).toBeVisible();
+    await waiter.getByRole("link", { name: "All tables" }).filter({ visible: true }).last().click();
+    await expect(table).toContainText("Free · 3 seats");
+    await table.click();
+    await expect(button("BIRYANISM")).toBeVisible(); // ready for the next guests, not still saying "is free"
+  });
+  expect([...adminProblems, ...waiterProblems]).toEqual([]);
+});
