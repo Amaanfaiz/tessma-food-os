@@ -474,11 +474,16 @@ test("a customer makes an account at checkout and finds the order there", async 
     await customer.getByRole("link", { name: /View basket/ }).click();
     await customer.getByRole("link", { name: "Go to checkout" }).click();
     await customer.getByRole("link", { name: "Sign in", exact: true }).filter({ visible: true }).click();
-    await expect(customer.getByRole("heading", { name: "Sign in" })).toBeVisible();
-    await customer.getByRole("link", { name: "Create an account" }).click();
+    await expect(customer.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await customer.getByRole("link", { name: "Carry on as a guest" }).filter({ visible: true }).click();
+    await expect(customer.getByRole("heading", { name: "Checkout" })).toBeVisible();
+    await customer.getByRole("link", { name: "Sign in", exact: true }).filter({ visible: true }).click();
+    await customer.getByRole("link", { name: "Create an account" }).filter({ visible: true }).click();
     await field(customer, "Name").fill("Sam Example");
     await field(customer, "Email").fill(email);
     await field(customer, "Password").fill("too short");
+    await customer.getByRole("button", { name: "Show password" }).filter({ visible: true }).click();
+    await expect(field(customer, "Password")).toHaveAttribute("type", "text");
     await customer.getByRole("button", { name: "Create account" }).click();
     await expect(text(customer, "Use at least 12 characters.")).toBeVisible();
     await expect(field(customer, "Email")).toHaveValue(email);
@@ -515,9 +520,9 @@ test("a customer makes an account at checkout and finds the order there", async 
     await customer.goto("/account");
     await expect(field(customer, "Month")).toHaveValue("6");
     await customer.getByRole("button", { name: "Sign out" }).click();
-    await expect(customer.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(customer.getByRole("heading", { name: "Welcome back" })).toBeVisible();
     await customer.goto("/account");
-    await expect(customer.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(customer.getByRole("heading", { name: "Welcome back" })).toBeVisible();
     await expect(customer.getByText(reference)).toHaveCount(0);
   });
 

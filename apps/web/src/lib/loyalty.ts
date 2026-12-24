@@ -1,4 +1,5 @@
 import { formatPence, parsePounds, penceToInput } from "./money";
+import type { Point } from "@/components/ui/SplitPage";
 import type { CustomerOrder, OfferKind, PricedBasket } from "./storefront-types";
 
 /** The rules an admin sets. 0 percent = that offer is off. */
@@ -11,6 +12,12 @@ export type LoyaltyRules = {
   birthdayDaysAround: number;
   nthOrder: number;
   nthOrderPercent: number;
+};
+/** What joining brings, for people without an account yet. null = no such offer. */
+export type Perks = {
+  pointsPerPound: number;
+  birthdayPercent: number | null;
+  nthOrder: { every: number; percent: number } | null;
 };
 /** A customer's own rewards. */
 export type RewardsView = {
@@ -31,6 +38,16 @@ export const ordinal = (n: number) => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 };
+
+/** Up to three reasons for an account. Rewards are only promised while they are switched on. */
+export function accountPoints(perks: Perks | null, page: "sign-in" | "sign-up"): Point[] {
+  const points: Point[] = [];
+  if (perks) points.push({ icon: "star", text: "Earn points on every order" });
+  if (perks?.birthdayPercent && page === "sign-up") points.push({ icon: "cake", text: "A birthday treat every year" });
+  if (perks?.nthOrder && page === "sign-up") points.push({ icon: "gift", text: `Something extra on every ${ordinal(perks.nthOrder.every)} order` });
+  points.push({ icon: "bolt", text: "Check out faster" }, { icon: "receipt", text: "See your past orders" });
+  return points.slice(0, 3);
+}
 
 type Taken = { label: string; amountPence: number };
 

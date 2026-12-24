@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { signInAction } from "@/app/staff/actions";
 import { Button } from "@/components/ui/Button";
 import { FormAlert } from "@/components/ui/FormAlert";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { TextField } from "@/components/ui/TextField";
 import { initialFormState } from "@/lib/forms";
 
@@ -21,10 +22,9 @@ export function SignInForm() {
         defaultValue={state.values?.email}
         error={state.fieldErrors?.email}
       />
-      <TextField
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="current-password"
         required
         error={state.fieldErrors?.password}

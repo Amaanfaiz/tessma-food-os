@@ -55,6 +55,8 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 |---|---|
 | `Button` | Variants: primary, accent (brand), secondary, ghost, danger. 44/48 px. `loading` blocks repeat presses (checkout). `buttonClass()` gives links the same look |
 | `ChoiceRow` | A radio button or checkbox whose whole row can be pressed. Teal when chosen, for every brand |
+| `SplitPage` | For getting in: a teal panel with a drawing from `public/pictures`, and one card with the form. A strip on top on phones |
+| `PasswordField` | A password with a Show button. Hidden again after a failed try |
 | `Icon` | Small line icons drawn in code; always decorative |
 | `Badge` | Tones: neutral, success, warning, danger, info, accent |
 | `Card` | Surface with border and soft shadow |
@@ -111,5 +113,5 @@ and code stay in step. Real brand logos, photos and menus need the manager's app
 ## Google Stitch
 
 The redesign starts from [the Stitch brief](stitch/screen-prompts.md): the rules Stitch must follow
-([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. Customer screens 1 to 7 are approved and
-built; loyalty and staff screens are not designed yet. This page stays the source of truth for the code.
+([DESIGN.md](stitch/DESIGN.md)) and one prompt per screen. Customer screens 1 to 7 and the
+sign-in screens 16 to 18 are approved and built; the other loyalty and staff screens are not designed yet. This page stays the source of truth for the code.

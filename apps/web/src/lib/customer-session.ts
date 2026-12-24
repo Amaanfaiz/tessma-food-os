@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { apiRequest, type ApiResult } from "./api";
 import { CUSTOMER_SIGN_IN_PATH, type Customer, type CustomerSession, type OfferWording } from "./customer";
+import type { Perks } from "./loyalty";
 import { TENANT } from "./storefront";
 
 /** A customer's session (ADR 0015): its own cookie, kept the same way as the staff one, and worth nothing on staff pages. */
@@ -48,6 +49,12 @@ export async function requireCustomer(): Promise<Customer> {
 /** null = not available just now. The page still works, without the boxes. */
 export async function getOfferWording(): Promise<OfferWording | null> {
   const result = await apiRequest<OfferWording>(accountPath("/offer-wording"));
+  return result.ok ? result.data : null;
+}
+
+/** null = no rewards, or not available just now: then the page doesn't mention them. */
+export async function getPerks(): Promise<Perks | null> {
+  const result = await apiRequest<Perks | null>(`/v1/storefront/${TENANT()}/perks`);
   return result.ok ? result.data : null;
 }
 

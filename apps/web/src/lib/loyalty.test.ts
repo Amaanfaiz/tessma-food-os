@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loyaltyExample, ordinal, pointsText, rewardMessages, takenOff, takenOffOrder, toLoyaltyForm, toLoyaltyRules, type RewardsView } from "./loyalty";
+import { accountPoints, loyaltyExample, ordinal, pointsText, rewardMessages, takenOff, takenOffOrder, toLoyaltyForm, toLoyaltyRules, type RewardsView } from "./loyalty";
 import type { PricedBasket } from "./storefront-types";
 
 const RULES = { isActive: true, pointsPerPound: 10, rewardPoints: 100, rewardPence: 50, birthdayPercent: 10, birthdayDaysAround: 1, nthOrder: 5, nthOrderPercent: 5 };
@@ -24,6 +24,15 @@ describe("loyalty wording", () => {
       "Happy birthday! Your next order gets 10% off.",
       expect.stringMatching(/^You’re below zero/),
     ]);
+  });
+
+  it("promises rewards to newcomers only while they are switched on", () => {
+    const texts = (...args: Parameters<typeof accountPoints>) => accountPoints(...args).map((p) => p.text);
+    const perks = { pointsPerPound: 10, birthdayPercent: 10, nthOrder: { every: 5, percent: 5 } };
+    expect(texts(perks, "sign-up")).toEqual(["Earn points on every order", "A birthday treat every year", "Something extra on every 5th order"]);
+    expect(texts(perks, "sign-in")).toEqual(["Earn points on every order", "Check out faster", "See your past orders"]);
+    expect(texts({ ...perks, birthdayPercent: null, nthOrder: null }, "sign-up")).toEqual(["Earn points on every order", "Check out faster", "See your past orders"]);
+    expect(texts(null, "sign-up")).toEqual(["Check out faster", "See your past orders"]);
   });
 
   it("lists what was taken off, without saying which reward on a placed order", () => {

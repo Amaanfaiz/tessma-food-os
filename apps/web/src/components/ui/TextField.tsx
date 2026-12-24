@@ -1,8 +1,9 @@
-import { useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cx } from "./cx";
 
 type Common = { label: string; hint?: string; error?: string; name: string };
-type InputProps = Common & { multiline?: false } & Omit<InputHTMLAttributes<HTMLInputElement>, "name">;
+/** `trailing`: a short button at the end of the box. */
+type InputProps = Common & { multiline?: false; trailing?: ReactNode } & Omit<InputHTMLAttributes<HTMLInputElement>, "name">;
 type AreaProps = Common & { multiline: true } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "name">;
 
 const FIELD =
@@ -14,7 +15,7 @@ const FIELD =
  */
 export function TextField(props: InputProps | AreaProps) {
   const id = useId();
-  const { label, hint, error, className, multiline, ...rest } = props;
+  const { label, hint, error, className, multiline, trailing, ...rest } = { trailing: undefined, ...props };
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
@@ -44,7 +45,10 @@ export function TextField(props: InputProps | AreaProps) {
       {multiline ? (
         <textarea {...(rest as Omit<AreaProps, keyof Common | "multiline">)} name={props.name} rows={3} {...shared} />
       ) : (
-        <input {...(rest as Omit<InputProps, keyof Common | "multiline">)} name={props.name} {...shared} />
+        <div className="relative">
+          <input {...(rest as Omit<InputProps, keyof Common | "multiline" | "trailing">)} name={props.name} {...shared} />
+          {trailing && <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>}
+        </div>
       )}
     </div>
   );

@@ -42,5 +42,8 @@ export const CUSTOMER_SIGN_UP_PATH = "/account/sign-up";
 export const afterSignIn = (next: unknown): string =>
   typeof next === "string" && /^\/order\/[a-z0-9-]{1,60}\/checkout$/.test(next) ? next : ACCOUNT_PATH;
 
+/** Without an account: on to the checkout they came from, or to the kitchens. */
+export const guestPath = (next: string) => (next === ACCOUNT_PATH ? "/order" : next);
+
 /** Keeps the destination when switching between signing in and signing up. */
 export const withNext = (path: string, next: string) => (next === ACCOUNT_PATH ? path : `${path}?next=${encodeURIComponent(next)}`);

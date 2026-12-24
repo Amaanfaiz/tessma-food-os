@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" fill="none">
+<!-- Overhead pass shelf & heat lamp rail -->
+<line x1="28" y1="68" x2="532" y2="68" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+<line x1="28" y1="82" x2="532" y2="82" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.7" stroke-linecap="round"/>
+<!-- Vertical support posts -->
+<line x1="56" y1="68" x2="56" y2="332" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+<line x1="504" y1="68" x2="504" y2="332" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+<!-- Ticket grab rail -->
+<rect x="76" y="96" width="408" height="14" rx="4" stroke="#FFFFFF" stroke-width="2.5"/>
+<!-- Order Ticket 1 -->
+<g transform="translate(96, 110)">
+  <path d="M0 0H76V122L66 114L56 122L46 114L36 122L26 114L16 122L6 114L0 122V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="14" y1="22" x2="48" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="14" y1="40" x2="62" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="54" x2="56" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="68" x2="60" y2="68" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <path d="M14 92L22 100L36 86" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<!-- Order Ticket 2 -->
+<g transform="translate(192, 110)">
+  <path d="M0 0H76V140L66 132L56 140L46 132L36 140L26 132L16 140L6 132L0 140V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="14" y1="22" x2="52" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="14" y1="40" x2="62" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="54" x2="54" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="68" x2="62" y2="68" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="82" x2="46" y2="82" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <circle cx="22" cy="108" r="6" stroke="#FFFFFF" stroke-width="2"/>
+</g>
+<!-- Order Ticket 3 -->
+<g transform="translate(288, 110)">
+  <path d="M0 0H76V116L66 108L56 116L46 108L36 116L26 108L16 116L6 108L0 116V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="14" y1="22" x2="46" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="14" y1="40" x2="60" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="54" x2="52" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <path d="M14 82L22 90L36 76" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<!-- Order Ticket 4 -->
+<g transform="translate(384, 110)">
+  <path d="M0 0H76V128L66 120L56 128L46 120L36 128L26 120L16 128L6 120L0 128V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="14" y1="22" x2="50" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <line x1="14" y1="40" x2="62" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="54" x2="58" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+  <line x1="14" y1="68" x2="44" y2="68" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"/>
+</g>
+<!-- Serving dishes & bell on the pass counter -->
+<!-- Plate 1 -->
+<ellipse cx="148" cy="316" rx="48" ry="10" stroke="#FFFFFF" stroke-width="2.5"/>
+<path d="M110 316C110 326 126 332 148 332C170 332 186 326 186 316" stroke="#FFFFFF" stroke-width="2.5"/>
+<!-- Takeaway bag / order box -->
+<rect x="234" y="274" width="68" height="58" rx="6" stroke="#FFFFFF" stroke-width="2.5"/>
+<path d="M254 274C254 260 282 260 282 274" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="250" y1="298" x2="286" y2="298" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.75" stroke-linecap="round"/>
+<!-- Plate 2 -->
+<ellipse cx="368" cy="316" rx="46" ry="10" stroke="#FFFFFF" stroke-width="2.5"/>
+<path d="M330 316C330 326 346 332 368 332C390 332 406 326 406 316" stroke="#FFFFFF" stroke-width="2.5"/>
+<!-- Service bell -->
+<path d="M446 324C446 308 456 298 468 298C480 298 490 308 490 324H446Z" stroke="#FFFFFF" stroke-width="2.5"/>
+<line x1="468" y1="292" x2="468" y2="298" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="440" y1="330" x2="496" y2="330" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+<!-- Stainless steel pass counter -->
+<line x1="20" y1="332" x2="540" y2="332" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="20" y1="348" x2="540" y2="348" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.75" stroke-linecap="round"/>
+<line x1="36" y1="348" x2="36" y2="416" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+<line x1="524" y1="348" x2="524" y2="416" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+<line x1="36" y1="392" x2="524" y2="392" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.5" stroke-linecap="round"/>
+</svg>
