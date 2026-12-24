@@ -267,7 +267,7 @@ test("an admin finds every page behind the menu button on a phone", async ({ pag
   const links = page.getByRole("navigation", { name: "Staff" }).getByRole("link");
   await expect(links).toHaveCount(0);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(links).toHaveCount(14);
+  await expect(links).toHaveCount(15);
   await links.getByText("Sales", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sales", exact: true })).toBeVisible();
   await expect(links).toHaveCount(0);
@@ -1190,6 +1190,7 @@ test("a waiter looks after a table: two orders, food before payment, one bill at
     await ticket(first).getByRole("button", { name: /^Accept/ }).click();
     await ticket(first).getByRole("button", { name: /^Allergy read, accept/ }).click();
     await ticket(first).getByRole("button", { name: /^Ready/ }).click();
+    await expect(ticket(first).getByRole("button", { name: /^Served/ })).toBeVisible(); // saved
     await waiter.getByRole("link", { name: "Tables", exact: true }).click();
     await expect(table).toContainText("Ready to serve");
     await table.click();

@@ -115,9 +115,16 @@ describe("TableScreen", () => {
   it("says when a colleague settled the bill first", async () => {
     const update = show(bill());
     update(null);
-    expect(screen.getByText("A colleague has settled this table. It is free now.")).toBeTruthy();
-    await press("New guests");
-    expect(screen.getByRole("button", { name: /^Fries/ })).toBeTruthy();
+    expect(screen.getByText("The last bill is settled. This table is free.")).toBeTruthy();
+    await press(/^Fries/);
+    update(bill(undefined, 950, "b2")); // other guests, by a colleague: the order being typed in stays
+    expect(screen.getByRole("button", { name: "Send to the kitchen" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("shows the bill when a colleague was first at a free table", () => {
+    const update = show(null);
+    update(bill());
+    expect(screen.getByRole("heading", { name: "Ordered so far" })).toBeTruthy();
   });
 
   it("with everything cancelled the table is freed without paying", async () => {

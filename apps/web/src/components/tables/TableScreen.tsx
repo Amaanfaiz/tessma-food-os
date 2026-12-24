@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { orderStepAction } from "@/app/staff/order-actions";
 import { payBillAction, sendRoundAction } from "@/app/staff/table-actions";
 import { AllergyFields, CashFields, DishMenu, OrderLines, useOrderPad } from "@/components/till/OrderPad";
@@ -32,6 +32,12 @@ export function TableScreen({ detail, menus }: { detail: TableDetail; menus: Sto
   /** The first dishes were sent, and the page with their new bill is on its way. */
   const [waitingForBill, setWaitingForBill] = useState(false);
   if (waitingForBill && bill) setWaitingForBill(false);
+  // The bill was settled by a colleague, or since this page was last open: start on the next guests.
+  const [cleared, setCleared] = useState(false);
+  if (!bill && !ordering && !waitingForBill) {
+    setOrdering({ billId: null });
+    setCleared(true);
+  }
 
   if (settled) {
     return (
@@ -51,17 +57,7 @@ export function TableScreen({ detail, menus }: { detail: TableDetail; menus: Sto
       </Card>
     );
   }
-  if (!ordering && !bill) {
-    if (waitingForBill) return <LoadingState label="Loading the bill…" />;
-    return (
-      <Card className="flex flex-col items-start gap-4 text-ink">
-        <p role="status" className="text-lg font-semibold">
-          A colleague has settled this table. It is free now.
-        </p>
-        <Button onClick={() => setOrdering({ billId: null })}>New guests</Button>
-      </Card>
-    );
-  }
+  if (waitingForBill && !bill) return <LoadingState label="Loading the bill…" />;
   if (ordering || !bill) {
     if (menus.length === 0) return <EmptyState title="No menu here yet">An admin can choose which brands this kitchen sells, under Locations.</EmptyState>;
     if (!table.isActive) return <EmptyState title="This table is switched off">An admin can switch it on under Locations.</EmptyState>;
@@ -70,6 +66,7 @@ export function TableScreen({ detail, menus }: { detail: TableDetail; menus: Sto
         detail={detail}
         menus={menus}
         seenBillId={ordering ? ordering.billId : null}
+        cleared={cleared && !bill}
         onBack={() => setOrdering(null)}
         onSent={(reference) => {
           setSent(`Sent to the kitchen: ${reference}.`);
@@ -86,12 +83,14 @@ function NewRound({
   detail: { location, table, bill },
   menus,
   seenBillId,
+  cleared,
   onBack,
   onSent,
 }: {
   detail: TableDetail;
   menus: StorefrontMenu[];
   seenBillId: string | null;
+  cleared: boolean;
   onBack: () => void;
   onSent: (reference: string) => void;
 }) {
@@ -105,6 +104,11 @@ function NewRound({
   const ready = pad.lines.length > 0 && !pad.gone;
   const changed = failure?.code === "table_changed";
   const adding = bill !== null;
+  // A colleague was first at this free table: nothing typed in yet, so show their bill instead.
+  const taken = adding && billId === null && pad.lines.length === 0;
+  useEffect(() => {
+    if (taken) onBack();
+  }, [taken, onBack]);
 
   async function send(form: FormData) {
     if (!ready) return;
@@ -127,6 +131,9 @@ function NewRound({
 
   return (
     <>
+      <p role="status" className="font-semibold text-ink empty:hidden">
+        {cleared && "The last bill is settled. This table is free."}
+      </p>
       {adding && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button variant="secondary" onClick={onBack} disabled={busy}>
