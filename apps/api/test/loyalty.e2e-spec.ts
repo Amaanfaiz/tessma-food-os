@@ -109,6 +109,17 @@ describe('loyalty (e2e)', () => {
       expect(res.body.error.details[0].path).toBe(field);
     });
 
+    it('tell anyone what joining brings, each shop its own, and only what is switched on', async () => {
+      const perks = async (t: Tenant) => (await call('get', `${shop(t)}/perks`).expect(200)).body.data;
+      expect(await perks(a)).toEqual({ pointsPerPound: 10, birthdayPercent: 10, nthOrder: { every: 3, percent: 5 } });
+      expect(await perks(b)).toBeNull();
+      await setRules({ birthdayPercent: 0, nthOrderPercent: 0 });
+      expect(await perks(a)).toEqual({ pointsPerPound: 10, birthdayPercent: null, nthOrder: null });
+      await setRules({ isActive: false });
+      expect(await perks(a)).toBeNull();
+      await call('get', '/v1/storefront/no-such-shop/perks').expect(404);
+    });
+
     it('refuse to give away more than half of the spending', async () => {
       const res = await call('put', '/v1/loyalty', admin, { ...RULES, rewardPoints: 1 }).expect(400);
       expect(res.body.error.details[0].path).toBe('rewardPence');

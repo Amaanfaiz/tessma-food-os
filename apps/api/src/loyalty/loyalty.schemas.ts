@@ -42,6 +42,13 @@ export const SUGGESTED: LoyaltyRules = {
   nthOrderPercent: 5,
 };
 
+/** What joining brings, for anyone to read. null = no such offer. */
+export interface Perks {
+  pointsPerPound: number;
+  birthdayPercent: number | null;
+  nthOrder: { every: number; percent: number } | null;
+}
+
 /** What a customer sees of their own rewards. */
 export interface RewardsView {
   pointsPerPound: number;

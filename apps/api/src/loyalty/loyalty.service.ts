@@ -3,12 +3,13 @@ import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
 import { localTime } from '../collection/collection-slots.js';
 import { PENDING_HOLD_MINUTES } from '../collection/collection.service.js';
+import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import type { CustomerContext } from '../customers/customers.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Rewards } from '../storefront/basket-pricing.js';
-import { SUGGESTED, type LoyaltyRules, type RewardsView } from './loyalty.schemas.js';
+import { SUGGESTED, type LoyaltyRules, type Perks, type RewardsView } from './loyalty.schemas.js';
 import { bestOffer, ordersToGo } from './offers.js';
 
 /** Less than a year, so the same birthday a year later always counts, however many days around it are allowed. */
@@ -52,6 +53,19 @@ export class LoyaltyService {
     if (!customerId) return { pointsPerPound, offer: null, points: null };
     const { balance, offer } = await this.standing(tenantId, customerId, timeZone, rules, db);
     return { pointsPerPound, offer, points: { balance, rewardPoints, rewardPence, use } };
+  }
+
+  /** Shown next to the form for a new account. null = no loyalty here. */
+  async perks(tenantSlug: string): Promise<Perks | null> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { slug: tenantSlug }, select: { id: true } });
+    if (!tenant) throw ApiError.notFound('Kitchen');
+    const { isActive, pointsPerPound, birthdayPercent, nthOrder, nthOrderPercent } = await this.rules(tenant.id);
+    if (!isActive) return null;
+    return {
+      pointsPerPound,
+      birthdayPercent: birthdayPercent || null,
+      nthOrder: nthOrderPercent > 0 ? { every: nthOrder, percent: nthOrderPercent } : null,
+    };
   }
 
   /** For the customer's account page. null = no loyalty here. */

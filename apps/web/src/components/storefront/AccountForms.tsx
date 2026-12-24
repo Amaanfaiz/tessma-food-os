@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ForgetOnLeave } from "@/components/ui/ForgetOnLeave";
 import { FormAlert } from "@/components/ui/FormAlert";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
 import type { Customer, OfferWording } from "@/lib/customer";
@@ -70,7 +71,7 @@ export function SignUpForm({ next, wording }: { next: string; wording: OfferWord
           <input type="hidden" name="next" value={next} />
           <TextField label="Name" name="name" autoComplete="name" required maxLength={80} defaultValue={values?.name} error={e?.name} />
           <TextField label="Email" name="email" type="email" autoComplete="username" hint="This is a demo: use a made-up address, like sam@example.com." required defaultValue={values?.email} error={e?.email} />
-          <TextField label="Password" name="password" type="password" autoComplete="new-password" hint="At least 12 characters. Don’t reuse one from another site." required error={e?.password} />
+          <PasswordField label="Password" name="password" autoComplete="new-password" hint="At least 12 characters. Don’t reuse one from another site." required error={e?.password} />
           {wording && (
             <fieldset className="flex flex-col gap-2">
               <legend className="pb-1 font-semibold text-ink">Offers and news (optional)</legend>
@@ -90,7 +91,7 @@ export function CustomerSignInForm({ next }: { next: string }) {
         <>
           <input type="hidden" name="next" value={next} />
           <TextField label="Email" name="email" type="email" autoComplete="username" required defaultValue={values?.email} error={e?.email} />
-          <TextField label="Password" name="password" type="password" autoComplete="current-password" required error={e?.password} />
+          <PasswordField label="Password" name="password" autoComplete="current-password" required error={e?.password} />
         </>
       )}
     </AccountForm>

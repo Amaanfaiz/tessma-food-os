@@ -143,6 +143,9 @@ Under `/v1/storefront/:tenantSlug/account`. Public: `POST sign-up` `{ name, emai
 `{ name, phone | null, birthday: { day, month } | null }`, `GET orders?cursor=&limit=`, `POST sign-out`,
 `POST change-password`, `POST delete` `{ password }`. Basket and checkout take the same token, but don't need it.
 
+Public `GET /v1/storefront/:tenantSlug/perks` → what joining brings, for the sign-up page: `{ pointsPerPound, birthdayPercent | null,
+nthOrder: { every, percent } | null }`, or `null` while loyalty is off.
+
 Offers ([ADR 0023](../decisions/0023-customer-list-and-offers.md)): public `GET offer-wording` → `{ version, email, sms }`, the texts next to
 the boxes. `sign-up` takes `offers: { version, email, sms }` (left out = no), and the customer's `PUT offers` takes the same. A yes to an
 old `version` is a 409 `conflict`. A customer has `offers: { email, sms }`.

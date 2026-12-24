@@ -1,0 +1,212 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff sign-in — Tessma Food OS (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0A665A',
+        'primary-hover': '#08544A',
+        'primary-soft': '#E7F5F2',
+        'on-primary': '#FFFFFF',
+        'surface': '#FFFFFF',
+        'canvas': '#FAF6F0',
+        'border': '#E6DDD0',
+        'border-strong': '#7A6E61',
+        'ink': '#1F1916',
+        'ink-muted': '#5E554D',
+        'focus': '#1D4ED8',
+        'danger': '#A31D1D',
+        'danger-soft': '#FDF0F0',
+        'success': '#1D6B34',
+        'success-soft': '#EDF9F0',
+        'warning': '#7A4A00',
+        'warning-soft': '#FFF7E6',
+        'info': '#1E4FBF',
+        'info-soft': '#EEF4FF',
+        'brand-burger': '#B3261E',
+        'on-brand-burger': '#FFFFFF',
+        'brand-chicken': '#F2B705',
+        'on-brand-chicken': '#000000',
+        'brand-stew': '#3D5A80',
+        'on-brand-stew': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '14px',
+        'lg': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Fraunces"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['30px', { lineHeight: '1.2', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '1.35', fontWeight: '700' }],
+        'title': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-md': ['16px', { lineHeight: '1.5', fontWeight: '400' }],
+        'label-lg': ['18px', { lineHeight: '1.4', fontWeight: '600' }],
+        'label-md': ['16px', { lineHeight: '1.4', fontWeight: '600' }],
+        'body-sm': ['14px', { lineHeight: '1.45', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-100 text-ink font-body antialiased">
+  <div class="min-h-[1024px] w-full max-w-[1280px] mx-auto grid grid-cols-2 bg-gray-100" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left half: Deep teal panel with line drawing of kitchen pass & order tickets -->
+    <aside class="bg-primary text-on-primary flex flex-col justify-between overflow-hidden">
+      <!-- Plain teal text zone -->
+      <div class="px-xl pt-xl pb-md flex flex-col gap-md">
+        <span class="self-start px-md py-xs rounded-full bg-primary-hover font-label text-label-md text-on-primary">Staff Portal</span>
+        <h1 class="font-body text-[52px] leading-none font-bold tracking-tight text-on-primary">Tessma Food OS</h1>
+        <p class="font-body text-title text-on-primary opacity-95">Orders, kitchen and deliveries in one place.</p>
+      </div>
+
+      <!-- Lower two thirds: Large simple line drawing of a kitchen pass with order tickets -->
+      <div class="flex-1 flex items-end justify-center px-lg pb-lg pt-md" aria-hidden="true">
+        <svg viewBox="0 0 560 440" class="w-full h-auto max-h-[460px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Overhead pass shelf & heat lamp rail -->
+          <line x1="28" y1="68" x2="532" y2="68" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+          <line x1="28" y1="82" x2="532" y2="82" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.7" stroke-linecap="round"></line>
+          <!-- Vertical support posts -->
+          <line x1="56" y1="68" x2="56" y2="332" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+          <line x1="504" y1="68" x2="504" y2="332" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+
+          <!-- Ticket grab rail -->
+          <rect x="76" y="96" width="408" height="14" rx="4" stroke="#FFFFFF" stroke-width="2.5"></rect>
+
+          <!-- Order Ticket 1 -->
+          <g transform="translate(96, 110)">
+            <path d="M0 0H76V122L66 114L56 122L46 114L36 122L26 114L16 122L6 114L0 122V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"></path>
+            <line x1="14" y1="22" x2="48" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+            <line x1="14" y1="40" x2="62" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="54" x2="56" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="68" x2="60" y2="68" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <path d="M14 92L22 100L36 86" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          </g>
+
+          <!-- Order Ticket 2 -->
+          <g transform="translate(192, 110)">
+            <path d="M0 0H76V140L66 132L56 140L46 132L36 140L26 132L16 140L6 132L0 140V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"></path>
+            <line x1="14" y1="22" x2="52" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+            <line x1="14" y1="40" x2="62" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="54" x2="54" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="68" x2="62" y2="68" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="82" x2="46" y2="82" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <circle cx="22" cy="108" r="6" stroke="#FFFFFF" stroke-width="2"></circle>
+          </g>
+
+          <!-- Order Ticket 3 -->
+          <g transform="translate(288, 110)">
+            <path d="M0 0H76V116L66 108L56 116L46 108L36 116L26 108L16 116L6 108L0 116V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"></path>
+            <line x1="14" y1="22" x2="46" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+            <line x1="14" y1="40" x2="60" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="54" x2="52" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <path d="M14 82L22 90L36 76" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          </g>
+
+          <!-- Order Ticket 4 -->
+          <g transform="translate(384, 110)">
+            <path d="M0 0H76V128L66 120L56 128L46 120L36 128L26 120L16 128L6 120L0 128V0Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"></path>
+            <line x1="14" y1="22" x2="50" y2="22" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+            <line x1="14" y1="40" x2="62" y2="40" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="54" x2="58" y2="54" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+            <line x1="14" y1="68" x2="44" y2="68" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.8" stroke-linecap="round"></line>
+          </g>
+
+          <!-- Serving dishes & bell on the pass counter -->
+          <!-- Plate 1 -->
+          <ellipse cx="148" cy="316" rx="48" ry="10" stroke="#FFFFFF" stroke-width="2.5"></ellipse>
+          <path d="M110 316C110 326 126 332 148 332C170 332 186 326 186 316" stroke="#FFFFFF" stroke-width="2.5"></path>
+
+          <!-- Takeaway bag / order box -->
+          <rect x="234" y="274" width="68" height="58" rx="6" stroke="#FFFFFF" stroke-width="2.5"></rect>
+          <path d="M254 274C254 260 282 260 282 274" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"></path>
+          <line x1="250" y1="298" x2="286" y2="298" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.75" stroke-linecap="round"></line>
+
+          <!-- Plate 2 -->
+          <ellipse cx="368" cy="316" rx="46" ry="10" stroke="#FFFFFF" stroke-width="2.5"></ellipse>
+          <path d="M330 316C330 326 346 332 368 332C390 332 406 326 406 316" stroke="#FFFFFF" stroke-width="2.5"></path>
+
+          <!-- Service bell -->
+          <path d="M446 324C446 308 456 298 468 298C480 298 490 308 490 324H446Z" stroke="#FFFFFF" stroke-width="2.5"></path>
+          <line x1="468" y1="292" x2="468" y2="298" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"></line>
+          <line x1="440" y1="330" x2="496" y2="330" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"></line>
+
+          <!-- Stainless steel pass counter -->
+          <line x1="20" y1="332" x2="540" y2="332" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></line>
+          <line x1="20" y1="348" x2="540" y2="348" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.75" stroke-linecap="round"></line>
+          <line x1="36" y1="348" x2="36" y2="416" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+          <line x1="524" y1="348" x2="524" y2="416" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></line>
+          <line x1="36" y1="392" x2="524" y2="392" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.5" stroke-linecap="round"></line>
+        </svg>
+      </div>
+    </aside>
+
+    <!-- Right half: Calm white & light grey form -->
+    <main class="flex items-center justify-center p-xl bg-gray-100">
+      <div class="w-full max-w-[440px] bg-surface border border-gray-200 rounded-lg p-xl shadow-sm flex flex-col gap-lg">
+        <header class="flex flex-col gap-xs">
+          <h2 class="font-body text-headline-lg font-bold text-ink" data-design-text-token="headline-lg">Staff sign-in</h2>
+        </header>
+
+        <form class="flex flex-col gap-md" onsubmit="return false;">
+          <div class="flex flex-col gap-xs">
+            <label for="staff-email" class="font-label text-label-md text-ink" data-design-text-token="label-md">Email</label>
+            <input id="staff-email" name="email" type="email" value="kitchen@example.com" autocomplete="email" class="min-h-[48px] w-full rounded-md border border-gray-400 bg-surface px-md py-sm font-body text-body-md text-ink focus:border-primary focus:ring-0 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus">
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="staff-password" class="font-label text-label-md text-ink" data-design-text-token="label-md">Password</label>
+            <div class="relative flex items-center">
+              <input id="staff-password" name="password" type="password" value="••••••••••••" autocomplete="current-password" class="min-h-[48px] w-full rounded-md border border-gray-400 bg-surface pl-md pr-20 py-sm font-body text-body-md text-ink focus:border-primary focus:ring-0 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus">
+              <button type="button" onclick="var p=document.getElementById(&#39;staff-password&#39;);var s=p.type===&#39;password&#39;;p.type=s?&#39;text&#39;:&#39;password&#39;;this.textContent=s?&#39;Hide&#39;:&#39;Show&#39;;" class="absolute right-xs min-h-[44px] px-md rounded-sm font-label text-label-md text-primary hover:bg-primary-soft focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-focus">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="mt-xs w-full min-h-[52px] px-lg rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center justify-center hover:bg-primary-hover transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-focus">
+            <span data-design-text-token="label-lg">Sign in</span>
+          </button>
+        </form>
+
+        <footer class="border-t border-gray-200 pt-md">
+          <p class="font-body text-body-md text-ink-muted" data-design-text-token="body-md">Accounts are created by an admin.</p>
+        </footer>
+      </div>
+    </main>
+
+  </div>
+
+
+</body></html>

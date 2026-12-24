@@ -4,8 +4,8 @@ How to design the Tessma Food OS screens in [Google Stitch](https://stitch.withg
 The design rules are in [DESIGN.md](DESIGN.md), in
 [Google's format](https://github.com/google-labs-code/design.md).
 
-**Status, 22 December 2026:** Look A is chosen, and customer screens 1 to 7 are approved and saved in
-[export](export/). Loyalty and staff screens are still to do.
+**Status, 23 December 2026:** Look A is chosen. Customer screens 1 to 7 and the sign-in screens 16 to 18
+(direction 1, "Deep Teal") are approved and saved in [export](export/). The other loyalty and staff screens are still to do.
 
 ## Before you start
 
