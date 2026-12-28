@@ -154,6 +154,10 @@ old `version` is a 409 `conflict`. A customer has `offers: { email, sms }`.
 Customer list, admins only: `POST /v1/customers/search` `{ view, search, cursor, limit }` (`view`: `all`, `regular`, `new`, `away`, `email`,
 `sms`) → `{ customers, nextCursor, rules }`; `GET /v1/customers/:customerId`; `POST /v1/customers/:customerId/stop-offers` `{ channel }`.
 
+Automatic messages ([ADR 0029](../decisions/0029-automatic-messages.md)), admins only: `GET /v1/marketing` → `{ rules, limits }`;
+`PUT /v1/marketing/rules/:kind` (`welcome`, `birthday` or `away`) `{ isActive, days, subject, text, discountId }`; `POST /v1/marketing/run` →
+`{ prepared }`; `GET /v1/marketing/messages?cursor=` → `{ messages, nextCursor }`, without name and words for a birthday. Nothing is sent.
+
 Loyalty ([ADR 0016](../decisions/0016-loyalty.md)): admins `GET` and `PUT /v1/loyalty`; the customer `GET rewards` (null = no loyalty
 here). `usePoints: true` in the basket and checkout uses as many points as possible. A priced basket has `offer`, `points` and
 `pointsToEarn`.

@@ -12,6 +12,7 @@ import { DeliveryModule } from './delivery/delivery.module.js';
 import { DiscountsModule } from './discounts/discounts.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { LoyaltyModule } from './loyalty/loyalty.module.js';
+import { MarketingModule } from './marketing/marketing.module.js';
 import { MenuModule } from './menu/menu.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { OrganisationModule } from './organisation/organisation.module.js';
@@ -41,6 +42,7 @@ import { TillModule } from './till/till.module.js';
     CustomersModule,
     CustomerListModule,
     LoyaltyModule,
+    MarketingModule,
     CheckoutModule,
     OrdersModule,
     TillModule,

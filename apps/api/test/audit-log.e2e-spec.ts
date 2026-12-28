@@ -65,6 +65,7 @@ describe('activity log (e2e)', () => {
       ['staff.password_reset', 'staff_user', 'team'],
       ['auth.password_changed', 'staff_user', 'team'],
       ['discount.created', 'discount', 'discounts'],
+      ['marketing.updated', 'marketing_rule', 'discounts'],
       ['feedback.handled', 'order_feedback', 'customers'],
     ];
     for (const [action, type] of all) await log(action, type, boss.id);

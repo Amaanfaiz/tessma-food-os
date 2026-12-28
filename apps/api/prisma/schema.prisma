@@ -64,6 +64,8 @@ model Tenant {
   loyaltySettings   LoyaltySettings?
   diningTables      DiningTable[]
   tableBills        TableBill[]
+  marketingRules    MarketingRule[]
+  marketingMessages MarketingMessage[]
 
   @@map("tenants")
 }
@@ -86,18 +88,18 @@ model Company {
 
 /// A customer-facing food brand (e.g. one of several brands cooked in the same kitchen).
 model Brand {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  tenantId     String   @map("tenant_id") @db.Uuid
-  companyId    String   @map("company_id") @db.Uuid
-  slug         String   @db.VarChar(60)
-  name         String   @db.VarChar(120)
-  description  String   @default("") @db.VarChar(500)
+  id           String       @id @default(uuid(7)) @db.Uuid
+  tenantId     String       @map("tenant_id") @db.Uuid
+  companyId    String       @map("company_id") @db.Uuid
+  slug         String       @db.VarChar(60)
+  name         String       @db.VarChar(120)
+  description  String       @default("") @db.VarChar(500)
   /// Brand colour for storefronts, "#RRGGBB".
-  primaryColor String   @default("#0a665a") @map("primary_color") @db.Char(7)
+  primaryColor String       @default("#0a665a") @map("primary_color") @db.Char(7)
   /// Null: the brand is shown without a drawing.
   picture      FoodPicture?
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   company        Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
@@ -367,22 +369,22 @@ model Category {
 }
 
 model Product {
-  id          String     @id @default(uuid(7)) @db.Uuid
-  tenantId    String     @map("tenant_id") @db.Uuid
-  brandId     String     @map("brand_id") @db.Uuid
-  categoryId  String     @map("category_id") @db.Uuid
-  name        String     @db.VarChar(120)
-  description String     @default("") @db.VarChar(500)
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  brandId     String       @map("brand_id") @db.Uuid
+  categoryId  String       @map("category_id") @db.Uuid
+  name        String       @db.VarChar(120)
+  description String       @default("") @db.VarChar(500)
   /// Integer pence, 0 or more (database check).
-  pricePence  Int        @map("price_pence")
-  taxRateId   String     @map("tax_rate_id") @db.Uuid
+  pricePence  Int          @map("price_pence")
+  taxRateId   String       @map("tax_rate_id") @db.Uuid
   /// The allergens the business has confirmed. An empty list means "none", never "unknown".
   allergens   Allergen[]
   /// Null: the dish is shown without a drawing.
   picture     FoodPicture?
-  isAvailable Boolean    @default(true) @map("is_available")
-  sortOrder   Int        @default(0) @map("sort_order")
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  isAvailable Boolean      @default(true) @map("is_available")
+  sortOrder   Int          @default(0) @map("sort_order")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   brand          Brand                  @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
@@ -813,10 +815,11 @@ model Customer {
   offersSms    Boolean  @default(false) @map("offers_sms")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  consents OfferConsent[]
-  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  sessions CustomerSession[]
-  orders   Order[]
+  consents          OfferConsent[]
+  marketingMessages MarketingMessage[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sessions          CustomerSession[]
+  orders            Order[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, email])
@@ -982,8 +985,9 @@ model Discount {
   isActive      Boolean      @default(true) @map("is_active")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  orders Order[]
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  orders         Order[]
+  marketingRules MarketingRule[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -1165,4 +1169,55 @@ model CateringQuote {
 
   @@unique([tenantId, enquiryId, version])
   @@map("catering_quotes")
+}
+
+enum MarketingKind {
+  welcome
+  birthday
+  away
+
+  @@map("marketing_kind")
+}
+
+/// An automatic message to customers who said yes to offers (ADR 0029). No row = never changed, and off.
+model MarketingRule {
+  tenantId   String        @map("tenant_id") @db.Uuid
+  kind       MarketingKind
+  isActive   Boolean       @map("is_active")
+  /// welcome: days after joining. birthday: days before it. away: days without an order.
+  days       Int
+  /// Of the email only.
+  subject    String        @db.VarChar(80)
+  text       String        @db.VarChar(300)
+  /// The code that {code} in the text stands for.
+  discountId String?       @map("discount_id") @db.Uuid
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  discount Discount? @relation(fields: [tenantId, discountId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([tenantId, kind])
+  @@map("marketing_rules")
+}
+
+/// A message that was prepared, word for word. Nothing here has been sent: there is no provider yet.
+model MarketingMessage {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  customerId String        @map("customer_id") @db.Uuid
+  kind       MarketingKind
+  channel    OfferChannel
+  /// What it is about: "welcome", the year of the birthday, or the last order. One message for each.
+  occasion   String        @db.VarChar(40)
+  /// Null for a text message.
+  subject    String?       @db.VarChar(300)
+  body       String        @db.VarChar(1000)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, customerId, kind, occasion])
+  @@index([tenantId, customerId, createdAt])
+  @@map("marketing_messages")
 }

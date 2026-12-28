@@ -29,6 +29,7 @@ export const ADMIN_GROUPS: NavGroup[] = [
       { href: "/staff/catering", label: "Catering" },
       { href: "/staff/discounts", label: "Discounts" },
       { href: "/staff/loyalty", label: "Loyalty" },
+      { href: "/staff/marketing", label: "Marketing" },
     ],
   },
   {
