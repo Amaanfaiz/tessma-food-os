@@ -381,6 +381,48 @@ enum FoodPhoto {
   loaded_fries
   bbq_pizza
   chicken_wrap
+  still_water
+  biryani_crispy_chicken
+  biryani_wings
+  biryani_box
+  biryani_sharing
+  rice_box
+  vegetable_biryani
+  vegetable_rice
+  spiced_fries
+  butter_naan
+  raita
+  onion_bhajis
+  paneer_curry
+  chilli_fries
+  vegan_burger
+  hot_honey_burger
+  coleslaw
+  mushroom_burger
+  curly_fries
+  bbq_burger
+  bean_tacos
+  crispy_wings
+  chicken_tenders
+  corn_on_the_cob
+  chicken_thigh_rice
+  half_chicken
+  halloumi_wrap
+  dough_balls
+  beef_pizza
+  four_cheese_pizza
+  herb_dip
+  falafel_wrap
+  kofta_wrap
+  tofu_bowl
+  prawn_crackers
+  prawn_noodles
+  chilli_noodles
+  banana_waffle
+  classic_waffle
+  date_pudding
+  vanilla_shake
+  cookie_dough
 
   @@map("food_photo")
 }
