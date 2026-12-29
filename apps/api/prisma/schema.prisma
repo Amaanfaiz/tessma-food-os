@@ -631,6 +631,8 @@ model Modifier {
   name            String  @db.VarChar(80)
   /// Added to the product price, 0 or more (database check).
   priceDeltaPence Int     @default(0) @map("price_delta_pence")
+  /// What this option adds to the allergens of the dish (ADR 0031).
+  allergens       Allergen[] @default([])
   isAvailable     Boolean @default(true) @map("is_available")
   sortOrder       Int     @default(0) @map("sort_order")
 
@@ -727,6 +729,9 @@ model Order {
   customerPhone      String?          @map("customer_phone") @db.VarChar(20)
   /// What the customer says they are allergic to (ADR 0021). Health data: kitchen screens and staff order pages only.
   allergies          String?          @db.VarChar(200)
+  /// To pack with it, only when asked for (ADR 0031). 0 to 20 (database check).
+  cutlerySets        Int              @default(0) @map("cutlery_sets")
+  napkins            Boolean          @default(false)
   /// When the kitchen must have it ready: the start of the slot the customer chose. A delivery reaches them later.
   collectionAt       DateTime         @map("collection_at") @db.Timestamptz(3)
   subtotalPence      Int              @map("subtotal_pence")

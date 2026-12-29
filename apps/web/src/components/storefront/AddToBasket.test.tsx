@@ -11,7 +11,7 @@ const BURGER: StorefrontProduct = {
   id: "g",
   name: "Burger",
   optionGroups: [
-    { id: "extras", name: "Extras", minSelect: 0, maxSelect: 2, options: [{ id: "bacon", name: "Bacon", priceDeltaPence: 150 }, { id: "cheese", name: "Cheese", priceDeltaPence: 80 }] },
+    { id: "extras", name: "Extras", minSelect: 0, maxSelect: 2, options: [{ id: "bacon", name: "Bacon", priceDeltaPence: 150, allergens: [] }, { id: "cheese", name: "Cheese", priceDeltaPence: 80, allergens: [] }] },
   ],
 };
 const show = (product: StorefrontProduct) => render(<AddToBasket locationSlug="k" brand={brand} product={product} />);
@@ -96,6 +96,19 @@ describe("AddToBasket", () => {
     await press("Increase quantity of Burger");
     expect(screen.queryByRole("checkbox", { name: /Slaw/ })).toBeNull();
     expect(screen.getByRole("checkbox", { name: /Cola/ })).toBeTruthy();
+  });
+
+  it("shows the allergens of a choice, and a second pick replaces the first where only one is allowed", async () => {
+    const option = (name: string, allergens: string[]) => ({ id: name, name, priceDeltaPence: 0, allergens });
+    show({ ...BURGER, optionGroups: [{ id: "dip", name: "Dip", minSelect: 0, maxSelect: 1, options: [option("Garlic mayo", ["eggs", "mustard"]), option("Ketchup", [])] }] });
+    await press("Add Burger");
+    const mayo = screen.getByRole<HTMLInputElement>("checkbox", { name: /Garlic mayo.*Contains Eggs, Mustard/ });
+    const ketchup = screen.getByRole<HTMLInputElement>("checkbox", { name: "Ketchup" });
+    await userEvent.click(mayo);
+    await userEvent.click(ketchup);
+    expect([mayo.checked, ketchup.checked]).toEqual([false, true]);
+    await userEvent.click(ketchup);
+    expect(ketchup.checked).toBe(false);
   });
 
   it("stops at the most of one dish", async () => {

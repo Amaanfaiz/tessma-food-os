@@ -37,6 +37,9 @@ export type KitchenOrder = OrderOrigin & {
   isDelivery: boolean;
   /** What the customer is allergic to. Must be confirmed when accepting (ADR 0021). */
   allergies: string | null;
+  /** To pack with it, only when asked for. */
+  cutlerySets: number;
+  napkins: boolean;
   /** Null = no driver has it, or the kitchen sent it out itself. */
   driverName: string | null;
   deliveryProblem: DeliveryProblem | null;
@@ -89,6 +92,9 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   cancellation: Cancellation | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
   allergies: string | null;
+  /** To pack with it, only when asked for. */
+  cutlerySets: number;
+  napkins: boolean;
   driverName: string | null;
   deliveryProblem: DeliveryProblem | null;
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];

@@ -10,6 +10,7 @@ import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { Icon } from "@/components/ui/Icon";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { TextField } from "@/components/ui/TextField";
+import { allergenLabel } from "@/lib/allergens";
 import { addItem, itemCount, itemKey, linesOf, MAX_NOTE, MAX_QUANTITY, setQuantity, tidyNote, type BasketItem } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
 import { formatPence, formatPriceDelta } from "@/lib/money";
@@ -192,10 +193,10 @@ export function OptionsDialog({
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
-  function toggle(groupId: string, optionId: string, single: boolean) {
+  function toggle(groupId: string, optionId: string, single: boolean, max: number) {
     setSelections((s) => {
       const current = s[groupId] ?? [];
-      if (single) return { ...s, [groupId]: [optionId] };
+      if (single || (max === 1 && !current.includes(optionId))) return { ...s, [groupId]: [optionId] };
       return { ...s, [groupId]: current.includes(optionId) ? current.filter((x) => x !== optionId) : [...current, optionId] };
     });
   }
@@ -255,9 +256,10 @@ export function OptionsDialog({
                     name={`${id}-${g.id}`}
                     label={o.name}
                     detail={formatPriceDelta(o.priceDeltaPence)}
+                    note={o.allergens.length > 0 ? `Contains ${o.allergens.map(allergenLabel).join(", ")}` : undefined}
                     invalid={!!error}
                     checked={(selections[g.id] ?? []).includes(o.id)}
-                    onChange={() => toggle(g.id, o.id, single)}
+                    onChange={() => toggle(g.id, o.id, single, g.maxSelect)}
                   />
                 ))}
                 {error && (

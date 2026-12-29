@@ -10,6 +10,7 @@ import { cx } from "@/components/ui/cx";
 import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
+import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/TextField";
 import { BackLink } from "./BackLink";
@@ -55,6 +56,8 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
   const [slot, setSlot] = useState("");
   /** null = not touched. Someone who wrote about an allergy in a dish's note finds the box open. */
   const [allergyTicked, setAllergyTicked] = useState<boolean | null>(null);
+  const [cutlerySets, setCutlerySets] = useState(0);
+  const [napkins, setNapkins] = useState(false);
   const { current, last, retry } = usePricedBasket(locationSlug, items, code, usePoints, isDelivery && isWholePostcode(postcode) ? tidy(postcode) : "");
   const [failure, setFailure] = useState<Extract<CheckoutResult, { ok: false }> | null>(null);
   const [sending, setSending] = useState(false);
@@ -139,6 +142,8 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
         usePoints,
         delivery: isDelivery ? { line1: text("line1"), line2: text("line2"), city: text("city"), postcode, driverNote: text("driverNote") } : undefined,
         allergies: form.has("allergies") ? text("allergies") : undefined,
+        cutlerySets,
+        napkins,
       });
     } catch {
       // The connection dropped, so the order may exist: keep the key and let them press again.
@@ -295,6 +300,20 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
             </p>
           </>
         )}
+      </Card>
+
+      <Card role="group" aria-labelledby="packing-title" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="packing-title" className="text-xl font-bold text-ink">
+            Cutlery and napkins
+          </h2>
+          <p className="text-ink-muted">Free, but only packed if you ask: it saves waste. The cutlery is wooden.</p>
+        </div>
+        <div className="flex min-h-12 flex-wrap items-center justify-between gap-3">
+          <span className="font-semibold text-ink">Sets of knife, fork and spoon</span>
+          <QuantityStepper label="cutlery sets" value={cutlerySets} min={0} max={20} onChange={setCutlerySets} />
+        </div>
+        <ChoiceRow type="checkbox" name="napkins" label="Add napkins" checked={napkins} onChange={(event) => setNapkins(event.target.checked)} />
       </Card>
 
       <Card>

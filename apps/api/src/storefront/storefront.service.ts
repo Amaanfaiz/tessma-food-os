@@ -144,7 +144,7 @@ export class StorefrontService {
                     name: true,
                     minSelect: true,
                     maxSelect: true,
-                    modifiers: { where: { isAvailable: true }, orderBy: order, select: { id: true, name: true, priceDeltaPence: true } },
+                    modifiers: { where: { isAvailable: true }, orderBy: order, select: { id: true, name: true, priceDeltaPence: true, allergens: true } },
                   },
                 },
               },

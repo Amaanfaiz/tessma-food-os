@@ -70,7 +70,7 @@ export type Product = {
   sortOrder: number;
   modifierGroupIds: string[];
 };
-export type Modifier = { id: string; name: string; priceDeltaPence: number; isAvailable: boolean; sortOrder: number };
+export type Modifier = { id: string; name: string; priceDeltaPence: number; allergens: string[]; isAvailable: boolean; sortOrder: number };
 export type ModifierGroup = {
   id: string;
   brandId: string;

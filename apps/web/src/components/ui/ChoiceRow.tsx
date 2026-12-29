@@ -5,9 +5,10 @@ import { cx } from "./cx";
 export function ChoiceRow({
   label,
   detail,
+  note,
   invalid = false,
   ...rest
-}: { type: "radio" | "checkbox"; label: string; detail?: string; invalid?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
+}: { type: "radio" | "checkbox"; label: string; detail?: string; /** Smaller, under the label. */ note?: string; invalid?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label
       className={cx(
@@ -18,7 +19,10 @@ export function ChoiceRow({
     >
       <span className="flex items-center gap-3 font-semibold">
         <input className="size-5 shrink-0 accent-primary-600" {...rest} />
-        {label}
+        <span className="flex flex-col">
+          {label}
+          {note && <span className="text-sm font-normal">{note}</span>}
+        </span>
       </span>
       {detail && <span className="tabular-nums">{detail}</span>}
     </label>

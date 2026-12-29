@@ -9,7 +9,7 @@ const dish = (over: Partial<StorefrontProduct> = {}): StorefrontProduct => ({
   pricePence: 600,
   allergens: [], picture: null, photo: null,
   isAvailable: true,
-  optionGroups: [{ id: "g", name: "Size", minSelect: 1, maxSelect: 1, options: [{ id: "large", name: "Large", priceDeltaPence: 150 }] }],
+  optionGroups: [{ id: "g", name: "Size", minSelect: 1, maxSelect: 1, options: [{ id: "large", name: "Large", priceDeltaPence: 150, allergens: [] }] }],
   ...over,
 });
 const menus = (product: StorefrontProduct): StorefrontMenu[] => [

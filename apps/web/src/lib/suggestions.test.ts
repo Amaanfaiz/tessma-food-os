@@ -16,7 +16,7 @@ describe("suggestionsFor", () => {
   });
 
   it("leaves out what is sold out, needs a choice, or costs nearly as much", () => {
-    expect(ids([[biryani], [dish("gone", 300, { isAvailable: false }), dish("choose", 300, { optionGroups: [group] }), dish("curry", 667), dish("side", 666)]])).toEqual(["side"]);
+    expect(ids([[biryani], [dish("gone", 300, { isAvailable: false }), dish("choose", 300, { optionGroups: [group] }), dish("curry", 667), dish("side", 666), dish("fries", 300, { optionGroups: [{ ...group, minSelect: 0 }] })]])).toEqual(["side", "fries"]);
   });
 
   it("offers nothing when there is nothing else, and never a long list", () => {

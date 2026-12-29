@@ -102,6 +102,9 @@ export interface KitchenOrder extends OrderOrigin {
   collectionAt: string;
   isDelivery: boolean;
   allergies: string | null;
+  /** To pack with it (ADR 0031). */
+  cutlerySets: number;
+  napkins: boolean;
   /** The driver who took it. Null = nobody yet, or the kitchen sent it out itself. */
   driverName: string | null;
   /** Why the last driver brought it back, until it goes out again. */

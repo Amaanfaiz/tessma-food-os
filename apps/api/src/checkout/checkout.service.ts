@@ -201,6 +201,8 @@ export class CheckoutService {
             customerName: request.customer.name,
             customerPhone: request.customer.phone,
             allergies: request.allergies,
+            cutlerySets: request.cutlerySets,
+            napkins: request.napkins,
             collectionAt,
             ...(request.delivery &&
               basket.delivery && {
@@ -285,8 +287,8 @@ const paymentFailed = () =>
   new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
 
 /** What was ordered, by whom and for when. Not the payment token: a retry may pay differently. */
-function hashRequest(locationSlug: string, { lines, discountCode, usePoints, delivery, allergies, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
+function hashRequest(locationSlug: string, { lines, discountCode, usePoints, delivery, allergies, cutlerySets, napkins, customer, collectionAt, expectedTotalPence }: CheckoutRequest): string {
   const ordered = lines.map(({ productId, optionIds, quantity, note }) => [productId, optionIds, quantity, ...(note ? [note] : [])]);
-  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : []), ...(usePoints ? [{ usePoints }] : []), ...(delivery ? [{ delivery }] : []), ...(allergies ? [{ allergies }] : [])];
+  const content = [locationSlug, ordered, customer.name, customer.phone, collectionAt, expectedTotalPence, ...(discountCode ? [discountCode] : []), ...(usePoints ? [{ usePoints }] : []), ...(delivery ? [{ delivery }] : []), ...(allergies ? [{ allergies }] : []), ...(cutlerySets || napkins ? [{ cutlerySets, napkins }] : [])];
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }

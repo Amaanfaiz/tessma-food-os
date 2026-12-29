@@ -67,6 +67,19 @@ describe("CheckoutView", () => {
     expect(placeOrder.mock.calls[0][1]).toMatchObject({ usePoints: true, expectedTotalPence: 245, name: "Sam" });
   });
 
+  it("packs nothing unless they ask for cutlery or napkins", async () => {
+    placeOrder.mockResolvedValue({ ok: false, code: "payment_failed", message: "The payment didn’t go through.", fieldErrors: {} });
+    show();
+    await submit();
+    await waitFor(() => expect(placeOrder.mock.calls[0][1]).toMatchObject({ cutlerySets: 0, napkins: false }));
+    const more = screen.getByRole("button", { name: "Increase quantity of cutlery sets" });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Add napkins" }));
+    await submit();
+    await waitFor(() => expect(placeOrder.mock.calls[1][1]).toMatchObject({ cutlerySets: 2, napkins: true }));
+  });
+
   it("sends an allergy only when there is one, and asks for it when it isn't written", async () => {
     placeOrder.mockResolvedValue({ ok: false, code: "validation_failed", message: "Check the highlighted fields.", fieldErrors: { allergies: "Write what the allergy is." } });
     show();

@@ -100,7 +100,8 @@ Mobile-first; two columns from 1024 px (menu + sticky basket).
 3. **Brand banner** in the brand's accent, then **categories** with product cards: name,
    description, allergens, price, Add. Unavailable products show **Sold out** and can't be added.
 4. **Options dialog** (native modal: focus trapped, Escape closes): required choices
-   pre-selected, optional extras with limits, live price, quantity.
+   pre-selected, optional extras with limits, live price, quantity. A choice shows the allergens it adds.
+   The kitchen reads answers without the questions, so write "Large biryani", not "Large" ([0031](../decisions/0031-choices-and-cutlery.md)).
    **Goes well with**: up to four cheaper dishes from the brand's other sections, never ticked beforehand,
    added as their own basket lines (`lib/suggestions.ts`).
 5. **One basket across brands**, grouped by brand with its colour, quantities editable,

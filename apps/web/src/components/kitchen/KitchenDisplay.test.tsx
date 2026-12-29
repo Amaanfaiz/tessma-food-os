@@ -17,6 +17,8 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   tableLabel: null,
   unpaid: false,
   allergies: null,
+  cutlerySets: 0,
+  napkins: false,
   driverName: null,
   deliveryProblem: null,
   lines: [{ id: `${reference}-1`, name: "Fries", brandName: "B", options: [], quantity: 1, note: null, stationId: "fryer", prepStatus: "waiting" }],
@@ -44,6 +46,11 @@ describe("KitchenDisplay", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("says what to pack, only when the customer asked", () => {
+    render(<KitchenDisplay initial={board(order("AAA111", { cutlerySets: 2, napkins: true }), order("BBB222"))} station="fryer" />);
+    expect(screen.getAllByText(/^Pack:/).map((p) => p.textContent)).toEqual(["Pack: 2 cutlery sets and napkins"]);
   });
 
   it("an allergy has to be read before the order is accepted", async () => {

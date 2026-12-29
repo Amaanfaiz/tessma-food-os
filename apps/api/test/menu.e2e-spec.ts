@@ -220,6 +220,21 @@ describe('menu catalogue: roles, brand boundaries and tenant isolation (e2e)', (
     });
   });
 
+  it('an option has allergens of its own, and a new list must be confirmed', async () => {
+    const path = `/v1/modifier-groups/${wingsGroup}/modifiers`;
+    const dip = { name: 'Garlic mayo', allergens: ['eggs', 'mustard'] };
+    expect(detailPaths(await as(adminA).post(path, dip).expect(400))).toEqual(['allergensConfirmed']);
+    expect(detailPaths(await as(adminA).post(path, { ...dip, allergens: ['garlic'], allergensConfirmed: true }).expect(400))).toEqual(['allergens.0']);
+    const { id, allergens } = (await as(adminA).post(path, { ...dip, allergensConfirmed: true }).expect(201)).body.data;
+    expect(allergens).toEqual(['eggs', 'mustard']);
+    expect(detailPaths(await as(adminA).patch(`/v1/modifiers/${id}`, { allergens: [] }).expect(400))).toEqual(['allergensConfirmed']);
+    await as(adminA).patch(`/v1/modifiers/${id}`, { allergensConfirmed: true }).expect(400); // nothing to change
+    expect((await as(adminA).patch(`/v1/modifiers/${id}`, { priceDeltaPence: 50 }).expect(200)).body.data.allergens).toEqual(['eggs', 'mustard']);
+    expect((await as(adminA).patch(`/v1/modifiers/${id}`, { allergens: ['eggs'], allergensConfirmed: true }).expect(200)).body.data.allergens).toEqual(['eggs']);
+    const group = { name: 'More dips', modifiers: [{ name: 'Tahini', allergens: ['sesame'] }] };
+    await as(adminA).post(`/v1/brands/${a.brands[1].id}/modifier-groups`, group).expect(400);
+  });
+
   describe('GET /v1/brands/:brandId/menu', () => {
     it("returns only that brand's categories, products and option groups, for any role", async () => {
       const res = await as(kitchenA).get(`/v1/brands/${a.brands[0].id}/menu`).expect(200);

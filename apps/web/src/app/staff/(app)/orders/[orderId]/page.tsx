@@ -10,6 +10,7 @@ import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { takenOffOrder } from "@/lib/loyalty";
+import { packingText } from "@/lib/packing";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { canCancel, DELIVERY_PROBLEMS, originText, statusLabel, type OrderDetail } from "@/lib/order-types";
 import type { StaffMessage } from "@/lib/messages";
@@ -59,6 +60,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
     ["Kitchen", order.locationName],
     ...(order.customerName ? [["Customer", order.customerName]] : []),
     ...(order.customerPhone ? [["Phone", order.customerPhone]] : []),
+    ...(packingText(order) ? [["Pack", packingText(order)]] : []),
     ["Payment", paymentText(order)],
   ];
   return (

@@ -8,6 +8,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { slotDay, slotTime } from "@/lib/collection-text";
+import { packingText } from "@/lib/packing";
 import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
 import { ringNewOrder, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
 import { DELIVERY_PROBLEMS, originText, statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
@@ -231,6 +232,7 @@ function TicketCard({
       {order.deliveryProblem && (
         <p className="rounded-md bg-warning-50 px-3 py-2 font-semibold text-warning-800">Brought back: {DELIVERY_PROBLEMS[order.deliveryProblem]}</p>
       )}
+      {packingText(order) && <p className="rounded-md bg-canvas px-3 py-2 text-lg font-semibold text-ink">Pack: {packingText(order)}</p>}
       {order.driverName && <p className="text-lg text-ink">Driver: {order.driverName}</p>}
       {order.status === "placed" && !order.allergies && button("Accept", { step: "accept" })}
       {order.status === "placed" && order.allergies && !confirming && (

@@ -137,18 +137,24 @@ export async function saveModifierAction(
   formData: FormData,
 ): Promise<FormState> {
   const token = await tokenOrSignIn();
-  const values = textValues(formData, ["name", "priceDelta"]);
+  const allergens = formData.getAll("allergens").map(String).sort();
+  const confirmed = checked(formData, "allergensConfirmed");
+  const values: Record<string, string> = { ...textValues(formData, ["name", "priceDelta", "originalAllergens"]), allergens: allergens.join(","), allergensConfirmed: confirmed ? "on" : "" };
   const errors: Record<string, string> = {};
   const priceDeltaPence = priceField({ priceDelta: values.priceDelta || "0" }, "priceDelta", "the extra cost", errors);
+  // Same rule as for a dish: a changed list must have been checked.
+  const allergensChanged = values.allergens !== values.originalAllergens;
+  if (allergensChanged && !confirmed) errors.allergensConfirmed = "Confirm you have checked the allergens against the recipe.";
+  const allergenFields = allergensChanged ? { allergens, allergensConfirmed: true } : {};
   if (Object.keys(errors).length > 0) return invalid(prev, values, errors);
 
   const result = modifierId
     ? await apiRequest(`/v1/modifiers/${enc(modifierId)}`, {
         method: "PATCH",
         token,
-        body: { name: values.name, priceDeltaPence, isAvailable: checked(formData, "isAvailable") },
+        body: { name: values.name, priceDeltaPence, ...allergenFields, isAvailable: checked(formData, "isAvailable") },
       })
-    : await apiRequest(`/v1/modifier-groups/${enc(groupId)}/modifiers`, { method: "POST", token, body: { name: values.name, priceDeltaPence } });
+    : await apiRequest(`/v1/modifier-groups/${enc(groupId)}/modifiers`, { method: "POST", token, body: { name: values.name, priceDeltaPence, ...allergenFields } });
   if (!result.ok) {
     const state = failedState(result, values, prev);
     if (state.fieldErrors?.priceDeltaPence) state.fieldErrors.priceDelta = state.fieldErrors.priceDeltaPence;

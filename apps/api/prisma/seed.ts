@@ -12,6 +12,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { SUGGESTED } from '../src/loyalty/loyalty.schemas.js';
 import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from '../src/auth/password.js';
+import { seedChoices, seedOptionAllergens } from './seed-choices.js';
 import { seedExtras } from './seed-extras.js';
 import { seedMenus } from './seed-menu.js';
 import { seedPhotos, seedPictures } from './seed-pictures.js';
@@ -139,7 +140,11 @@ async function main() {
   await seedDeliveryAreas(tenantId, locationId);
   await seedPictures(prisma, tenantId);
   await seedPhotos(prisma, tenantId);
-  if (process.env.SEED_EXTRAS !== 'off') await seedExtras(prisma, tenantId, companyId); // sets its own pictures
+  if (process.env.SEED_EXTRAS !== 'off') {
+    await seedExtras(prisma, tenantId, companyId); // sets its own pictures
+    await seedChoices(prisma, tenantId);
+  }
+  await seedOptionAllergens(prisma, tenantId);
   // Made-up catering packages and prices (ADR 0024), only if there are none.
   if ((await prisma.cateringItem.count({ where: { tenantId } })) === 0) {
     await prisma.cateringItem.createMany({

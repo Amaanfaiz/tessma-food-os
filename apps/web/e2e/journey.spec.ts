@@ -739,6 +739,8 @@ test("a customer has an order delivered", async ({ browser }) => {
     await field(customer, "Town or city").fill("Altrincham");
     await field(customer, "Note for the driver (optional)").fill("Ring the bell twice");
     await customer.getByRole("checkbox", { name: "Someone eating this has a food allergy" }).check();
+    await customer.getByRole("button", { name: "Increase quantity of cutlery sets" }).click();
+    await customer.getByRole("checkbox", { name: "Add napkins" }).check();
     await customer.getByRole("button", { name: "Place order · £23.89" }).click();
     await expect(text(customer, "Write what the allergy is.")).toBeVisible();
     await field(customer, "What are they allergic to?").fill("Peanuts");
@@ -755,6 +757,7 @@ test("a customer has an order delivered", async ({ browser }) => {
     await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
     await expect(ticket()).toContainText("Allergy: Peanuts");
     await expect(ticket()).toContainText("Note: less spicy, no onions");
+    await expect(ticket()).toContainText("Pack: 1 cutlery set and napkins");
     await expect(ticket()).not.toContainText("Ring the bell");
     await ticket().getByRole("button", { name: /^Accept/ }).click();
     await ticket().getByRole("button", { name: /^Allergy read, accept/ }).click();

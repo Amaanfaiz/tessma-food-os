@@ -21,7 +21,7 @@ export type StorefrontOptionGroup = {
   name: string;
   minSelect: number;
   maxSelect: number;
-  options: { id: string; name: string; priceDeltaPence: number }[];
+  options: { id: string; name: string; priceDeltaPence: number; /** Added to those of the dish. */ allergens: string[] }[];
 };
 export type StorefrontProduct = {
   id: string;

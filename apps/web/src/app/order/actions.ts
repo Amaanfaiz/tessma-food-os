@@ -46,6 +46,8 @@ export type CheckoutInput = {
   delivery?: { line1: string; line2: string; city: string; postcode: string; driverNote: string };
   /** Left out = none. Empty = there is one, but it isn't written yet: the API asks for it. */
   allergies?: string;
+  cutlerySets?: number;
+  napkins?: boolean;
 };
 export type CheckoutResult =
   | { ok: true; orderId: string }
@@ -56,11 +58,11 @@ export async function placeOrderAction(locationSlug: string, input: CheckoutInpu
   if (typeof locationSlug !== "string" || !/^[a-z0-9-]{1,60}$/.test(locationSlug) || typeof input !== "object" || input === null) {
     return { ok: false, code: "validation_failed", message: "This order can’t be placed.", fieldErrors: {} };
   }
-  const { idempotencyKey, name, phone, collectionAt, paymentToken, expectedTotalPence, lines, discountCode, usePoints, delivery, allergies } = input;
+  const { idempotencyKey, name, phone, collectionAt, paymentToken, expectedTotalPence, lines, discountCode, usePoints, delivery, allergies, cutlerySets, napkins } = input;
   const result = await apiRequest<CustomerOrder>(`/v1/storefront/${TENANT()}/locations/${locationSlug}/orders`, {
     method: "POST",
     token: await getCustomerToken(), // keeps the order with their account
-    body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines, discountCode: discountCode || undefined, usePoints, delivery, allergies },
+    body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines, discountCode: discountCode || undefined, usePoints, delivery, allergies, cutlerySets, napkins },
   });
   if (result.ok) return { ok: true, orderId: result.data.id };
 

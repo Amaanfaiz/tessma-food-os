@@ -96,7 +96,7 @@ describe('public storefront (e2e)', () => {
     const [smash, soldOut] = categories[0].products;
     expect(smash).toMatchObject({ name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], picture: 'burger', photo: 'smash_burger', isAvailable: true });
     expect(smash.optionGroups).toEqual([
-      { id: expect.any(String), name: 'Extras', minSelect: 0, maxSelect: 2, options: [{ id: expect.any(String), name: 'Bacon', priceDeltaPence: 150 }] },
+      { id: expect.any(String), name: 'Extras', minSelect: 0, maxSelect: 2, options: [{ id: expect.any(String), name: 'Bacon', priceDeltaPence: 150, allergens: [] }] },
     ]);
     expect(soldOut).toMatchObject({ name: 'Sold Out Special', isAvailable: false, allergens: [], picture: null, photo: null });
   });
