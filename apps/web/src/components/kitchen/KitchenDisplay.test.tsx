@@ -4,8 +4,8 @@ import { REFRESH_MS } from "@/lib/use-kitchen-board";
 import type { KitchenBoard, KitchenOrder } from "@/lib/order-types";
 import { KitchenDisplay } from "./KitchenDisplay";
 
-const { step, undo } = vi.hoisted(() => ({ step: vi.fn(), undo: vi.fn() }));
-vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo }));
+const { step, undo, auto } = vi.hoisted(() => ({ step: vi.fn(), undo: vi.fn(), auto: vi.fn() }));
+vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto }));
 
 const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrder => ({
   id: reference,
@@ -26,7 +26,7 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
 });
 const board = (...orders: KitchenOrder[]): KitchenBoard => ({
   now: "2026-12-15T12:00:00.000Z",
-  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London" },
+  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London", autoAccept: false },
   stations: [{ id: "fryer", name: "Fryer" }],
   orders,
   cancelled: [],
@@ -67,6 +67,22 @@ describe("KitchenDisplay", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Allergy read, accept/ })));
     expect(step).toHaveBeenCalledWith("AAA111", { step: "accept", allergiesRead: true });
     expect(screen.getByText("Allergy: peanuts")).toBeTruthy(); // still there while cooking
+  });
+
+  it("switches between accepting by hand and automatically, and stays put when that fails", async () => {
+    const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+    auto.mockResolvedValueOnce({ ok: false, message: "No connection. Nothing was changed. Try again." }).mockResolvedValue({ ok: true });
+    render(<KitchenDisplay initial={board()} station="all" />);
+    expect(screen.getByText("Accepting: by hand")).toBeTruthy();
+    await press("Turn on automatic");
+    expect(screen.getByRole("alert").textContent).toContain("Nothing was changed");
+    expect(screen.getByText("Accepting: by hand")).toBeTruthy();
+    await press("Turn on automatic");
+    expect(auto).toHaveBeenLastCalledWith("loc", true);
+    expect(screen.getByText("Accepting: automatic")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await press("Turn off automatic");
+    expect(auto).toHaveBeenLastCalledWith("loc", false);
   });
 
   it("shows the table, and asks for the money before a phone order is handed over", () => {
@@ -232,6 +248,16 @@ describe("KitchenDisplay", () => {
       await refresh();
       expect(notes).not.toHaveBeenCalled();
       fetchMock.mockImplementation(async () => answer(board(order("AAA111"), order("BBB222"))));
+      await refresh();
+      await refresh();
+      expect(notes).toHaveBeenCalledTimes(CHIME);
+    });
+
+    it("rings for an order that was accepted automatically", async () => {
+      render(<KitchenDisplay initial={board()} station="all" />);
+      await tap("Sound: off");
+      notes.mockReset();
+      fetchMock.mockImplementation(async () => answer(board(order("AAA111", { status: "accepted" }))));
       await refresh();
       await refresh();
       expect(notes).toHaveBeenCalledTimes(CHIME);

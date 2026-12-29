@@ -93,7 +93,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
                     {h.undone && "Undone: back to "}
                     {statusLabel(h.status, delivery !== null).label}
                   </span>
-                  <span className="text-ink-muted"> · {h.by ?? "Checkout"}</span>
+                  <span className="text-ink-muted"> · {h.by ?? (h.status === "accepted" ? "Automatic" : "Checkout")}</span>
                 </span>
                 <span className="text-right text-sm text-ink-muted">{when(h.at)}</span>
               </li>

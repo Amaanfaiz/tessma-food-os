@@ -53,7 +53,8 @@ export type Undo =
   | { step: "prep"; from: "preparing" | "ready"; lines: { id: string; to: "waiting" | "preparing" }[] };
 export type KitchenBoard = {
   now: string;
-  location: { id: string; name: string; timeZone: string };
+  /** `autoAccept`: new orders are accepted without a tap, except with an allergy. */
+  location: { id: string; name: string; timeZone: string; autoAccept: boolean };
   stations: { id: string; name: string }[];
   orders: KitchenOrder[];
   /** Cancelled a moment ago while someone may be cooking it. */

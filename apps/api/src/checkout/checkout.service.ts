@@ -10,6 +10,7 @@ import type { MessageView } from '../messages/messages.schemas.js';
 import { messagesSelect, openMessages } from '../messages/order-messages.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
+import { autoAccept } from '../orders/order-status.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
@@ -274,6 +275,7 @@ export class CheckoutService {
       await tx.orderStatusEvent.create({
         data: { tenantId, orderId: order.id, fromStatus: 'pending_payment', toStatus, note: paid ? 'Payment succeeded' : 'Payment failed' },
       });
+      if (paid) await autoAccept(tx, tenantId, order.id);
     });
     const now = await this.prisma.order.findFirstOrThrow({ where: { tenantId, id: order.id }, select: { status: true, cancelReason: true } });
     if (isUnpaid(now)) throw paymentFailed();

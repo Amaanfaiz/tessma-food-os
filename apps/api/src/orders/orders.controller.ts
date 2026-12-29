@@ -1,16 +1,18 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
-import { CurrentAuth, TenantId } from '../auth/decorators.js';
+import { CurrentAuth, Roles, TenantId } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import {
   acceptSchema,
+  autoAcceptSchema,
   cancelSchema,
   listOrdersSchema,
   paySchema,
   prepSchema,
   undoSchema,
   type Accept,
+  type AutoAccept,
   type Cancel,
   type KitchenBoard,
   type KitchenOrder,
@@ -49,6 +51,17 @@ export class OrdersController {
   @Get('locations/:locationId/kitchen-board')
   async board(@TenantId() tenantId: string, @Param('locationId', { schema: uuid }) locationId: string): Promise<{ data: KitchenBoard }> {
     return { data: await this.orders.board(tenantId, locationId) };
+  }
+
+  /** The kitchen's own staff may switch it too: they see how busy it is (ADR 0032). */
+  @Roles('admin', 'kitchen')
+  @Put('locations/:locationId/auto-accept')
+  async setAutoAccept(
+    @CurrentAuth() auth: AuthContext,
+    @Param('locationId', { schema: uuid }) locationId: string,
+    @Body({ schema: autoAcceptSchema }) { on }: AutoAccept,
+  ): Promise<{ data: { autoAccept: boolean } }> {
+    return { data: await this.orders.setAutoAccept(auth, locationId, on) };
   }
 
   @HttpCode(200)

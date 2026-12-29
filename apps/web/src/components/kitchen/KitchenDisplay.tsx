@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
+import { AutoAcceptSwitch } from "@/components/staff/AutoAcceptSwitch";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -29,7 +30,7 @@ const PREP_LABEL: Record<PrepStatus, string> = { waiting: "Waiting", preparing: 
 
 /** The screen on the kitchen wall: one station's dishes, or all of them. Big targets, no names or addresses. */
 export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; station: string }) {
-  const { board, offline, signedOut, replace } = useKitchenBoard(initial);
+  const { board, offline, signedOut, replace, setAutoAccept } = useKitchenBoard(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [last, setLast] = useState<LastTap | null>(null);
@@ -45,7 +46,9 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
   useEffect(() => {
     const before = seen.current;
     seen.current = new Set([...(before ?? []), ...board.orders.map((o) => o.id)]);
-    if (before && tickets(board.orders, station).fresh.some((t) => !before.has(t.order.id))) ringNewOrder();
+    // One that was accepted automatically never shows as new, but the kitchen must hear it all the same.
+    const { fresh, cooking } = tickets(board.orders, station);
+    if (before && [...fresh, ...cooking].some((t) => t.order.status !== "preparing" && !before.has(t.order.id))) ringNewOrder();
   }, [board, station]);
 
   async function send(orderId: string, ask: () => Promise<OrderStepResult>): Promise<OrderStepResult> {
@@ -100,6 +103,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
           {sound === "on" ? "Sound: on" : sound === "off" ? "Sound: off" : "Start the sound"}
         </Button>
       </div>
+      <AutoAcceptSwitch locationId={location.id} on={location.autoAccept} disabled={signedOut} onChanged={setAutoAccept} />
       <nav aria-label="Stations">
         <ul className="flex flex-wrap gap-2">
           {tabs.map((t) => (

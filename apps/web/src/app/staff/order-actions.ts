@@ -34,6 +34,18 @@ async function send(token: string, orderId: string, path: string, body?: object)
   return { ok: false, message: result.status === 0 ? "No connection. Try again: repeating a step is safe." : result.message, refused: result.status === 409 };
 }
 
+/** Who accepts new orders in a kitchen: the system (`on`) or its staff. Admins and that kitchen's own staff may (the API checks). */
+export async function setAutoAcceptAction(locationId: string, on: boolean): Promise<{ ok: true } | { ok: false; message: string }> {
+  const token = await tokenOrSignIn();
+  const result = await apiRequest(`/v1/locations/${encodeURIComponent(locationId)}/auto-accept`, { method: "PUT", token, body: { on } });
+  if (result.ok) {
+    refresh();
+    return { ok: true };
+  }
+  if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
+  return { ok: false, message: result.status === 0 ? "No connection. Nothing was changed. Try again." : result.message };
+}
+
 /** Cancels an order and refunds it. Sent again, it only retries a refund that failed. */
 export async function cancelOrderAction(orderId: string, prev: FormState, formData: FormData): Promise<FormState> {
   const token = await tokenOrSignIn();

@@ -221,6 +221,7 @@ export class OrdersService {
         id: true,
         name: true,
         timeZone: true,
+        autoAccept: true,
         stations: { where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } },
       },
     });
@@ -250,6 +251,19 @@ export class OrdersService {
       orders: orders.map(toKitchenOrder),
       cancelled: cancelled.map(({ orderId }) => ({ id: orderId, reference: orderReference(orderId) })),
     };
+  }
+
+  /** Changes who accepts orders from now on. Orders that are already waiting stay with the staff. */
+  async setAutoAccept({ tenantId, userId: actorUserId }: AuthContext, locationId: string, on: boolean): Promise<{ autoAccept: boolean }> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.location.updateMany({ where: { tenantId, id: locationId, autoAccept: !on }, data: { autoAccept: on } });
+      if (count > 0) {
+        await this.audit.record({ tenantId, actorUserId, action: on ? 'location.auto_accept_on' : 'location.auto_accept_off', entityType: 'location', entityId: locationId }, tx);
+      } else if ((await tx.location.count({ where: { tenantId, id: locationId } })) === 0) {
+        throw ApiError.notFound('Location');
+      }
+    });
+    return { autoAccept: on };
   }
 
   /** An order with an allergy can't be accepted by one quick tap: someone has to say that they read it (ADR 0021). */

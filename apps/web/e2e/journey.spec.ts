@@ -906,7 +906,7 @@ test("staff take orders on the till: a table in cash, and a phone order paid at 
   const button = (name: string | RegExp) => staff.getByRole("button", { name }).filter({ visible: true });
   const ticket = (reference: string) => staff.getByRole("article", { name: `Order ${reference}` });
   /** Sends the order and gives the code to call out. */
-  const send = async (name: string) => {
+  const send = async (name: string | RegExp) => {
     await button(name).click();
     await expect(text(staff, "Sent to the kitchen")).toBeVisible();
     return (await text(staff, /^[0-9A-F]{6}$/).innerText()).trim();
@@ -954,6 +954,23 @@ test("staff take orders on the till: a table in cash, and a phone order paid at 
   await expect(ticket(phone)).toHaveCount(0);
   await ticket(table).getByRole("button", { name: /^Served/ }).click();
   await expect(ticket(table)).toHaveCount(0);
+
+  // With automatic accepting on, the next order can be cooked without a tap on Accept.
+  await button("Turn on automatic").click();
+  await expect(text(staff, "Accepting: automatic")).toBeVisible();
+  await staff.getByRole("link", { name: "Till", exact: true }).click();
+  await button("New order").click();
+  await button("BIRYANISM").click();
+  await button(/^Cucumber Raita/).click();
+  await staff.getByRole("radio", { name: "Takeaway" }).filter({ visible: true }).check();
+  const automatic = await send(/^Paid £2.50, send$/);
+  await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+  await expect(ticket(automatic)).toContainText("Accepted");
+  await ticket(automatic).getByRole("button", { name: /^Ready/ }).click();
+  await ticket(automatic).getByRole("button", { name: /^Collected/ }).click();
+  await expect(ticket(automatic)).toHaveCount(0);
+  await button("Turn off automatic").click(); // the other tests use this kitchen too
+  await expect(text(staff, "Accepting: by hand")).toBeVisible();
   expect(problems).toEqual([]);
 });
 

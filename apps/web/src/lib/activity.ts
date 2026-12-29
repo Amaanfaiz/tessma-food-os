@@ -40,6 +40,8 @@ const ACTIONS: Record<string, string> = {
   "location.delivery_area_added": "Added a delivery area at",
   "location.delivery_area_changed": "Changed a delivery area at",
   "location.delivery_area_removed": "Removed a delivery area at",
+  "location.auto_accept_on": "Started accepting orders automatically at",
+  "location.auto_accept_off": "Went back to accepting orders by hand at",
   "location.delivery_paused": "Paused delivery at",
   "location.delivery_resumed": "Started delivery again at",
   "location.station_routes_set": "Chose which station cooks what at",

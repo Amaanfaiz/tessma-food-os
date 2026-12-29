@@ -7,6 +7,19 @@ export async function lockOrder(tx: Prisma.TransactionClient, tenantId: string, 
   await tx.$queryRaw`SELECT 1 FROM orders WHERE tenant_id = ${tenantId}::uuid AND id = ${orderId}::uuid FOR UPDATE`;
 }
 
+/**
+ * Accepts a new order without a tap, if its kitchen works that way right now (ADR 0032). Call it in the transaction that places the order.
+ * One with an allergy always waits for a person (ADR 0021).
+ */
+export async function autoAccept(tx: Prisma.TransactionClient, tenantId: string, orderId: string): Promise<void> {
+  const { count } = await tx.order.updateMany({
+    where: { tenantId, id: orderId, status: 'placed', allergies: null, location: { autoAccept: true } },
+    data: { status: 'accepted' },
+  });
+  if (count === 0) return;
+  await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: 'placed', toStatus: 'accepted', note: 'Accepted automatically' } });
+}
+
 /** The new status and its line in the order's history. `also`: what changes with it. */
 export async function setStatus(
   tx: Prisma.TransactionClient,
