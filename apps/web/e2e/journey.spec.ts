@@ -267,7 +267,7 @@ test("an admin finds every page behind the menu button on a phone", async ({ pag
   const links = page.getByRole("navigation", { name: "Staff" }).getByRole("link");
   await expect(links).toHaveCount(0);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(links).toHaveCount(15);
+  await expect(links).toHaveCount(16);
   await links.getByText("Sales", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sales", exact: true })).toBeVisible();
   await expect(links).toHaveCount(0);
@@ -1004,6 +1004,27 @@ test("a customer says yes to offers, and an admin finds them and stops the email
     await expect(admin.getByRole("heading", { name: "Olive Example" })).toBeVisible();
     await expect(admin.getByRole("link", { name: reference }).filter({ visible: true })).toBeVisible();
     await expect(text(admin, "Said yes to email offers when signing up")).toBeVisible();
+  });
+
+  await test.step("an admin switches the welcome message on; it is prepared once, and not sent", async () => {
+    const back = admin.url();
+    await admin.goto("/staff/marketing?view=welcome");
+    await expect(text(admin, "Test mode: nothing is sent")).toBeVisible();
+    await field(admin, "Text").fill("Hi {name}, use {code}");
+    await admin.getByRole("checkbox", { name: /is on/ }).check();
+    await admin.getByRole("button", { name: "Save message" }).click();
+    await expect(text(admin, "Choose the discount code that {code} stands for.")).toBeVisible();
+    await expect(field(admin, "Text")).toHaveValue("Hi {name}, use {code}");
+    await field(admin, "Text").fill("Hi {name}, browser test welcome.");
+    await admin.getByRole("button", { name: "Save message" }).click();
+    await expect(text(admin, "Message saved.")).toBeVisible();
+    await admin.getByRole("link", { name: /^Prepared/ }).click();
+    await admin.getByRole("button", { name: "Prepare now" }).click();
+    await expect(text(admin, "1 message prepared. Nothing was sent.")).toBeVisible();
+    await expect(text(admin, /browser test welcome\.[\s\S]*You can stop them at any time/)).toBeVisible();
+    await admin.getByRole("button", { name: "Prepare now" }).click();
+    await expect(text(admin, "Nothing new to prepare.")).toBeVisible();
+    await admin.goto(back);
   });
 
   await test.step("the admin stops the emails; the customer sees it, and the log keeps it", async () => {

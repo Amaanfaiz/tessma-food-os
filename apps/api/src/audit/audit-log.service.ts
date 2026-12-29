@@ -15,7 +15,7 @@ const IN_AREA: Record<Area, Prisma.AuditEventWhereInput> = {
   menu: startsWith('brand.', 'category.', 'product.', 'modifier', 'tax_rate.'),
   locations: startsWith('location.', 'station.', 'table.created', 'table.updated'),
   team: startsWith('staff.', 'auth.password'),
-  discounts: startsWith('discount.', 'loyalty.'),
+  discounts: startsWith('discount.', 'loyalty.', 'marketing.'),
   customers: startsWith('catering_', 'feedback.', 'customer.'),
   orders: ORDERS,
   sign_ins: SIGN_INS,

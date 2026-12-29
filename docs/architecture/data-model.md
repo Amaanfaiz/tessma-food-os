@@ -49,6 +49,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `customers` | A customer's account: email, scrypt password hash, name, optional phone and birthday (no year). Orders made while signed in point to it ([ADR 0015](../decisions/0015-customer-accounts.md)). |
 | `loyalty_settings` | The loyalty rules of a tenant. Points aren't stored: they are added up from `orders` ([ADR 0016](../decisions/0016-loyalty.md)). |
 | `offer_consents` | Every yes or no to offers by email or text: the exact words, when, where and by whom. Append-only, deleted with the account ([ADR 0023](../decisions/0023-customer-list-and-offers.md)). |
+| `marketing_rules` | The three automatic messages of a tenant: on or off, when, the words, an optional discount code ([ADR 0029](../decisions/0029-automatic-messages.md)). No row = the suggestion, off. |
+| `marketing_messages` | Messages prepared for customers, word for word, one per customer and occasion. **Never sent.** Deleted with the account. |
 | `customer_sessions` | A signed-in customer: SHA-256 hash of the token, expiry. Separate from staff sessions. |
 | `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `kitchen` or `driver`), active flag, and whether the password is still temporary. |
 | `staff_locations` | The kitchens a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
