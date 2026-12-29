@@ -1,0 +1,96 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { StorefrontProduct } from "@/lib/storefront-types";
+import { AddToBasket } from "./AddToBasket";
+
+const brand = { slug: "b", name: "Brand", description: "", primaryColor: "#b3261e", picture: null, photo: null };
+const FRIES: StorefrontProduct = { id: "f", name: "Fries", description: "", pricePence: 300, allergens: [], picture: "fries", photo: null, isAvailable: true, optionGroups: [] };
+const BURGER: StorefrontProduct = {
+  ...FRIES,
+  id: "g",
+  name: "Burger",
+  optionGroups: [
+    { id: "extras", name: "Extras", minSelect: 0, maxSelect: 2, options: [{ id: "bacon", name: "Bacon", priceDeltaPence: 150 }, { id: "cheese", name: "Cheese", priceDeltaPence: 80 }] },
+  ],
+};
+const show = (product: StorefrontProduct) => render(<AddToBasket locationSlug="k" brand={brand} product={product} />);
+const stored = () => JSON.parse(window.localStorage.getItem("tessma.basket.v1.k") ?? "[]") as { quantity: number; optionIds: string[]; picture: string }[];
+const count = () => within(screen.getByRole("group")).getByRole("status").textContent;
+const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
+
+describe("AddToBasket", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    // jsdom has no modal dialogs.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+  });
+
+  it("Add becomes − 1 +, and the keyboard focus goes along", async () => {
+    show(FRIES);
+    await press("Add Fries");
+    expect(count()).toBe("1");
+    expect(screen.queryByRole("button", { name: "Add Fries" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Increase quantity of Fries" }));
+    await press("Increase quantity of Fries");
+    expect(count()).toBe("2");
+    expect(stored()).toMatchObject([{ quantity: 2, picture: "fries" }]);
+  });
+
+  it("asks before the last one goes: no keeps it, yes takes it out of the basket", async () => {
+    show(FRIES);
+    await press("Add Fries");
+    await press("Increase quantity of Fries");
+    await press("Decrease quantity of Fries");
+    expect(screen.queryByRole("dialog")).toBeNull(); // one is left: no need to ask
+    expect(count()).toBe("1");
+
+    await press("Decrease quantity of Fries");
+    expect(screen.getByRole("dialog", { name: "Remove this item?" })).toBeTruthy();
+    expect(stored()).toHaveLength(1);
+    await press("No, keep it");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(count()).toBe("1");
+
+    await press("Decrease quantity of Fries");
+    await press("Yes, remove");
+    expect(stored()).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add Fries" }));
+  });
+
+  it("+ on a dish with options starts from the last choice; − asks which one when they differ", async () => {
+    show(BURGER);
+    await press("Add Burger");
+    await userEvent.click(screen.getByLabelText(/Bacon/));
+    await press(/^Add 1/);
+    await press("Increase quantity of Burger");
+    expect(screen.getByLabelText<HTMLInputElement>(/Bacon/).checked).toBe(true);
+    await press(/^Add 1/);
+    expect(stored()).toMatchObject([{ quantity: 2, optionIds: ["bacon"] }]);
+
+    await press("Increase quantity of Burger");
+    await userEvent.click(screen.getByLabelText(/Bacon/));
+    await press(/^Add 1/);
+    expect(count()).toBe("3");
+    await press("Decrease quantity of Burger");
+    expect(screen.getByRole("dialog", { name: "Which one do you want to remove?" })).toBeTruthy();
+    await press(/No extras/);
+    expect(stored()).toMatchObject([{ quantity: 2, optionIds: ["bacon"] }]);
+    expect(count()).toBe("2");
+  });
+
+  it("stops at the most of one dish", async () => {
+    window.localStorage.setItem(
+      "tessma.basket.v1.k",
+      JSON.stringify([{ productId: "f", name: "Fries", optionIds: [], optionNames: [], quantity: 20, brandSlug: "b", brandName: "Brand", brandColor: "#b3261e", estimatePence: 300 }]),
+    );
+    show(FRIES);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Increase quantity of Fries" }).disabled).toBe(true);
+  });
+});

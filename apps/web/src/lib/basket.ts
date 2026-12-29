@@ -17,6 +17,9 @@ export type BasketItem = {
   brandName: string;
   brandColor: string;
   estimatePence: number; // per item, with options
+  /** To show it in the basket. A basket from before these were kept has neither. */
+  photo?: string | null;
+  picture?: string | null;
   /** For the kitchen: "no onions". The same dish with another note is another line. */
   note?: string;
 };
@@ -61,10 +64,14 @@ export function setNote(items: BasketItem[], key: string, note: string): BasketI
   return items.filter((i) => i !== changed).map((i) => (i === twin ? { ...i, quantity: i.quantity + next.quantity } : i));
 }
 
+/** Every line of one dish: with other options or another note it is another line. */
+export const linesOf = (items: BasketItem[], productId: string) => items.filter((i) => i.productId === productId);
+
 export const estimateTotal = (items: BasketItem[]) => items.reduce((n, i) => n + i.estimatePence * i.quantity, 0);
 export const itemCount = (items: BasketItem[]) => items.reduce((n, i) => n + i.quantity, 0);
 
 const isStr = (v: unknown): v is string => typeof v === "string";
+const isOptionalStr = (v: unknown) => v === undefined || v === null || isStr(v);
 
 /** Whatever is in storage may be old or edited by hand: keep only well-formed lines. */
 export function parseBasket(raw: string | null): BasketItem[] {
@@ -94,6 +101,8 @@ export function parseBasket(raw: string | null): BasketItem[] {
         isStr(i.brandName) &&
         isStr(i.brandColor) &&
         Number.isInteger(i.estimatePence) &&
+        isOptionalStr(i.photo) &&
+        isOptionalStr(i.picture) &&
         (i.note === undefined || (isStr(i.note) && i.note.length <= MAX_NOTE)),
     )
     .slice(0, MAX_LINES);

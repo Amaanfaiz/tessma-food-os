@@ -73,6 +73,7 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `Price` | Integer pence → `£8.95`; reduced price announced as "Was …, now …" |
 | `AllergenList` | The 14 UK allergens by their legal names; says "No allergens declared." rather than nothing |
 | `QuantityStepper` | Labelled −/+ buttons, limits, count announced to screen readers |
+| `RemoveDialog` (storefront) | Asks before the last one of a dish leaves the basket from the menu, or which one when they were chosen differently |
 | `LoadingState`, `EmptyState`, `ErrorState` | The shared looks for every screen's non-success states |
 | `BrandTheme` | Wraps an area in a brand's accent colour |
 | `CustomerTheme` | Wraps an area in the customer look, and loads its fonts |

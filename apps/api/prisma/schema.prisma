@@ -329,6 +329,58 @@ enum FoodPhoto {
   noodles
   waffle
   chicken_and_rice
+  beef_tacos
+  fish_tacos
+  prawn_tacos
+  beef_burrito
+  chicken_burrito
+  burrito_bowl
+  nachos
+  guacamole
+  churros
+  quesadilla
+  chicken_skewers
+  mixed_grill
+  shawarma_wrap
+  falafel
+  hummus
+  baklava
+  caesar_salad
+  salmon_poke
+  greek_salad
+  harvest_bowl
+  tomato_soup
+  mango_smoothie
+  fries
+  onion_rings
+  chicken_wings
+  chicken_burger
+  double_burger
+  margherita_pizza
+  vegetable_pizza
+  garlic_bread
+  butter_chicken
+  naan
+  dumplings
+  spring_rolls
+  katsu_curry
+  ramen
+  brownie
+  chocolate_shake
+  strawberry_shake
+  mango_lassi
+  lemonade
+  cola
+  mac_and_cheese
+  salmon_rice
+  cookies
+  cheesecake
+  chickpea_curry
+  fried_rice
+  lamb_curry
+  loaded_fries
+  bbq_pizza
+  chicken_wrap
 
   @@map("food_photo")
 }

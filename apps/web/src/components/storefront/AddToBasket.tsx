@@ -10,33 +10,43 @@ import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { Icon } from "@/components/ui/Icon";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { TextField } from "@/components/ui/TextField";
-import { addItem, MAX_NOTE, tidyNote, type BasketItem } from "@/lib/basket";
+import { addItem, itemCount, itemKey, linesOf, MAX_NOTE, MAX_QUANTITY, setQuantity, tidyNote, type BasketItem } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
 import { formatPence, formatPriceDelta } from "@/lib/money";
-import { canBeOrdered, chosenOptions, defaultSelections, selectionErrors, unitPricePence, type Selections } from "@/lib/options";
+import { canBeOrdered, chosenOptions, defaultSelections, selectionErrors, selectionsFrom, unitPricePence, type Selections } from "@/lib/options";
 import type { StorefrontBrand, StorefrontProduct } from "@/lib/storefront-types";
 import { isPhoto } from "@/lib/photos";
 import { choiceRule } from "@/lib/storefront-text";
+import { RemoveDialog } from "./RemoveDialog";
 
 type Props = { locationSlug: string; brand: StorefrontBrand; product: StorefrontProduct };
 
-/** "Add" on a dish: straight in when there's nothing to choose, otherwise the options dialog. */
+/**
+ * "Add" on a dish: straight in when there's nothing to choose, otherwise the options dialog.
+ * Once it is in the basket the button becomes − 1 +, so the menu itself shows what was chosen.
+ */
 export function AddToBasket({ locationSlug, brand, product }: Props) {
-  const [, updateBasket] = useBasket(locationSlug);
+  const [items, updateBasket] = useBasket(locationSlug);
   const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [notice, setNotice] = useState("");
+  const addRef = useRef<HTMLButtonElement>(null);
+  const increaseRef = useRef<HTMLButtonElement>(null);
+  const moveFocus = useRef(false);
+
+  const lines = linesOf(items, product.id);
+  const count = itemCount(lines);
+  const inBasket = count > 0;
+  const hasOptions = product.optionGroups.length > 0;
+
+  // "Add" and − 1 + take each other's place: the keyboard focus goes along, but only after a press here.
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    (inBasket ? increaseRef : addRef).current?.focus({ preventScroll: true });
+  }, [inBasket]);
 
   if (!canBeOrdered(product)) return <span className="text-ink-muted">Not available</span>;
-
-  function add(item: BasketItem) {
-    let added = false;
-    updateBasket((items) => {
-      const result = addItem(items, item);
-      added = result.added;
-      return result.items;
-    });
-    setNotice(added ? `Added ${item.quantity} × ${item.name} to your basket.` : "Your basket is full. Remove something first.");
-  }
 
   const base = {
     productId: product.id,
@@ -44,28 +54,78 @@ export function AddToBasket({ locationSlug, brand, product }: Props) {
     brandSlug: brand.slug,
     brandName: brand.name,
     brandColor: brand.primaryColor,
+    photo: product.photo,
+    picture: product.picture,
   };
+
+  function add(item: BasketItem) {
+    let added = false;
+    moveFocus.current = !inBasket;
+    updateBasket((all) => {
+      const result = addItem(all, item);
+      added = result.added;
+      return result.items;
+    });
+    if (!added) moveFocus.current = false;
+    setNotice(added ? `Added ${item.quantity} × ${item.name} to your basket.` : "Your basket is full. Remove something first.");
+  }
+
+  function addOne() {
+    if (hasOptions) setOpen(true);
+    else add({ ...base, optionIds: [], optionNames: [], quantity: 1, estimatePence: product.pricePence });
+  }
+
+  function takeOne(line: BasketItem) {
+    moveFocus.current = count === 1;
+    updateBasket((all) => setQuantity(all, itemKey(line), line.quantity - 1));
+    setNotice(count === 1 ? `Removed ${product.name} from your basket.` : `Took 1 × ${product.name} out of your basket.`);
+  }
+
+  const plain = lines.find((l) => l.optionIds.length === 0 && !l.note);
+  const isFull = !hasOptions && (plain?.quantity ?? 0) >= MAX_QUANTITY;
+  const last = lines.at(-1);
 
   return (
     <>
-      <Button
-        aria-label={`Add ${product.name}`}
-        className="scroll-my-24" // never focused under the bars that stay on screen
-        onClick={() =>
-          product.optionGroups.length === 0
-            ? add({ ...base, optionIds: [], optionNames: [], quantity: 1, estimatePence: product.pricePence })
-            : setOpen(true)
-        }
-      >
-        Add
-      </Button>
+      {inBasket ? (
+        <QuantityStepper
+          value={count}
+          label={product.name}
+          min={0}
+          max={isFull ? count : Infinity}
+          increaseRef={increaseRef}
+          // The last one, or a choice between different ones, is never taken out without asking.
+          onChange={(next) => (next > count ? addOne() : lines.length === 1 && count > 1 ? takeOne(lines[0]) : setRemoving(true))}
+        />
+      ) : (
+        <Button
+          ref={addRef}
+          aria-label={`Add ${product.name}`}
+          className="scroll-my-24" // never focused under the bars that stay on screen
+          onClick={addOne}
+        >
+          Add
+        </Button>
+      )}
       <span role="status" className="sr-only">
         {notice}
       </span>
+      {removing && inBasket && (
+        <RemoveDialog
+          name={product.name}
+          lines={lines}
+          onClose={() => setRemoving(false)}
+          onRemove={(line) => {
+            setRemoving(false);
+            takeOne(line);
+          }}
+        />
+      )}
       {open && (
         <OptionsDialog
           brand={brand}
           product={product}
+          again={last}
           onClose={() => setOpen(false)}
           onAdd={(selections, quantity, note) => {
             const chosen = chosenOptions(product.optionGroups, selections);
@@ -91,6 +151,7 @@ export function OptionsDialog({
   noteHint = "For example: no onions, less spicy. Extras that cost money can’t be added here. Tell us about allergies at the checkout.",
   brand,
   product,
+  again,
   onClose,
   onAdd,
 }: {
@@ -98,14 +159,16 @@ export function OptionsDialog({
   noteHint?: string;
   brand: StorefrontBrand;
   product: StorefrontProduct;
+  /** What they chose before, to start from: "one more" is usually the same again. */
+  again?: Pick<BasketItem, "optionIds" | "note">;
   onClose: () => void;
   onAdd: (selections: Selections, quantity: number, note: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const [selections, setSelections] = useState<Selections>(() => defaultSelections(product.optionGroups));
+  const [selections, setSelections] = useState<Selections>(() => (again ? selectionsFrom(product.optionGroups, again.optionIds) : defaultSelections(product.optionGroups)));
   const [quantity, setQuantity] = useState(1);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(again?.note ?? "");
   const [showErrors, setShowErrors] = useState(false);
   const errors = selectionErrors(product.optionGroups, selections);
   const unit = unitPricePence(product, selections);

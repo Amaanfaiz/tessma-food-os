@@ -21,7 +21,7 @@ export function ProductCard({ product, brand, locationSlug }: { product: Storefr
         <h3 className="text-lg/snug font-semibold text-ink">{product.name}</h3>
         {product.description && <p className="text-sm text-pretty text-ink-muted">{product.description}</p>}
         <AllergenList allergens={product.allergens} />
-        <div className="mt-auto flex min-h-12 items-end justify-between gap-3 pt-1">
+        <div className="mt-auto flex min-h-12 flex-wrap items-end justify-between gap-x-3 gap-y-1 pt-1">
           <Price pence={product.pricePence} className="self-center" />
           {product.isAvailable ? (
             <AddToBasket locationSlug={locationSlug} brand={brand} product={product} />

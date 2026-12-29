@@ -1,8 +1,8 @@
 /**
  * Synthetic demo data: one tenant, one company, the multi-brand kitchen and its four brands.
  * Fixed ids so tests, docs and the web app can refer to them. Safe to run repeatedly:
- * it upserts, so existing rows are updated rather than duplicated. Demo menus: seed-menu.ts. Two more kitchens,
- * three more brands and fuller menus: seed-extras.ts (left out with SEED_EXTRAS=off, for the browser test).
+ * it upserts, so existing rows are updated rather than duplicated. Demo menus: seed-menu.ts. Five more kitchens,
+ * six more brands and fuller menus: seed-extras.ts and seed-more.ts (left out with SEED_EXTRAS=off, for the browser test).
  *
  * Demo staff accounts are created only if their passwords are set in the git-ignored .env
  * (SEED_ADMIN_PASSWORD, SEED_KITCHEN_PASSWORD, SEED_DRIVER_PASSWORD). No password is ever committed.
@@ -137,9 +137,9 @@ async function main() {
   await seedMenus(prisma, tenantId);
   await seedStations(tenantId, locationId);
   await seedDeliveryAreas(tenantId, locationId);
-  if (process.env.SEED_EXTRAS !== 'off') await seedExtras(prisma, tenantId, companyId, locationId);
   await seedPictures(prisma, tenantId);
   await seedPhotos(prisma, tenantId);
+  if (process.env.SEED_EXTRAS !== 'off') await seedExtras(prisma, tenantId, companyId); // sets its own pictures
   // Made-up catering packages and prices (ADR 0024), only if there are none.
   if ((await prisma.cateringItem.count({ where: { tenantId } })) === 0) {
     await prisma.cateringItem.createMany({

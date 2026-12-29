@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import { cx } from "./cx";
 
 type Variant = "primary" | "accent" | "secondary" | "ghost" | "danger" | "remove";
@@ -30,6 +30,7 @@ export function buttonClass({ variant = "primary", size = "md", fullWidth = fals
 }
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  ref?: Ref<HTMLButtonElement>;
   variant?: Variant;
   size?: Size;
   fullWidth?: boolean;

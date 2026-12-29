@@ -8,12 +8,17 @@ import { DishImage } from "../ui/FoodPhoto";
 
 const MOST = 10;
 
-/** Dishes with a photo that this kitchen can make now, from all its brands. Nothing if there are none, or a menu can't be read. */
+/** Dishes with a photo that this kitchen can make now, from all its brands in turn. Nothing if there are none, or a menu can't be read. */
 export async function DishRow({ location }: { location: StorefrontLocation }) {
   const menus = await Promise.all(location.brands.map((b) => getStorefrontMenu(location.slug, b.slug).catch(() => null)));
-  const dishes = menus
-    .flatMap((m) => (m ? m.categories.flatMap((c) => c.products.map((dish) => ({ dish, brand: m.brand }))) : []))
-    .filter(({ dish }) => dish.isAvailable && isPhoto(dish.photo))
+  const perBrand = menus.map((m) =>
+    m ? m.categories.flatMap((c) => c.products.filter((dish) => dish.isAvailable && isPhoto(dish.photo)).map((dish) => ({ dish, brand: m.brand }))) : [],
+  );
+  // One of each brand in turn, and no photo twice, so the row shows how much there is to choose from.
+  const seen = new Set<string | null>();
+  const dishes = Array.from({ length: Math.max(0, ...perBrand.map((b) => b.length)) }, (_, i) => perBrand.flatMap((b) => b[i] ?? []))
+    .flat()
+    .filter(({ dish }) => !seen.has(dish.photo) && seen.add(dish.photo))
     .slice(0, MOST);
   if (dishes.length === 0) return null;
   return (
