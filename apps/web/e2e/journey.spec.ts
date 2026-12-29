@@ -723,7 +723,7 @@ test("a customer has an order delivered", async ({ browser }) => {
     await expect(text(customer, "Add £1.05 more for delivery. The minimum for WA14 1AB is £12.00.").first()).toBeVisible();
     await expect(customer.getByRole("button", { name: /^Place order/ })).toBeDisabled();
     await customer.getByRole("link", { name: "Back to your basket" }).click();
-    await customer.getByRole("button", { name: /^Increase quantity/ }).click();
+    await customer.getByRole("button", { name: "Increase quantity of Chicken Dum Biryani" }).filter({ visible: true }).click();
     await customer.getByRole("button", { name: /^Change note/ }).click();
     await field(customer, "Note for the kitchen: Chicken Dum Biryani").fill("less spicy, no onions");
     await customer.getByRole("button", { name: "Save note" }).click();
