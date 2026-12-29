@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type Ref } from "react";
 
 /** − 2 + control. Buttons are labelled for screen readers; the count is announced on change. */
 export function QuantityStepper({
@@ -9,6 +9,7 @@ export function QuantityStepper({
   min = 1,
   max = 20,
   label,
+  increaseRef,
 }: {
   value: number;
   onChange: (next: number) => void;
@@ -16,6 +17,8 @@ export function QuantityStepper({
   max?: number;
   /** What is being counted, e.g. "Double Smash Burger". */
   label: string;
+  /** The + button, for moving the keyboard focus to it. */
+  increaseRef?: Ref<HTMLButtonElement>;
 }) {
   const id = useId();
   const btn =
@@ -31,7 +34,7 @@ export function QuantityStepper({
       <output aria-live="polite" className="min-w-8 text-center text-ink text-lg font-semibold tabular-nums">
         {value}
       </output>
-      <button type="button" className={btn} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`Increase quantity of ${label}`}>
+      <button ref={increaseRef} type="button" className={btn} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`Increase quantity of ${label}`}>
         +
       </button>
     </div>

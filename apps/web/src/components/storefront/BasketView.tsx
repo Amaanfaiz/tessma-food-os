@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { DishImage } from "@/components/ui/FoodPhoto";
 import { Icon } from "@/components/ui/Icon";
 import { Price } from "@/components/ui/Price";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
@@ -71,8 +72,9 @@ export function BasketView({ locationSlug, locationName, delivers = false }: { l
                 const key = itemKey(item);
                 return (
                   <li key={key} className="flex flex-col gap-3 p-4">
-                    <div className="flex justify-between gap-3">
-                      <div>
+                    <div className="flex gap-3">
+                      <DishImage photo={item.photo ?? null} picture={item.picture ?? null} sizes="5rem" className="size-20" />
+                      <div className="min-w-0 flex-1">
                         <h3 className="text-lg font-semibold text-ink">{item.name}</h3>
                         {item.optionNames.length > 0 && <p className="text-sm text-ink-muted">{item.optionNames.join(", ")}</p>}
                       </div>

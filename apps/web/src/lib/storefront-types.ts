@@ -1,7 +1,7 @@
 import type { Message } from "./messages";
 
 /** Shapes the public storefront API returns (no internal fields). Safe for client components. */
-export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string; /** A drawing (lib/pictures). */ picture: string | null };
+export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string; /** A drawing (lib/pictures). */ picture: string | null; /** lib/photos */ photo: string | null };
 export type StorefrontLocation = {
   slug: string;
   name: string;
@@ -21,7 +21,7 @@ export type StorefrontOptionGroup = {
   name: string;
   minSelect: number;
   maxSelect: number;
-  options: { id: string; name: string; priceDeltaPence: number }[];
+  options: { id: string; name: string; priceDeltaPence: number; /** Added to those of the dish. */ allergens: string[] }[];
 };
 export type StorefrontProduct = {
   id: string;
@@ -30,6 +30,7 @@ export type StorefrontProduct = {
   pricePence: number;
   allergens: string[];
   picture: string | null;
+  photo: string | null;
   isAvailable: boolean;
   optionGroups: StorefrontOptionGroup[];
 };

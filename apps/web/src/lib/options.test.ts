@@ -8,11 +8,11 @@ const product: StorefrontProduct = {
   name: "Smash",
   description: "",
   pricePence: 895,
-  allergens: [], picture: null,
+  allergens: [], picture: null, photo: null,
   isAvailable: true,
   optionGroups: [
-    { id: "size", name: "Size", minSelect: 1, maxSelect: 1, options: [{ id: "reg", name: "Regular", priceDeltaPence: 0 }, { id: "lg", name: "Large", priceDeltaPence: 150 }] },
-    { id: "extras", name: "Extras", minSelect: 0, maxSelect: 2, options: [{ id: "bacon", name: "Bacon", priceDeltaPence: 150 }, { id: "egg", name: "Egg", priceDeltaPence: 80 }, { id: "cheese", name: "Cheese", priceDeltaPence: 80 }] },
+    { id: "size", name: "Size", minSelect: 1, maxSelect: 1, options: [{ id: "reg", name: "Regular", priceDeltaPence: 0, allergens: [] }, { id: "lg", name: "Large", priceDeltaPence: 150, allergens: [] }] },
+    { id: "extras", name: "Extras", minSelect: 0, maxSelect: 2, options: [{ id: "bacon", name: "Bacon", priceDeltaPence: 150, allergens: [] }, { id: "egg", name: "Egg", priceDeltaPence: 80, allergens: [] }, { id: "cheese", name: "Cheese", priceDeltaPence: 80, allergens: [] }] },
   ],
 };
 

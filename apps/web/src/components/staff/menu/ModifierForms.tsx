@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { TextField } from "@/components/ui/TextField";
+import { ALLERGENS, allergenLabel, type Allergen } from "@/lib/allergens";
 import type { Modifier, ModifierGroup } from "@/lib/api";
 import { initialFormState } from "@/lib/forms";
 import { penceToInput } from "@/lib/money";
@@ -53,6 +54,8 @@ export function ModifierForm({ groupId, modifier }: { groupId: string; modifier?
   const [state, action, pending] = useActionState(saveModifierAction.bind(null, groupId, modifier?.id ?? null), initialFormState);
   const v = state.values;
   const e = state.fieldErrors ?? {};
+  const original = [...(modifier?.allergens ?? [])].sort();
+  const allergens = v?.allergens === undefined ? original : v.allergens.split(",");
   const label = modifier ? `option ${modifier.name}` : "new option";
   return (
     <form key={state.attempt} action={action} noValidate aria-label={modifier ? `Edit ${label}` : "Add an option"} className="flex flex-col gap-3">
@@ -70,6 +73,26 @@ export function ModifierForm({ groupId, modifier }: { groupId: string; modifier?
           {modifier ? "Save" : "Add option"}
         </Button>
       </div>
+      <input type="hidden" name="originalAllergens" value={original.join(",")} />
+      <details open={!!e.allergensConfirmed}>
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-ink">
+          <span className="font-medium">Allergens this option adds:</span> {original.length > 0 ? original.map(allergenLabel).join(", ") : "none"}
+        </summary>
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          {(Object.keys(ALLERGENS) as Allergen[]).map((key) => (
+            <Checkbox key={key} name="allergens" value={key} label={ALLERGENS[key]} defaultChecked={allergens.includes(key)} />
+          ))}
+        </div>
+        <div className="mt-2 border-t border-border pt-3">
+          {e.allergensConfirmed && (
+            <p role="alert" className="mb-1 text-sm font-semibold text-danger-700">
+              <span aria-hidden="true">! </span>
+              {e.allergensConfirmed}
+            </p>
+          )}
+          <Checkbox name="allergensConfirmed" label="I have checked these allergens against the recipe" description="Needed only when you change the allergens." defaultChecked={v?.allergensConfirmed === "on"} />
+        </div>
+      </details>
       {modifier && <Checkbox name="isAvailable" label="Available" defaultChecked={modifier.isAvailable} />}
     </form>
   );

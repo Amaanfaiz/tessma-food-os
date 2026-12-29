@@ -8,8 +8,8 @@ const { placeOrder } = vi.hoisted(() => ({ placeOrder: vi.fn() }));
 vi.mock("@/app/staff/till-actions", () => ({ placeTillOrderAction: placeOrder }));
 
 const menu = (slug: string, dish: string, pricePence: number, isAvailable = true): StorefrontMenu => ({
-  brand: { slug, name: slug.toUpperCase(), description: "", primaryColor: "#000000", picture: null },
-  categories: [{ id: `${slug}-c`, name: "Food", products: [{ id: `${slug}-p`, name: dish, description: "", pricePence, allergens: [], picture: null, isAvailable, optionGroups: [] }] }],
+  brand: { slug, name: slug.toUpperCase(), description: "", primaryColor: "#000000", picture: null, photo: null },
+  categories: [{ id: `${slug}-c`, name: "Food", products: [{ id: `${slug}-p`, name: dish, description: "", pricePence, allergens: [], picture: null, photo: null, isAvailable, optionGroups: [] }] }],
 });
 const menus = [menu("one", "Fries", 300), menu("two", "Rice", 950)];
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));

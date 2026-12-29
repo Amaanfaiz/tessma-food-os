@@ -21,6 +21,7 @@ export type Brand = {
   description: string;
   primaryColor: string;
   picture: string | null;
+  photo: string | null;
   isActive: boolean;
 };
 export type Location = {
@@ -64,11 +65,12 @@ export type Product = {
   vatRateBps: number;
   allergens: string[];
   picture: string | null;
+  photo: string | null;
   isAvailable: boolean;
   sortOrder: number;
   modifierGroupIds: string[];
 };
-export type Modifier = { id: string; name: string; priceDeltaPence: number; isAvailable: boolean; sortOrder: number };
+export type Modifier = { id: string; name: string; priceDeltaPence: number; allergens: string[]; isAvailable: boolean; sortOrder: number };
 export type ModifierGroup = {
   id: string;
   brandId: string;

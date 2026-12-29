@@ -166,6 +166,17 @@ describe('menu catalogue: roles, brand boundaries and tenant isolation (e2e)', (
       expect((await as(adminA).post(path, product({ name: 'No Drawing' })).expect(201)).body.data.picture).toBeNull();
     });
 
+    it('a photo can be chosen, changed and taken away; only known ones, and only by an admin', async () => {
+      const path = `/v1/brands/${a.brands[0].id}/products`;
+      const created = (await as(adminA).post(path, product({ name: 'Photo Burger', photo: 'smash_burger' })).expect(201)).body.data;
+      expect(created.photo).toBe('smash_burger');
+      const url = `/v1/products/${created.id}`;
+      expect((await as(adminA).patch(url, { pricePence: 900 }).expect(200)).body.data.photo).toBe('smash_burger');
+      expect(detailPaths(await as(adminA).patch(url, { photo: 'https://example.com/a.jpg' }).expect(400))).toEqual(['photo']);
+      await as(kitchenA).patch(url, { photo: 'noodles' }).expect(403);
+      expect((await as(adminA).patch(url, { photo: null }).expect(200)).body.data.photo).toBeNull();
+    });
+
     it("AC-07: another tenant's product is 404 to read and to change, and it is unchanged", async () => {
       const rateId = rateB;
       const catB = (await as(adminB).post(`/v1/brands/${b.brands[0].id}/categories`, { name: 'Biryani' }).expect(201)).body.data.id;
@@ -207,6 +218,21 @@ describe('menu catalogue: roles, brand boundaries and tenant isolation (e2e)', (
       expect((await as(adminA).patch(`/v1/modifiers/${added.id}`, { isAvailable: false }).expect(200)).body.data.isAvailable).toBe(false);
       await as(kitchenA).patch(`/v1/modifiers/${added.id}`, { isAvailable: true }).expect(403);
     });
+  });
+
+  it('an option has allergens of its own, and a new list must be confirmed', async () => {
+    const path = `/v1/modifier-groups/${wingsGroup}/modifiers`;
+    const dip = { name: 'Garlic mayo', allergens: ['eggs', 'mustard'] };
+    expect(detailPaths(await as(adminA).post(path, dip).expect(400))).toEqual(['allergensConfirmed']);
+    expect(detailPaths(await as(adminA).post(path, { ...dip, allergens: ['garlic'], allergensConfirmed: true }).expect(400))).toEqual(['allergens.0']);
+    const { id, allergens } = (await as(adminA).post(path, { ...dip, allergensConfirmed: true }).expect(201)).body.data;
+    expect(allergens).toEqual(['eggs', 'mustard']);
+    expect(detailPaths(await as(adminA).patch(`/v1/modifiers/${id}`, { allergens: [] }).expect(400))).toEqual(['allergensConfirmed']);
+    await as(adminA).patch(`/v1/modifiers/${id}`, { allergensConfirmed: true }).expect(400); // nothing to change
+    expect((await as(adminA).patch(`/v1/modifiers/${id}`, { priceDeltaPence: 50 }).expect(200)).body.data.allergens).toEqual(['eggs', 'mustard']);
+    expect((await as(adminA).patch(`/v1/modifiers/${id}`, { allergens: ['eggs'], allergensConfirmed: true }).expect(200)).body.data.allergens).toEqual(['eggs']);
+    const group = { name: 'More dips', modifiers: [{ name: 'Tahini', allergens: ['sesame'] }] };
+    await as(adminA).post(`/v1/brands/${a.brands[1].id}/modifier-groups`, group).expect(400);
   });
 
   describe('GET /v1/brands/:brandId/menu', () => {

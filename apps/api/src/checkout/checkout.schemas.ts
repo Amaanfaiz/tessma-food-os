@@ -29,6 +29,9 @@ export const checkoutSchema = basketSchema.extend({
     .optional(),
   /** Left out = none. Sent but empty = they said there is one, and forgot to write it (ADR 0021). */
   allergies: shortText(200).pipe(z.string().min(1, 'Write what the allergy is.')).optional(),
+  /** Packed only when asked for (ADR 0031): most people eat at home. */
+  cutlerySets: z.int().min(0).max(20, 'At most 20 sets.').default(0),
+  napkins: z.boolean().default(false),
   /** When the kitchen should have it ready. A delivery arrives after that (ADR 0019). */
   collectionAt: z.iso.datetime('Choose a time.'),
   /** The total the customer saw. If it is no longer right, nothing is ordered or charged. */

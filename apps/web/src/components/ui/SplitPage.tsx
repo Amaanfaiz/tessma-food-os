@@ -8,7 +8,7 @@ import { cx } from "./cx";
 export type Point = { icon: IconName; text: string };
 
 /**
- * A page for getting in: a teal panel with a drawing, and one card with a form. Side by side on a computer or a
+ * A page for getting in: a dark or teal panel with a drawing, and one card with a form. Side by side on a computer or a
  * tablet on its side; on a phone the panel is a short strip, so the form needs no scrolling.
  * The card holds the page's h1: the panel is only decoration.
  */
@@ -34,11 +34,11 @@ export function SplitPage({
 }) {
   return (
     <div className="flex flex-1 flex-col bg-canvas lg:grid lg:grid-cols-2">
-      <div className="flex items-center justify-between gap-4 bg-primary-600 px-4 py-4 text-on-primary sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:p-8 xl:px-12">
+      <div className="flex items-center justify-between gap-4 bg-panel px-4 py-4 text-on-panel sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-stretch lg:justify-start lg:gap-6 lg:p-8 xl:px-12">
         <div className="flex min-w-0 flex-col items-start gap-1 lg:gap-5">
           <Link
             href={badgeHref}
-            className="inline-flex min-h-8 items-center rounded-full bg-primary-700 px-3 text-sm font-semibold hover:underline focus-visible:outline-on-primary lg:min-h-9 lg:px-4 lg:text-base"
+            className="inline-flex min-h-8 items-center rounded-full bg-panel-raised px-3 text-sm font-semibold hover:underline focus-visible:outline-on-panel lg:min-h-9 lg:px-4 lg:text-base"
           >
             {badge}
           </Link>
@@ -62,7 +62,7 @@ export function PointList({ points, className }: { points: Point[]; className?: 
     <ul className={cx("flex flex-col gap-2 text-lg font-semibold", className)}>
       {points.map(({ icon, text }) => (
         <li key={text} className="flex items-center gap-4">
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-700">
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-panel-raised">
             <Icon name={icon} />
           </span>
           {text}

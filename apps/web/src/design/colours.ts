@@ -14,11 +14,21 @@ export const COLOURS: [name: string, hex: string][] = [
   ["info-700", "#1e4fbf"],
 ];
 
-/** Tokens the customer look changes (the `.customer` block). Everything else is shared. */
+/** Tokens the customer look changes, in light (the `.customer` block). Everything else is shared. */
 export const CUSTOMER_COLOURS: [name: string, hex: string][] = [
-  ["canvas", "#faf6f0"],
-  ["ink", "#1f1916"],
-  ["ink-muted", "#5e554d"],
-  ["border-strong", "#7a6e61"],
-  ["border", "#e6ddd0"],
+  ["primary-50", "#fdeee3"],
+  ["primary-100", "#fbdcc6"],
+  ["primary-600", "#c2410c"],
+  ["primary-700", "#9a3412"],
+  ["canvas", "#fbf7f0"],
+  ["border", "#e9dfcf"],
+  ["border-strong", "#7d7060"],
+  ["ink", "#1b1611"],
+  ["ink-muted", "#665b4e"],
+  ["gold", "#7a5710"],
+  ["highlight", "#241812"],
+  ["on-highlight", "#ffffff"],
+  ["panel", "#17120d"],
+  ["panel-raised", "#2e2519"],
+  ["on-panel", "#f7f1e5"],
 ];

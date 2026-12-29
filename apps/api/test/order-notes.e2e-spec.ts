@@ -102,6 +102,18 @@ describe('customer notes and allergies (e2e)', { timeout: 20_000 }, () => {
     expect(JSON.stringify(audit)).not.toContain('peanuts');
   });
 
+  it('cutlery and napkins are packed only when asked for, and the kitchen sees it', async () => {
+    const without = await place();
+    expect(await onScreen(without)).toMatchObject({ cutlerySets: 0, napkins: false });
+    const order = body({ cutlerySets: 3, napkins: true });
+    const { id } = (await checkout(order).expect(200)).body.data;
+    for (const seen of [await onScreen(id), await detail(id)]) expect(seen).toMatchObject({ cutlerySets: 3, napkins: true });
+    await checkout({ ...order, cutlerySets: 2 }).expect(409); // the same key for something else
+    expect(await issues({ cutlerySets: 21 })).toEqual([['cutlerySets', 'At most 20 sets.']]);
+    await checkout(body({ cutlerySets: -1 })).expect(400);
+    await checkout(body({ cutlerySets: 1.5 })).expect(400);
+  });
+
   it('the driver gets the driver’s note, and only that one', async () => {
     const delivery = { line1: '2 Example Road', city: 'Testville', postcode: 'WA14 1AB', driverNote: 'Ring the bell twice' };
     const id = await place({ lines: [line('no onions')], allergies: 'peanuts', delivery, expectedTotalPence: 1199 });

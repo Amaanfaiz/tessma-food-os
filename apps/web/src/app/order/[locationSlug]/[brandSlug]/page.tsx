@@ -1,15 +1,17 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BackLink } from "@/components/storefront/BackLink";
 import { BasketBar } from "@/components/storefront/BasketBar";
 import { BrandSwitcher } from "@/components/storefront/BrandSwitcher";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { cx } from "@/components/ui/cx";
-import { PictureSpot } from "@/components/ui/FoodPicture";
+import { BrandImage } from "@/components/ui/FoodPhoto";
+import { Icon } from "@/components/ui/Icon";
 import { LoadingState } from "@/components/ui/states";
 import { getStorefrontLocation, getStorefrontMenu } from "@/lib/storefront";
+import { suggestionsFor } from "@/lib/suggestions";
 
 export default function BrandMenuPage({ params }: PageProps<"/order/[locationSlug]/[brandSlug]">) {
   return (
@@ -26,21 +28,49 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
   const { location } = found;
   const { brand, categories } = menu;
 
+  const dishes = categories.reduce((n, c) => n + c.products.length, 0);
+  const facts = [
+    { label: "Collect from", value: location.name },
+    { label: "Delivery", value: location.delivery === "on" ? "Available" : location.delivery === "paused" ? "Paused" : "Not here" },
+    { label: "On the menu", value: `${dishes} ${dishes === 1 ? "dish" : "dishes"}` },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <BackLink href={`/order/${location.slug}`}>{location.name}</BackLink>
-        <BrandSwitcher locationSlug={location.slug} brands={location.brands} current={brand.slug} />
-      </div>
-
       <BrandTheme color={brand.primaryColor} className="flex flex-col gap-6">
-        <header className="flex items-center justify-between gap-4 rounded-lg bg-accent px-5 py-4 text-on-accent shadow-card sm:px-8 sm:py-6">
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold wrap-anywhere sm:text-5xl">{brand.name}</h1>
-            {brand.description && <p className="mt-1 text-pretty sm:text-lg">{brand.description}</p>}
+        <header>
+          <div className="relative -mx-4 -mt-6 sm:mx-0 sm:mt-0">
+            <BrandImage
+              photo={brand.photo}
+              picture={brand.picture}
+              sizes="(min-width: 1152px) 72rem, 100vw"
+              preload
+              className="h-72 w-full pb-16 sm:h-96 sm:rounded-lg"
+            />
+            <Link
+              href={`/order/${location.slug}`}
+              className="absolute top-4 left-4 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface px-4 font-semibold text-ink shadow-card hover:underline"
+            >
+              <Icon name="arrow-left" />
+              {location.name}
+            </Link>
           </div>
-          <PictureSpot picture={brand.picture} className="size-20 sm:size-32" />
+          <div className="relative mx-auto -mt-20 flex max-w-2xl flex-col gap-4 rounded-lg border border-border bg-surface px-4 py-5 text-center shadow-raised sm:-mt-24 sm:px-8 sm:py-6">
+            <div>
+              <h1 className="text-3xl font-bold wrap-anywhere text-ink sm:text-5xl">{brand.name}</h1>
+              {brand.description && <p className="mt-1 text-pretty text-ink-muted sm:text-lg">{brand.description}</p>}
+            </div>
+            <dl className="grid grid-cols-3 divide-x divide-border border-t border-border pt-4">
+              {facts.map((f) => (
+                <div key={f.label} className="flex flex-col px-2">
+                  <dt className="text-sm text-ink-muted">{f.label}</dt>
+                  <dd className="font-semibold text-balance text-ink">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </header>
+        <BrandSwitcher locationSlug={location.slug} brands={location.brands} current={brand.slug} />
 
         {categories.length === 0 ? (
           <EmptyCard icon="pot" title="Nothing on the menu yet">
@@ -56,7 +86,7 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
                     <li key={c.id} className="shrink-0">
                       <a
                         href={`#category-${c.id}`}
-                        className="inline-flex min-h-11 items-center rounded-full border border-border-strong bg-surface px-4 font-semibold text-ink hover:bg-primary-50"
+                        className="inline-flex min-h-11 items-center rounded-full border border-border-strong bg-surface px-4 font-semibold text-ink hover:border-ink"
                       >
                         {c.name}
                       </a>
@@ -65,15 +95,19 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
                 </ul>
               </nav>
             )}
+            <p className="rounded-md border border-border bg-surface px-4 py-3 text-ink-muted">
+              <strong className="block text-ink">Do you have an allergy?</strong>
+              Tell us at the checkout. The kitchen sees it before cooking.
+            </p>
             {categories.map((c) => (
               <section key={c.id} id={`category-${c.id}`} aria-labelledby={`category-${c.id}-title`} className="flex scroll-mt-24 flex-col gap-4">
                 <h2 id={`category-${c.id}-title`} className="text-2xl font-bold text-ink">
                   {c.name}
                 </h2>
-                <ul className={cx("grid gap-3 sm:gap-4 md:grid-cols-2", c.products.length > 2 && "xl:grid-cols-3")}>
+                <ul className={cx("grid gap-4", c.products.length > 1 && "md:grid-cols-2")}>
                   {c.products.map((p) => (
-                    <li key={p.id}>
-                      <ProductCard product={p} brand={brand} locationSlug={location.slug} />
+                    <li key={p.id} id={`dish-${p.id}`} className="scroll-mt-24">
+                      <ProductCard product={p} brand={brand} locationSlug={location.slug} suggestions={p.optionGroups.length > 0 ? suggestionsFor(categories, p) : []} />
                     </li>
                   ))}
                 </ul>

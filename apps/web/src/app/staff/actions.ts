@@ -38,14 +38,14 @@ export async function signOutAction(): Promise<void> {
   redirect(SIGN_IN_PATH);
 }
 
-const BRAND_FIELDS = ["companyId", "name", "slug", "description", "primaryColor", "picture"] as const;
+const BRAND_FIELDS = ["companyId", "name", "slug", "description", "primaryColor", "picture", "photo"] as const;
 
 /** Creates a brand (brandId null) or updates one. */
 export async function saveBrandAction(brandId: string | null, prev: FormState, formData: FormData): Promise<FormState> {
   const token = await tokenOrSignIn();
   const values = textValues(formData, BRAND_FIELDS);
-  const { companyId, picture, ...rest } = values;
-  const fields = { ...rest, picture: picture || null };
+  const { companyId, picture, photo, ...rest } = values;
+  const fields = { ...rest, picture: picture || null, photo: photo || null };
   const result = brandId
     ? await apiRequest<Brand>(`/v1/brands/${encodeURIComponent(brandId)}`, {
         method: "PATCH",

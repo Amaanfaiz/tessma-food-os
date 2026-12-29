@@ -26,6 +26,14 @@ describe("BasketView", () => {
     expect(screen.queryByRole("link", { name: "Go to checkout" })).toBeNull();
   });
 
+  it("shows each dish's photo or drawing, and works for a basket from before they were kept", () => {
+    priceBasket.mockReturnValue(new Promise(() => {}));
+    fill({ ...FRIES, picture: "fries" }, { ...STEW, photo: "lamb_biryani" }, item("00000000-0000-7000-8000-000000000003", "Soup", "b"));
+    const { container } = show();
+    expect([...container.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/pictures/food/fries.svg", "/photos/lamb_biryani-1600.webp"]);
+    expect(screen.getByRole("heading", { name: "Soup" })).toBeTruthy();
+  });
+
   it("groups dishes by brand, says which one is sold out, and stops the checkout", async () => {
     fill(FRIES, STEW);
     priceBasket.mockResolvedValue({

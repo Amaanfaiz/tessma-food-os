@@ -1,11 +1,14 @@
 /**
- * SYNTHETIC extras that make the demo look like a real group: two more kitchens, three more brands and
- * fuller menus. Every name, address, dish, price and allergen is invented. Runs once: when the first of these
- * kitchens exists nothing is touched, so changes made in the admin screens survive a re-seed.
+ * SYNTHETIC extras that make the demo look like a real group: more kitchens, more brands and fuller menus, in three
+ * sets (the others are in seed-more.ts and seed-menu-more.ts). Every name, address, dish, price and allergen is invented. Each set runs once:
+ * when the first of its kitchens (or of its dishes, if it has no kitchens) exists nothing is touched, so changes made in the admin screens survive a re-seed.
  */
 import type { Allergen } from '../src/generated/prisma/enums.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import { TAX_RATES } from './seed-menu.js';
+import { MORE } from './seed-more.js';
+import { MORE_DISHES } from './seed-menu-more.js';
+import { BRAND_PHOTOS, BRAND_PICTURES, photoOf, pictureOf } from './seed-pictures.js';
 
 type Group = { name: string; min: number; max: number; options: [name: string, priceDeltaPence: number][] };
 type Dish = [name: string, description: string, pricePence: number, allergens: Allergen[], groups?: string[]];
@@ -21,8 +24,16 @@ type Kitchen = {
   hours: Record<number, [opens: number, closes: number]>;
   areas: { name: string; codes: string[]; feePence: number; minOrderPence: number; minMinutes: number; maxMinutes: number }[];
 };
+export type Extras = {
+  label: string;
+  brands: { id: string; slug: string; name: string; description: string; primaryColor: string }[];
+  kitchens: Kitchen[];
+  menus: Menu[];
+  /** Kitchens from before that sell these brands too. */
+  alsoAt: Record<string, string[]>;
+};
 
-const BRANDS = [
+const BRANDS: Extras['brands'] = [
   { id: '00000000-0000-7000-8000-000000000305', slug: 'dough-parade', name: 'Dough Parade', description: 'Stone-baked pizzas and garlic bread.', primaryColor: '#4d6b1f' },
   { id: '00000000-0000-7000-8000-000000000306', slug: 'noodle-harbour', name: 'Noodle Harbour', description: 'Wok noodles, rice bowls and dumplings.', primaryColor: '#1e4f8a' },
   { id: '00000000-0000-7000-8000-000000000307', slug: 'sugar-lane', name: 'Sugar Lane', description: 'Warm desserts, waffles and thick shakes.', primaryColor: '#a62b68' },
@@ -52,32 +63,41 @@ const KITCHENS: Kitchen[] = [
   },
 ];
 
-/** Which menu categories each station cooks, in every kitchen that sells them. Missing stations are created in the new kitchens only. */
+/** Which menu categories each station cooks, in every kitchen that sells them. A missing station is created. */
 const STATIONS: Record<string, [brand: string, categories: string[]][]> = {
-  Grill: [['bunmob', ['Burgers']]],
+  Grill: [
+    ['bunmob', ['Burgers']],
+    ['casa-cactus', ['Tacos', 'Burritos and bowls', 'Plates', 'Sides']],
+    ['ember-and-skewer', ['From the grill', 'Wraps', 'Small plates']],
+  ],
   Fryer: [
     ['bunmob', ['Sides']],
     ['chickwave', ['Chicken', 'Burgers and wraps', 'Sides']],
   ],
   Rice: [
     ['biryanism', ['Biryani', 'Curries']],
-    ['bch', ['Combos', 'Family boxes']],
+    ['bch', ['Combos', 'Family boxes', 'Sides']],
   ],
   Oven: [
-    ['dough-parade', ['Pizzas', 'Sides']],
+    ['dough-parade', ['Pizzas', 'Sides', 'Pasta']],
     ['biryanism', ['Breads']],
   ],
-  Wok: [['noodle-harbour', ['Noodles', 'Rice bowls', 'Small plates']]],
+  Wok: [['noodle-harbour', ['Noodles', 'Rice bowls', 'Small plates', 'Soups and curries']]],
   Cold: [
     ['bunmob', ['Drinks']],
     ['chickwave', ['Drinks']],
-    ['biryanism', ['Sides', 'Drinks']],
-    ['bch', ['Drinks']],
-    ['dough-parade', ['Dips and drinks']],
+    ['biryanism', ['Sides', 'Drinks', 'Desserts']],
+    ['bch', ['Drinks', 'Desserts']],
+    ['dough-parade', ['Dips and drinks', 'Desserts']],
     ['noodle-harbour', ['Drinks']],
-    ['sugar-lane', ['Warm desserts', 'Waffles', 'Shakes']],
+    ['sugar-lane', ['Warm desserts', 'Waffles', 'Shakes', 'Cakes and bakes', 'Pancakes and sundaes', 'Hot and iced drinks']],
+    ['casa-cactus', ['Drinks']],
+    ['ember-and-skewer', ['Desserts', 'Drinks']],
+    ['leaf-and-grain', ['Salads', 'Bowls', 'Toasts and sandwiches', 'Soups', 'Smoothies and drinks']],
   ],
 };
+/** The kitchens a set may find there already. */
+const BEFORE = ['altrincham', 'riverside', 'station-road', 'market-square', 'quayside', 'northgate'];
 /** Altrincham has no oven, so its breads go to the rice station. */
 const ALTRINCHAM_INSTEAD: Record<string, string> = { Oven: 'Rice' };
 
@@ -238,17 +258,27 @@ const MENUS: Menu[] = [
   },
 ];
 
-export async function seedExtras(prisma: PrismaClient, tenantId: string, companyId: string, altrinchamId: string): Promise<void> {
-  if (await prisma.location.findFirst({ where: { tenantId, slug: KITCHENS[0].slug } })) {
-    console.log('Extra kitchens and brands: already there, left as they were.');
+const FIRST: Extras = { label: 'Extra kitchens', brands: BRANDS, kitchens: KITCHENS, menus: MENUS, alsoAt: {} };
+
+export async function seedExtras(prisma: PrismaClient, tenantId: string, companyId: string): Promise<void> {
+  for (const set of [FIRST, MORE, MORE_DISHES]) await seedSet(prisma, tenantId, companyId, set);
+}
+
+async function seedSet(prisma: PrismaClient, tenantId: string, companyId: string, { label, brands: newBrands, kitchens, menus, alsoAt }: Extras): Promise<void> {
+  const [firstDish] = Object.values(menus[0].categories)[0][0];
+  const there = kitchens.length > 0
+    ? await prisma.location.findFirst({ where: { tenantId, slug: kitchens[0].slug } })
+    : await prisma.product.findFirst({ where: { tenantId, name: firstDish, brand: { slug: menus[0].brand } } });
+  if (there) {
+    console.log(`${label}: already there, left as they were.`);
     return;
   }
   await prisma.$transaction(
     async (tx) => {
-      await tx.brand.createMany({ data: BRANDS.map((b) => ({ ...b, tenantId, companyId })), skipDuplicates: true });
+      await tx.brand.createMany({ data: newBrands.map((b) => ({ ...b, tenantId, companyId, picture: BRAND_PICTURES[b.slug], photo: BRAND_PHOTOS[b.slug] })), skipDuplicates: true });
       const brandId = new Map((await tx.brand.findMany({ where: { tenantId } })).map((b) => [b.slug, b.id]));
 
-      for (const menu of MENUS) {
+      for (const menu of menus) {
         const scope = { tenantId, brandId: brandId.get(menu.brand)! };
         const groups = new Map((await tx.modifierGroup.findMany({ where: scope })).map((g) => [g.name, g.id]));
         for (const { name, min, max, options } of menu.groups) {
@@ -257,15 +287,17 @@ export async function seedExtras(prisma: PrismaClient, tenantId: string, company
           await tx.modifier.createMany({ data: options.map(([option, priceDeltaPence], i) => ({ tenantId, groupId, name: option, priceDeltaPence, sortOrder: i })) });
           groups.set(name, groupId);
         }
+        const lastCategory = await tx.category.aggregate({ where: scope, _max: { sortOrder: true } });
+        const firstNew = Math.max(10, (lastCategory._max.sortOrder ?? -1) + 1);
         for (const [name, dishes] of Object.entries(menu.categories)) {
           const existing = await tx.category.findFirst({ where: { ...scope, name }, include: { products: { select: { name: true, sortOrder: true } } } });
-          const category = existing ?? (await tx.category.create({ data: { ...scope, name, sortOrder: 10 + Object.keys(menu.categories).indexOf(name) } }));
+          const category = existing ?? (await tx.category.create({ data: { ...scope, name, sortOrder: firstNew + Object.keys(menu.categories).indexOf(name) } }));
           const there = new Set(existing?.products.map((p) => p.name));
           const last = Math.max(-1, ...(existing?.products.map((p) => p.sortOrder) ?? []));
           for (const [i, [dish, description, pricePence, allergens, groupNames = []]] of dishes.entries()) {
             if (there.has(dish)) continue;
             const { id: productId } = await tx.product.create({
-              data: { ...scope, categoryId: category.id, name: dish, description, pricePence, allergens, taxRateId: TAX_RATES.standard.id, sortOrder: last + 1 + i },
+              data: { ...scope, categoryId: category.id, name: dish, description, pricePence, allergens, taxRateId: TAX_RATES.standard.id, sortOrder: last + 1 + i, picture: pictureOf(dish), photo: photoOf(dish) },
             });
             // A group an admin has renamed or removed is skipped.
             const groupIds = groupNames.flatMap((g) => groups.get(g) ?? []);
@@ -274,13 +306,17 @@ export async function seedExtras(prisma: PrismaClient, tenantId: string, company
         }
       }
 
-      const locations = [{ id: altrinchamId, isNew: false }];
-      for (const { slug, name, address, brands, leadMinutes, hours, areas } of KITCHENS) {
+      const locations = (await tx.location.findMany({ where: { tenantId, slug: { in: BEFORE } } })).map(({ id, slug }) => ({ id, slug }));
+      await tx.brandLocation.createMany({
+        data: locations.flatMap((l) => (alsoAt[l.slug] ?? []).map((b) => ({ tenantId, locationId: l.id, brandId: brandId.get(b)! }))),
+        skipDuplicates: true,
+      });
+      for (const { slug, name, address, brands, leadMinutes, hours, areas } of kitchens) {
         const [addressLine1, city, postcode] = address;
         const { id: locationId } = await tx.location.create({
           data: { tenantId, companyId, slug, name, addressLine1, city, postcode, collectionLeadMinutes: leadMinutes },
         });
-        locations.push({ id: locationId, isNew: true });
+        locations.push({ id: locationId, slug });
         await tx.brandLocation.createMany({ data: brands.map((b) => ({ tenantId, locationId, brandId: brandId.get(b)! })) });
         await tx.openingHours.createMany({
           data: Object.entries(hours).map(([weekday, [opens, closes]]) => ({ tenantId, locationId, weekday: Number(weekday), opensMinute: opens * 60, closesMinute: closes * 60 })),
@@ -291,22 +327,24 @@ export async function seedExtras(prisma: PrismaClient, tenantId: string, company
         }
       }
 
-      const categories = await tx.category.findMany({ where: { tenantId }, include: { brand: { select: { slug: true, locations: { select: { locationId: true } } } } } });
-      for (const { id: locationId, isNew } of locations) {
+      const categories = await tx.category.findMany({ where: { tenantId }, include: { stations: { select: { locationId: true } }, brand: { select: { slug: true, locations: { select: { locationId: true } } } } } });
+      for (const { id: locationId, slug } of locations) {
         for (const [stationName, cooks] of Object.entries(STATIONS)) {
           const mine = categories.filter(
-            (c) => c.brand.locations.some((l) => l.locationId === locationId) && cooks.some(([brand, names]) => brand === c.brand.slug && names.includes(c.name)),
+            (c) =>
+              c.brand.locations.some((l) => l.locationId === locationId) &&
+              !c.stations.some((s) => s.locationId === locationId) && // one that already has a station here keeps it
+              cooks.some(([brand, names]) => brand === c.brand.slug && names.includes(c.name)),
           );
           if (mine.length === 0) continue;
-          const name = isNew ? stationName : (ALTRINCHAM_INSTEAD[stationName] ?? stationName);
-          const station = isNew ? await tx.station.create({ data: { tenantId, locationId, name } }) : await tx.station.findFirst({ where: { tenantId, locationId, name } });
-          if (!station) continue;
-          // skipDuplicates: a category that already has a station here keeps it.
+          const name = slug === 'altrincham' ? (ALTRINCHAM_INSTEAD[stationName] ?? stationName) : stationName;
+          const station =
+            (await tx.station.findFirst({ where: { tenantId, locationId, name } })) ?? (await tx.station.create({ data: { tenantId, locationId, name } }));
           await tx.categoryStation.createMany({ data: mine.map((c) => ({ tenantId, locationId, stationId: station.id, categoryId: c.id })), skipDuplicates: true });
         }
       }
     },
     { timeout: 60_000 },
   );
-  console.log(`Extras: ${KITCHENS.length} kitchens, ${BRANDS.length} brands and more dishes created.`);
+  console.log(`${label}: ${kitchens.length} kitchens, ${newBrands.length} brands and more dishes created.`);
 }

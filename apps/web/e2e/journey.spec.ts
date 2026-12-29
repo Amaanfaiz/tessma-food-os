@@ -176,19 +176,24 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await expect(customer.getByRole("button", { name: "Add Skin-on Fries" })).toHaveCount(0);
   });
 
-  await test.step("an admin gives a dish another drawing", async () => {
-    const drawing = customer.getByRole("listitem").filter({ hasText: "Loaded Fries", visible: true }).locator("img");
-    await expect(drawing).toHaveAttribute("src", "/pictures/food/fries.svg");
+  await test.step("an admin gives a dish another photo", async () => {
+    const photo = customer.getByRole("listitem").filter({ hasText: "Loaded Fries", visible: true }).locator("img");
+    await expect(photo).toHaveAttribute("src", /^\/photos\/loaded_fries-/);
     await staff.getByRole("link", { name: "Loaded Fries" }).click();
-    await expect(staff.getByRole("radio", { name: "Fries", exact: true })).toBeChecked();
-    await staff.getByRole("radio", { name: "Side in a pot" }).check();
+    await expect(staff.getByRole("radio", { name: "Loaded fries" })).toBeChecked();
+    await staff.getByRole("radio", { name: "Tortilla chips and guacamole" }).check();
     await staff.getByRole("button", { name: "Save changes" }).click();
     await expect(staff.getByRole("button", { name: "Mark Loaded Fries sold out" })).toBeVisible();
     await customer.reload();
-    await expect(drawing).toHaveAttribute("src", "/pictures/food/side_pot.svg");
+    await expect(photo).toHaveAttribute("src", /^\/photos\/guacamole-/);
   });
 
   await test.step("a full collection time can't be chosen any more", async () => {
+    await customer.getByRole("button", { name: "Add Loaded Fries" }).click();
+    // The button becomes − 1 +, and the last one is never taken out without asking.
+    await customer.getByRole("button", { name: "Decrease quantity of Loaded Fries" }).click();
+    await customer.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
+    await expect(basket).toHaveCount(0);
     await customer.getByRole("button", { name: "Add Loaded Fries" }).click();
     await basket.click();
     await customer.getByRole("link", { name: "Go to checkout" }).click();
@@ -718,7 +723,7 @@ test("a customer has an order delivered", async ({ browser }) => {
     await expect(text(customer, "Add £1.05 more for delivery. The minimum for WA14 1AB is £12.00.").first()).toBeVisible();
     await expect(customer.getByRole("button", { name: /^Place order/ })).toBeDisabled();
     await customer.getByRole("link", { name: "Back to your basket" }).click();
-    await customer.getByRole("button", { name: /^Increase quantity/ }).click();
+    await customer.getByRole("button", { name: "Increase quantity of Chicken Dum Biryani" }).filter({ visible: true }).click();
     await customer.getByRole("button", { name: /^Change note/ }).click();
     await field(customer, "Note for the kitchen: Chicken Dum Biryani").fill("less spicy, no onions");
     await customer.getByRole("button", { name: "Save note" }).click();
@@ -734,6 +739,8 @@ test("a customer has an order delivered", async ({ browser }) => {
     await field(customer, "Town or city").fill("Altrincham");
     await field(customer, "Note for the driver (optional)").fill("Ring the bell twice");
     await customer.getByRole("checkbox", { name: "Someone eating this has a food allergy" }).check();
+    await customer.getByRole("button", { name: "Increase quantity of cutlery sets" }).click();
+    await customer.getByRole("checkbox", { name: "Add napkins" }).check();
     await customer.getByRole("button", { name: "Place order · £23.89" }).click();
     await expect(text(customer, "Write what the allergy is.")).toBeVisible();
     await field(customer, "What are they allergic to?").fill("Peanuts");
@@ -750,6 +757,7 @@ test("a customer has an order delivered", async ({ browser }) => {
     await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
     await expect(ticket()).toContainText("Allergy: Peanuts");
     await expect(ticket()).toContainText("Note: less spicy, no onions");
+    await expect(ticket()).toContainText("Pack: 1 cutlery set and napkins");
     await expect(ticket()).not.toContainText("Ring the bell");
     await ticket().getByRole("button", { name: /^Accept/ }).click();
     await ticket().getByRole("button", { name: /^Allergy read, accept/ }).click();

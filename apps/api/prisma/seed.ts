@@ -1,8 +1,8 @@
 /**
  * Synthetic demo data: one tenant, one company, the multi-brand kitchen and its four brands.
  * Fixed ids so tests, docs and the web app can refer to them. Safe to run repeatedly:
- * it upserts, so existing rows are updated rather than duplicated. Demo menus: seed-menu.ts. Two more kitchens,
- * three more brands and fuller menus: seed-extras.ts (left out with SEED_EXTRAS=off, for the browser test).
+ * it upserts, so existing rows are updated rather than duplicated. Demo menus: seed-menu.ts. Five more kitchens,
+ * six more brands and fuller menus: seed-extras.ts and seed-more.ts (left out with SEED_EXTRAS=off, for the browser test).
  *
  * Demo staff accounts are created only if their passwords are set in the git-ignored .env
  * (SEED_ADMIN_PASSWORD, SEED_KITCHEN_PASSWORD, SEED_DRIVER_PASSWORD). No password is ever committed.
@@ -12,9 +12,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { SUGGESTED } from '../src/loyalty/loyalty.schemas.js';
 import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from '../src/auth/password.js';
+import { seedChoices, seedOptionAllergens } from './seed-choices.js';
 import { seedExtras } from './seed-extras.js';
 import { seedMenus } from './seed-menu.js';
-import { seedPictures } from './seed-pictures.js';
+import { seedPhotos, seedPictures } from './seed-pictures.js';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -137,8 +138,13 @@ async function main() {
   await seedMenus(prisma, tenantId);
   await seedStations(tenantId, locationId);
   await seedDeliveryAreas(tenantId, locationId);
-  if (process.env.SEED_EXTRAS !== 'off') await seedExtras(prisma, tenantId, companyId, locationId);
   await seedPictures(prisma, tenantId);
+  await seedPhotos(prisma, tenantId);
+  if (process.env.SEED_EXTRAS !== 'off') {
+    await seedExtras(prisma, tenantId, companyId); // sets its own pictures
+    await seedChoices(prisma, tenantId);
+  }
+  await seedOptionAllergens(prisma, tenantId);
   // Made-up catering packages and prices (ADR 0024), only if there are none.
   if ((await prisma.cateringItem.count({ where: { tenantId } })) === 0) {
     await prisma.cateringItem.createMany({

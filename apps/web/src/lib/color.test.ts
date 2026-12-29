@@ -38,19 +38,21 @@ describe("contrast maths", () => {
   });
 });
 
-/** Reads the colour tokens from globals.css, the single source of truth: the plain look, and what the customer look changes. */
+/** Reads the colour tokens from globals.css, the single source of truth: the plain look, and what the customer look changes in light and in dark. */
 function tokens() {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   const customerBlock = /^\.customer \{[^}]*\}/m.exec(css)?.[0];
-  if (!customerBlock) throw new Error("No .customer block in globals.css");
+  const darkBlock = /^ {2}\.customer \{[^}]*\}/m.exec(css)?.[0];
+  if (!customerBlock || !darkBlock) throw new Error("No .customer block, or none for dark, in globals.css");
   const read = (text: string): Record<string, string> =>
     Object.fromEntries([...text.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
-  const plain = read(css.replace(customerBlock, ""));
+  const plain = read(css.replace(customerBlock, "").replace(darkBlock, ""));
   const changed = read(customerBlock);
-  return { plain, changed, customer: { ...plain, ...changed } };
+  const customer = { ...plain, ...changed };
+  return { plain, changed, customer, "customer, dark": { ...customer, ...read(darkBlock) } };
 }
 
-describe.each(["plain", "customer"] as const)("design tokens (globals.css), %s look, meet WCAG 2.2 AA", (look) => {
+describe.each(["plain", "customer", "customer, dark"] as const)("design tokens (globals.css), %s look, meet WCAG 2.2 AA", (look) => {
   const t = tokens()[look];
 
   // [foreground, background, minimum ratio]: 4.5 for text, 3 for UI boundaries and large text.
@@ -75,6 +77,16 @@ describe.each(["plain", "customer"] as const)("design tokens (globals.css), %s l
     ["success-700", "success-50", 4.5],
     ["warning-800", "warning-50", 4.5],
     ["info-700", "info-50", 4.5],
+    ["gold", "surface", 4.5],
+    ["gold", "canvas", 4.5],
+    ["on-highlight", "highlight", 4.5],
+    ["on-panel", "panel", 4.5],
+    ["on-panel", "panel-raised", 4.5],
+    ["ink", "primary-50", 4.5],
+    ["ink", "success-50", 4.5],
+    ["surface", "success-700", 4.5], // a tick on a finished step
+    ["surface", "danger-700", 4.5], // a danger button
+    ["surface", "danger-600", 4.5],
   ];
 
   it.each(pairs)("%s on %s ≥ %s:1", (fg, bg, min) => {

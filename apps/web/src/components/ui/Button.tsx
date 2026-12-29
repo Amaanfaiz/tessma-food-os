@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import { cx } from "./cx";
 
 type Variant = "primary" | "accent" | "secondary" | "ghost" | "danger" | "remove";
@@ -11,7 +11,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary: "border border-border-strong bg-surface text-ink hover:bg-canvas",
   ghost: "text-ink hover:bg-canvas",
   remove: "text-danger-700 hover:bg-danger-50",
-  danger: "bg-danger-700 text-white hover:bg-danger-600",
+  danger: "bg-danger-700 text-surface hover:bg-danger-600",
 };
 
 const SIZES: Record<Size, string> = {
@@ -30,6 +30,7 @@ export function buttonClass({ variant = "primary", size = "md", fullWidth = fals
 }
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  ref?: Ref<HTMLButtonElement>;
   variant?: Variant;
   size?: Size;
   fullWidth?: boolean;

@@ -3,7 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
 import { ApiError, withWriteErrors } from '../common/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { Allergen, FoodPicture } from '../generated/prisma/enums.js';
+import type { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   MIN_MAX,
@@ -41,6 +41,7 @@ export interface ProductDto {
   vatRateBps: number;
   allergens: Allergen[];
   picture: FoodPicture | null;
+  photo: FoodPhoto | null;
   isAvailable: boolean;
   sortOrder: number;
   modifierGroupIds: string[];
@@ -49,6 +50,7 @@ export interface ModifierDto {
   id: string;
   name: string;
   priceDeltaPence: number;
+  allergens: Allergen[];
   isAvailable: boolean;
   sortOrder: number;
 }
@@ -69,7 +71,7 @@ export interface MenuDto {
 
 const taxRateSelect = { id: true, name: true, rateBps: true, isActive: true } as const;
 const categorySelect = { id: true, brandId: true, name: true, sortOrder: true } as const;
-const modifierSelect = { id: true, name: true, priceDeltaPence: true, isAvailable: true, sortOrder: true } as const;
+const modifierSelect = { id: true, name: true, priceDeltaPence: true, allergens: true, isAvailable: true, sortOrder: true } as const;
 const productSelect = {
   id: true,
   brandId: true,
@@ -80,6 +82,7 @@ const productSelect = {
   taxRateId: true,
   allergens: true,
   picture: true,
+  photo: true,
   isAvailable: true,
   sortOrder: true,
   taxRate: { select: { rateBps: true } },
@@ -236,7 +239,7 @@ export class MenuService {
       const group = await tx.modifierGroup.create({ data: { ...fields, tenantId, brandId }, select: { id: true } });
       if (modifiers.length > 0) {
         await tx.modifier.createMany({
-          data: modifiers.map((m, i) => ({ ...m, tenantId, groupId: group.id, sortOrder: i })),
+          data: modifiers.map(({ allergensConfirmed: _confirmed, ...m }, i) => ({ ...m, tenantId, groupId: group.id, sortOrder: i })),
         });
       }
       await this.record(tx, auth, 'modifier_group.created', 'modifier_group', group.id, input);
@@ -262,7 +265,7 @@ export class MenuService {
     });
   }
 
-  createModifier(auth: AuthContext, groupId: string, input: CreateModifier): Promise<ModifierDto> {
+  createModifier(auth: AuthContext, groupId: string, { allergensConfirmed: _confirmed, ...input }: CreateModifier): Promise<ModifierDto> {
     const { tenantId } = auth;
     return this.prisma.$transaction(async (tx) => {
       const group = await tx.modifierGroup.findFirst({ where: { tenantId, id: groupId }, select: { id: true } });
@@ -275,7 +278,7 @@ export class MenuService {
     });
   }
 
-  updateModifier(auth: AuthContext, modifierId: string, input: UpdateModifier): Promise<ModifierDto> {
+  updateModifier(auth: AuthContext, modifierId: string, { allergensConfirmed: _confirmed, ...input }: UpdateModifier): Promise<ModifierDto> {
     return withWriteErrors(
       () =>
         this.prisma.$transaction(async (tx) => {

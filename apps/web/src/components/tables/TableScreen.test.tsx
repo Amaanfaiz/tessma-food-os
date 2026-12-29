@@ -13,8 +13,8 @@ vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step }));
 const NOW = "2026-12-15T12:30:00.000Z";
 const menus: StorefrontMenu[] = [
   {
-    brand: { slug: "one", name: "ONE", description: "", primaryColor: "#000000", picture: null },
-    categories: [{ id: "c", name: "Food", products: [{ id: "p", name: "Fries", description: "", pricePence: 300, allergens: [], picture: null, isAvailable: true, optionGroups: [] }] }],
+    brand: { slug: "one", name: "ONE", description: "", primaryColor: "#000000", picture: null, photo: null },
+    categories: [{ id: "c", name: "Food", products: [{ id: "p", name: "Fries", description: "", pricePence: 300, allergens: [], picture: null, photo: null, isAvailable: true, optionGroups: [] }] }],
   },
 ];
 const round = (over: Partial<BillRound> = {}): BillRound => ({

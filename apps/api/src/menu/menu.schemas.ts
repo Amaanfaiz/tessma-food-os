@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Allergen, FoodPicture } from '../generated/prisma/enums.js';
+import { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
 
 /** Input rules for the menu. The database repeats the money and selection rules as CHECKs. */
 export const uuid = z.uuid('Must be a UUID.');
@@ -21,6 +21,7 @@ const atLeastOne = (value: object) => Object.values(value).some((v) => v !== und
 
 const allergens = z.array(z.enum(Allergen, 'Unknown allergen.')).refine(unique, 'List each allergen once.');
 const picture = z.enum(FoodPicture, 'Unknown picture.').nullable().optional();
+const photo = z.enum(FoodPhoto, 'Unknown photo.').nullable().optional();
 const groupIds = z.array(uuid).max(10, 'At most 10 option groups.').refine(unique, 'List each option group once.');
 const CONFIRM = 'Confirm the allergens have been checked against the recipe.';
 
@@ -51,6 +52,7 @@ export const createProductSchema = z
     allergens,
     allergensConfirmed: z.literal(true, CONFIRM),
     picture,
+    photo,
     isAvailable: z.boolean().default(true),
     sortOrder: sortOrder.default(0),
     modifierGroupIds: groupIds.default([]),
@@ -67,6 +69,7 @@ export const updateProductSchema = z
     allergens: allergens.optional(),
     allergensConfirmed: z.literal(true, CONFIRM).optional(),
     picture,
+    photo,
     isAvailable: z.boolean().optional(),
     sortOrder: sortOrder.optional(),
     modifierGroupIds: groupIds.optional(),
@@ -75,7 +78,11 @@ export const updateProductSchema = z
   .refine((v) => atLeastOne({ ...v, allergensConfirmed: undefined }), 'Send at least one field to change.')
   .refine((v) => v.allergens === undefined || v.allergensConfirmed === true, { message: CONFIRM, path: ['allergensConfirmed'] });
 
-const modifierInput = z.object({ name: name(80), priceDeltaPence: pence(MAX_DELTA_PENCE).default(0) }).strict();
+/** An option's allergens follow the dish's rule: never guessed, and confirmed whenever a list is sent (ADR 0031). */
+const CONFIRMED = { message: CONFIRM, path: ['allergensConfirmed'] };
+const isConfirmed = (v: { allergens?: unknown; allergensConfirmed?: true }) => v.allergens === undefined || v.allergensConfirmed === true;
+const optionAllergens = { allergens: allergens.optional(), allergensConfirmed: z.literal(true, CONFIRM).optional() };
+const modifierInput = z.object({ name: name(80), priceDeltaPence: pence(MAX_DELTA_PENCE).default(0), ...optionAllergens }).strict();
 const selection = z.number().int('Use a whole number.').min(0).max(20);
 const MIN_MAX = { message: 'The minimum can’t be more than the maximum.', path: ['minSelect'] };
 
@@ -85,7 +92,7 @@ export const createModifierGroupSchema = z
     minSelect: selection.default(0),
     maxSelect: selection.min(1, 'Allow at least 1 choice.').default(1),
     sortOrder: sortOrder.default(0),
-    modifiers: z.array(modifierInput).max(30).default([]),
+    modifiers: z.array(modifierInput.refine(isConfirmed, CONFIRMED)).max(30).default([]),
   })
   .strict()
   .refine((v) => v.minSelect <= v.maxSelect, MIN_MAX);
@@ -101,16 +108,18 @@ export const updateModifierGroupSchema = z
   .refine(atLeastOne, 'Send at least one field to change.');
 
 /** Without sortOrder, a new option goes to the end of its group. */
-export const createModifierSchema = modifierInput.extend({ sortOrder: sortOrder.optional() }).strict();
+export const createModifierSchema = modifierInput.extend({ sortOrder: sortOrder.optional() }).strict().refine(isConfirmed, CONFIRMED);
 export const updateModifierSchema = z
   .object({
     name: name(80).optional(),
     priceDeltaPence: pence(MAX_DELTA_PENCE).optional(),
+    ...optionAllergens,
     isAvailable: z.boolean().optional(),
     sortOrder: sortOrder.optional(),
   })
   .strict()
-  .refine(atLeastOne, 'Send at least one field to change.');
+  .refine((v) => atLeastOne({ ...v, allergensConfirmed: undefined }), 'Send at least one field to change.')
+  .refine(isConfirmed, CONFIRMED);
 
 export { MIN_MAX };
 export type CreateTaxRate = z.infer<typeof createTaxRateSchema>;

@@ -21,6 +21,7 @@ Blueprint reference: §42 (UI/UX), §41 (WCAG 2.2 AA).
 | Platform | `primary-50/100/600/700`, `on-primary` | Admin, kitchen, links, brands without a colour |
 | Brand | `accent`, `on-accent` | Set per brand with `<BrandTheme color>`; text colour computed |
 | Neutrals | `surface`, `canvas`, `border`, `border-strong`, `ink`, `ink-muted` | Backgrounds, dividers, text |
+| Tessma | `gold`, `highlight`, `on-highlight`, `panel`, `panel-raised`, `on-panel` | The name and small marks; the chosen section and the basket bar; dark panels |
 | Focus | `focus` | The 3 px outline on every focused control |
 | Status | `danger-*`, `success-*`, `warning-*`, `info-*` | Alerts, badges, order states |
 | Shape | `radius-sm/md/lg`, `radius-control`, `shadow-card`, `shadow-raised` | Cards, dialogs; `control` is for buttons |
@@ -34,17 +35,20 @@ Type: Geist. Page title 30 px bold, section 20 px bold, card title 18 px semibol
 | | Plain look (default) | Customer look (`<CustomerTheme>`) |
 |---|---|---|
 | Where | Staff, kitchen and platform pages | `/order` and the storefront design |
-| Background | Light grey | Cream |
+| Background | Light grey | Cream, or near black when the phone is set to dark |
+| Buttons and links | Teal | Orange-red, with gold for the name and small marks |
 | Headings | Geist | Fraunces (serif) |
 | Text | Geist | Plus Jakarta Sans |
-| Buttons | 10 px corners | Fully round |
+| Button shape | 10 px corners | Fully round |
 
-The customer look is "Look A", approved in December 2026 ([designs](stitch/export/)). It is the
+The customer look started as "Look A" ([designs](stitch/export/)) and became black and gold with photos after the demo
+([ADR 0030](../decisions/0030-photos-and-dark.md)). It is the
 `.customer` block in `globals.css`: the same token names with different values, so components work in
-both without changes. Teal, the status colours and the focus outline are shared.
+both without changes. A second `.customer` block gives the dark values. For text on a status colour use `text-surface`,
+never `text-white`: in dark those colours are light.
 
 ### Accessibility checks (automated)
-`src/lib/color.test.ts` reads `globals.css` and checks, for both looks, that every text pair reaches
+`src/lib/color.test.ts` reads `globals.css` and checks, for the plain look and the customer look in light and dark, that every text pair reaches
 **4.5:1** and every control outline reaches **3:1**. It also checks text on **any** brand colour: the app picks
 white or black, whichever is stronger (always at least 4.58:1). Our dark ink was not enough for
 some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is used on brand colours.
@@ -55,8 +59,10 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 |---|---|
 | `Button` | Variants: primary, accent (brand), secondary, ghost, danger. 44/48 px. `loading` blocks repeat presses (checkout). `buttonClass()` gives links the same look |
 | `ChoiceRow` | A radio button or checkbox whose whole row can be pressed. Teal when chosen, for every brand |
-| `SplitPage` | For getting in: a teal panel with a drawing from `public/pictures`, and one card with the form. A strip on top on phones |
+| `SplitPage` | For getting in: a dark or teal panel with a drawing from `public/pictures`, and one card with the form. A strip on top on phones |
 | `FoodPicture`, `PictureTile`, `PictureSpot` | A drawing of a kind of food: alone, on a soft tint of the brand's colour, or on a pale circle. Nothing if there is none |
+| `DishImage`, `BrandImage` | The photo; without one, the drawing. Always decorative |
+| `Logo` | Tessma's mark, a draft |
 | `PasswordField` | A password with a Show button. Hidden again after a failed try |
 | `Icon` | Small line icons drawn in code; always decorative |
 | `Badge` | Tones: neutral, success, warning, danger, info, accent |
@@ -67,6 +73,7 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `Price` | Integer pence → `£8.95`; reduced price announced as "Was …, now …" |
 | `AllergenList` | The 14 UK allergens by their legal names; says "No allergens declared." rather than nothing |
 | `QuantityStepper` | Labelled −/+ buttons, limits, count announced to screen readers |
+| `RemoveDialog` (storefront) | Asks before the last one of a dish leaves the basket from the menu, or which one when they were chosen differently |
 | `LoadingState`, `EmptyState`, `ErrorState` | The shared looks for every screen's non-success states |
 | `BrandTheme` | Wraps an area in a brand's accent colour |
 | `CustomerTheme` | Wraps an area in the customer look, and loads its fonts |
@@ -93,7 +100,10 @@ Mobile-first; two columns from 1024 px (menu + sticky basket).
 3. **Brand banner** in the brand's accent, then **categories** with product cards: name,
    description, allergens, price, Add. Unavailable products show **Sold out** and can't be added.
 4. **Options dialog** (native modal: focus trapped, Escape closes): required choices
-   pre-selected, optional extras with limits, live price, quantity.
+   pre-selected, optional extras with limits, live price, quantity. A choice shows the allergens it adds.
+   The kitchen reads answers without the questions, so write "Large biryani", not "Large" ([0031](../decisions/0031-choices-and-cutlery.md)).
+   **Goes well with**: up to four cheaper dishes from the brand's other sections, never ticked beforehand,
+   added as their own basket lines (`lib/suggestions.ts`).
 5. **One basket across brands**, grouped by brand with its colour, quantities editable,
    subtotal, checkout (Day 8).
 
@@ -101,7 +111,8 @@ Mobile-first; two columns from 1024 px (menu + sticky basket).
 
 - The site header and the demo notice stay on every page.
 - The collection code uses the plain font, because it is read out loud.
-- Drawings, not photos ([ADR 0027](../decisions/0027-drawn-pictures.md)). On a brand's colour they stand on a pale circle, so they are clear on any colour.
+- Photos from a fixed set ([ADR 0030](../decisions/0030-photos-and-dark.md)), and drawings where there is none
+  ([ADR 0027](../decisions/0027-drawn-pictures.md)). On a brand's colour they stand on a pale circle, so they are clear on any colour.
 - Allergens keep their full legal names, and hints sit above their fields.
 
 The preview uses a **synthetic sample menu** (`src/design/sample-menu.ts`), not real dishes or prices.

@@ -44,7 +44,7 @@ describe('public storefront (e2e)', () => {
       ],
     });
     const product = { tenantId, brandId: burgers.id, categoryId: mains.id, taxRateId: rate.id };
-    const smash = await prisma.product.create({ data: { ...product, name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], picture: 'burger', sortOrder: 0 } });
+    const smash = await prisma.product.create({ data: { ...product, name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], picture: 'burger', photo: 'smash_burger', sortOrder: 0 } });
     const soldOut = await prisma.product.create({ data: { ...product, name: 'Sold Out Special', pricePence: 1200, allergens: [], isAvailable: false, sortOrder: 1 } });
     await prisma.productModifierGroup.create({ data: { tenantId, productId: smash.id, groupId: extras.id } });
 
@@ -82,7 +82,7 @@ describe('public storefront (e2e)', () => {
           city: 'Testville',
           postcode: 'TE1 1ST',
           delivery: 'none',
-          brands: [{ slug: 'alpha-burgers', name: 'Alpha Burgers', description: '', primaryColor: '#0a665a', picture: null }],
+          brands: [{ slug: 'alpha-burgers', name: 'Alpha Burgers', description: '', primaryColor: '#0a665a', picture: null, photo: null }],
         },
       ],
     });
@@ -91,14 +91,14 @@ describe('public storefront (e2e)', () => {
   it('shows the menu: sold-out products listed, unavailable options and empty categories left out', async () => {
     const res = await get(menuPath(a, 'alpha-burgers')).expect(200);
     const { brand, categories } = res.body.data;
-    expect(brand).toEqual({ slug: 'alpha-burgers', name: 'Alpha Burgers', description: '', primaryColor: '#0a665a', picture: null });
+    expect(brand).toEqual({ slug: 'alpha-burgers', name: 'Alpha Burgers', description: '', primaryColor: '#0a665a', picture: null, photo: null });
     expect(categories.map((c: { name: string }) => c.name)).toEqual(['Mains']);
     const [smash, soldOut] = categories[0].products;
-    expect(smash).toMatchObject({ name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], picture: 'burger', isAvailable: true });
+    expect(smash).toMatchObject({ name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], picture: 'burger', photo: 'smash_burger', isAvailable: true });
     expect(smash.optionGroups).toEqual([
-      { id: expect.any(String), name: 'Extras', minSelect: 0, maxSelect: 2, options: [{ id: expect.any(String), name: 'Bacon', priceDeltaPence: 150 }] },
+      { id: expect.any(String), name: 'Extras', minSelect: 0, maxSelect: 2, options: [{ id: expect.any(String), name: 'Bacon', priceDeltaPence: 150, allergens: [] }] },
     ]);
-    expect(soldOut).toMatchObject({ name: 'Sold Out Special', isAvailable: false, allergens: [], picture: null });
+    expect(soldOut).toMatchObject({ name: 'Sold Out Special', isAvailable: false, allergens: [], picture: null, photo: null });
   });
 
   it('leaks nothing internal', async () => {

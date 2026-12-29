@@ -98,6 +98,8 @@ model Brand {
   primaryColor String       @default("#0a665a") @map("primary_color") @db.Char(7)
   /// Null: the brand is shown without a drawing.
   picture      FoodPicture?
+  /// Null: the brand is shown with its colour and drawing.
+  photo        FoodPhoto?
   isActive     Boolean      @default(true) @map("is_active")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -314,6 +316,207 @@ enum FoodPicture {
   @@map("food_picture")
 }
 
+/// The photos in the web app (ADR 0030).
+enum FoodPhoto {
+  biryani_feast
+  lamb_biryani
+  chicken_biryani
+  prawn_biryani
+  paneer_biryani
+  smash_burger
+  fried_chicken
+  pepperoni_pizza
+  noodles
+  waffle
+  chicken_and_rice
+  beef_tacos
+  fish_tacos
+  prawn_tacos
+  beef_burrito
+  chicken_burrito
+  burrito_bowl
+  nachos
+  guacamole
+  churros
+  quesadilla
+  chicken_skewers
+  mixed_grill
+  shawarma_wrap
+  falafel
+  hummus
+  baklava
+  caesar_salad
+  salmon_poke
+  greek_salad
+  harvest_bowl
+  tomato_soup
+  mango_smoothie
+  fries
+  onion_rings
+  chicken_wings
+  chicken_burger
+  double_burger
+  margherita_pizza
+  vegetable_pizza
+  garlic_bread
+  butter_chicken
+  naan
+  dumplings
+  spring_rolls
+  katsu_curry
+  ramen
+  brownie
+  chocolate_shake
+  strawberry_shake
+  mango_lassi
+  lemonade
+  cola
+  mac_and_cheese
+  salmon_rice
+  cookies
+  cheesecake
+  chickpea_curry
+  fried_rice
+  lamb_curry
+  loaded_fries
+  bbq_pizza
+  chicken_wrap
+  still_water
+  biryani_crispy_chicken
+  biryani_wings
+  biryani_box
+  biryani_sharing
+  rice_box
+  vegetable_biryani
+  vegetable_rice
+  spiced_fries
+  butter_naan
+  raita
+  onion_bhajis
+  paneer_curry
+  chilli_fries
+  vegan_burger
+  hot_honey_burger
+  coleslaw
+  mushroom_burger
+  curly_fries
+  bbq_burger
+  bean_tacos
+  crispy_wings
+  chicken_tenders
+  corn_on_the_cob
+  chicken_thigh_rice
+  half_chicken
+  halloumi_wrap
+  dough_balls
+  beef_pizza
+  four_cheese_pizza
+  herb_dip
+  falafel_wrap
+  kofta_wrap
+  tofu_bowl
+  prawn_crackers
+  prawn_noodles
+  chilli_noodles
+  banana_waffle
+  classic_waffle
+  date_pudding
+  vanilla_shake
+  cookie_dough
+  bacon_burger
+  fish_burger
+  mozzarella_sticks
+  sweet_potato_fries
+  hot_dog
+  potato_wedges
+  iced_tea
+  popcorn_chicken
+  roast_chicken
+  buffalo_wings
+  chicken_nuggets
+  grilled_chicken_burger
+  chicken_and_waffles
+  side_salad
+  yellow_rice
+  egg_biryani
+  fish_curry
+  tikka_masala
+  saag_paneer
+  dal
+  prawn_curry
+  roti
+  paratha
+  samosas
+  tandoori_chicken
+  gulab_jamun
+  masala_chai
+  curry_and_rice
+  hawaiian_pizza
+  ham_and_rocket_pizza
+  mushroom_pizza
+  calzone
+  spaghetti_bolognese
+  carbonara
+  lasagne
+  pesto_pasta
+  caprese_salad
+  tiramisu
+  pho
+  singapore_noodles
+  sweet_and_sour_chicken
+  egg_fried_rice
+  bao_buns
+  sushi
+  edamame
+  miso_soup
+  green_curry
+  bubble_tea
+  red_velvet_cake
+  chocolate_cake
+  doughnuts
+  pancakes
+  crepe
+  sundae
+  carrot_cake
+  apple_pie
+  macarons
+  hot_chocolate
+  iced_coffee
+  pork_tacos
+  fajitas
+  enchiladas
+  chilli_con_carne
+  street_corn
+  mexican_rice
+  salsa_and_chips
+  lime_cooler
+  lamb_chops
+  steak
+  grilled_fish
+  shawarma_plate
+  tabbouleh
+  baba_ganoush
+  vine_leaves
+  grilled_halloumi
+  shakshuka
+  mint_tea
+  flatbread
+  tuna_salad
+  quinoa_salad
+  acai_bowl
+  chicken_grain_bowl
+  avocado_toast
+  club_sandwich
+  pumpkin_soup
+  lentil_soup
+  berry_smoothie
+  green_smoothie
+  orange_juice
+  fruit_salad
+
+  @@map("food_photo")
+}
+
 enum Allergen {
   celery
   cereals_gluten
@@ -382,6 +585,8 @@ model Product {
   allergens   Allergen[]
   /// Null: the dish is shown without a drawing.
   picture     FoodPicture?
+  /// Null: the drawing is shown, if there is one.
+  photo       FoodPhoto?
   isAvailable Boolean      @default(true) @map("is_available")
   sortOrder   Int          @default(0) @map("sort_order")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -426,6 +631,8 @@ model Modifier {
   name            String  @db.VarChar(80)
   /// Added to the product price, 0 or more (database check).
   priceDeltaPence Int     @default(0) @map("price_delta_pence")
+  /// What this option adds to the allergens of the dish (ADR 0031).
+  allergens       Allergen[] @default([])
   isAvailable     Boolean @default(true) @map("is_available")
   sortOrder       Int     @default(0) @map("sort_order")
 
@@ -522,6 +729,9 @@ model Order {
   customerPhone      String?          @map("customer_phone") @db.VarChar(20)
   /// What the customer says they are allergic to (ADR 0021). Health data: kitchen screens and staff order pages only.
   allergies          String?          @db.VarChar(200)
+  /// To pack with it, only when asked for (ADR 0031). 0 to 20 (database check).
+  cutlerySets        Int              @default(0) @map("cutlery_sets")
+  napkins            Boolean          @default(false)
   /// When the kitchen must have it ready: the start of the slot the customer chose. A delivery reaches them later.
   collectionAt       DateTime         @map("collection_at") @db.Timestamptz(3)
   subtotalPence      Int              @map("subtotal_pence")

@@ -13,6 +13,17 @@ export function defaultSelections(groups: StorefrontOptionGroup[]): Selections {
   );
 }
 
+/** The choices behind these option ids. Options that are gone are left out; a group left empty gets its default. */
+export function selectionsFrom(groups: StorefrontOptionGroup[], optionIds: string[]): Selections {
+  const defaults = defaultSelections(groups);
+  return Object.fromEntries(
+    groups.map((g) => {
+      const chosen = g.options.map((o) => o.id).filter((id) => optionIds.includes(id));
+      return [g.id, chosen.length > 0 ? chosen : (defaults[g.id] ?? [])];
+    }),
+  );
+}
+
 /** One message per group whose choices break its limits. Empty when everything is fine. */
 export function selectionErrors(groups: StorefrontOptionGroup[], selections: Selections): Record<string, string> {
   const errors: Record<string, string> = {};
