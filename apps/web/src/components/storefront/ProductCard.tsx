@@ -4,10 +4,21 @@ import { DishImage } from "@/components/ui/FoodPhoto";
 import { Price } from "@/components/ui/Price";
 import { isPhoto } from "@/lib/photos";
 import type { StorefrontBrand, StorefrontProduct } from "@/lib/storefront-types";
+import type { Suggestion } from "@/lib/suggestions";
 import { AddToBasket } from "./AddToBasket";
 
 /** One dish. Sold-out dishes stay listed (the menu doesn't jump around) but are clearly marked. */
-export function ProductCard({ product, brand, locationSlug }: { product: StorefrontProduct; brand: StorefrontBrand; locationSlug: string }) {
+export function ProductCard({
+  product,
+  brand,
+  locationSlug,
+  suggestions = [],
+}: {
+  product: StorefrontProduct;
+  brand: StorefrontBrand;
+  locationSlug: string;
+  suggestions?: Suggestion[];
+}) {
   return (
     <Card className="flex h-full flex-row-reverse gap-3 p-3 sm:gap-4 sm:p-4">
       <DishImage
@@ -24,7 +35,7 @@ export function ProductCard({ product, brand, locationSlug }: { product: Storefr
         <div className="mt-auto flex min-h-12 flex-wrap items-end justify-between gap-x-3 gap-y-1 pt-1">
           <Price pence={product.pricePence} className="self-center" />
           {product.isAvailable ? (
-            <AddToBasket locationSlug={locationSlug} brand={brand} product={product} />
+            <AddToBasket locationSlug={locationSlug} brand={brand} product={product} suggestions={suggestions} />
           ) : (
             <span className="inline-flex min-h-11 items-center rounded-full bg-danger-50 px-4 font-semibold text-danger-700">Sold out</span>
           )}

@@ -7,7 +7,7 @@ In the demo the customer pages looked far below the big delivery apps. The train
 gold for Tessma, food photos first, and light or dark as the customer's phone is set.
 
 ## Decision
-- **A fixed set of 105 photos** (11 at first, 94 more on 29 December) in `apps/web/public/photos`, with their sources and licence in
+- **A fixed set of 195 photos** (11 at first, the others on 29 December) in `apps/web/public/photos`, with their sources and licence in
   [SOURCES.md](../../apps/web/public/photos/SOURCES.md). They are free stock photos, not our own dishes.
 - **A dish and a brand each have `photo`**: one of the set, or none. An enum in the database, like the drawings
   ([0027](0027-drawn-pictures.md)), so a page can never be told to load another file. An admin chooses it.

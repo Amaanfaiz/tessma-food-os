@@ -11,6 +11,7 @@ import { BrandImage } from "@/components/ui/FoodPhoto";
 import { Icon } from "@/components/ui/Icon";
 import { LoadingState } from "@/components/ui/states";
 import { getStorefrontLocation, getStorefrontMenu } from "@/lib/storefront";
+import { suggestionsFor } from "@/lib/suggestions";
 
 export default function BrandMenuPage({ params }: PageProps<"/order/[locationSlug]/[brandSlug]">) {
   return (
@@ -106,7 +107,7 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
                 <ul className={cx("grid gap-4", c.products.length > 1 && "md:grid-cols-2")}>
                   {c.products.map((p) => (
                     <li key={p.id} id={`dish-${p.id}`} className="scroll-mt-24">
-                      <ProductCard product={p} brand={brand} locationSlug={location.slug} />
+                      <ProductCard product={p} brand={brand} locationSlug={location.slug} suggestions={p.optionGroups.length > 0 ? suggestionsFor(categories, p) : []} />
                     </li>
                   ))}
                 </ul>

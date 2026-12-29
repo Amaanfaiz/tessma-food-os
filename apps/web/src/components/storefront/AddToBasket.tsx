@@ -17,15 +17,20 @@ import { canBeOrdered, chosenOptions, defaultSelections, selectionErrors, select
 import type { StorefrontBrand, StorefrontProduct } from "@/lib/storefront-types";
 import { isPhoto } from "@/lib/photos";
 import { choiceRule } from "@/lib/storefront-text";
+import type { Suggestion } from "@/lib/suggestions";
 import { RemoveDialog } from "./RemoveDialog";
+import { SuggestionList } from "./SuggestionList";
 
-type Props = { locationSlug: string; brand: StorefrontBrand; product: StorefrontProduct };
+type Props = { locationSlug: string; brand: StorefrontBrand; product: StorefrontProduct; /** Offered in the options dialog. */ suggestions?: Suggestion[] };
+
+/** So many at a time, of those not in the basket yet. */
+const SUGGESTIONS_SHOWN = 4;
 
 /**
  * "Add" on a dish: straight in when there's nothing to choose, otherwise the options dialog.
  * Once it is in the basket the button becomes − 1 +, so the menu itself shows what was chosen.
  */
-export function AddToBasket({ locationSlug, brand, product }: Props) {
+export function AddToBasket({ locationSlug, brand, product, suggestions = [] }: Props) {
   const [items, updateBasket] = useBasket(locationSlug);
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -48,26 +53,23 @@ export function AddToBasket({ locationSlug, brand, product }: Props) {
 
   if (!canBeOrdered(product)) return <span className="text-ink-muted">Not available</span>;
 
-  const base = {
-    productId: product.id,
-    name: product.name,
-    brandSlug: brand.slug,
-    brandName: brand.name,
-    brandColor: brand.primaryColor,
-    photo: product.photo,
-    picture: product.picture,
-  };
+  const ofBrand = { brandSlug: brand.slug, brandName: brand.name, brandColor: brand.primaryColor };
+  const base = { ...ofBrand, productId: product.id, name: product.name, photo: product.photo, picture: product.picture };
 
-  function add(item: BasketItem) {
-    let added = false;
+  function add(item: BasketItem, extras: BasketItem[] = []) {
+    const added: BasketItem[] = [];
     moveFocus.current = !inBasket;
-    updateBasket((all) => {
-      const result = addItem(all, item);
-      added = result.added;
-      return result.items;
-    });
-    if (!added) moveFocus.current = false;
-    setNotice(added ? `Added ${item.quantity} × ${item.name} to your basket.` : "Your basket is full. Remove something first.");
+    updateBasket((all) =>
+      [item, ...extras].reduce((soFar, next) => {
+        const result = addItem(soFar, next);
+        if (result.added) added.push(next);
+        return result.items;
+      }, all),
+    );
+    if (!added.includes(item)) moveFocus.current = false;
+    const names = added.map((i) => `${i.quantity} × ${i.name}`).join(", ");
+    const full = added.length <= extras.length ? "Your basket is full. Remove something first." : "";
+    setNotice([names && `Added ${names} to your basket.`, full].filter(Boolean).join(" "));
   }
 
   function addOne() {
@@ -126,17 +128,23 @@ export function AddToBasket({ locationSlug, brand, product }: Props) {
           brand={brand}
           product={product}
           again={last}
+          suggestions={suggestions.filter((s) => linesOf(items, s.id).length === 0).slice(0, SUGGESTIONS_SHOWN)}
           onClose={() => setOpen(false)}
-          onAdd={(selections, quantity, note) => {
+          onAdd={(selections, quantity, note, extras) => {
             const chosen = chosenOptions(product.optionGroups, selections);
-            add({
-              ...base,
-              optionIds: chosen.map((o) => o.id),
-              optionNames: chosen.map((o) => o.name),
-              quantity,
-              note: tidyNote(note),
-              estimatePence: unitPricePence(product, selections),
-            });
+            add(
+              {
+                ...base,
+                optionIds: chosen.map((o) => o.id),
+                optionNames: chosen.map((o) => o.name),
+                quantity,
+                note: tidyNote(note),
+                estimatePence: unitPricePence(product, selections),
+              },
+              extras.map(({ id, name, pricePence, photo, picture }) => ({
+                ...ofBrand, productId: id, name, photo, picture, optionIds: [], optionNames: [], quantity: 1, estimatePence: pricePence,
+              })),
+            );
             setOpen(false);
           }}
         />
@@ -152,6 +160,7 @@ export function OptionsDialog({
   brand,
   product,
   again,
+  suggestions = [],
   onClose,
   onAdd,
 }: {
@@ -161,17 +170,21 @@ export function OptionsDialog({
   product: StorefrontProduct;
   /** What they chose before, to start from: "one more" is usually the same again. */
   again?: Pick<BasketItem, "optionIds" | "note">;
+  suggestions?: Suggestion[];
   onClose: () => void;
-  onAdd: (selections: Selections, quantity: number, note: string) => void;
+  onAdd: (selections: Selections, quantity: number, note: string, extras: Suggestion[]) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [selections, setSelections] = useState<Selections>(() => (again ? selectionsFrom(product.optionGroups, again.optionIds) : defaultSelections(product.optionGroups)));
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState(again?.note ?? "");
+  const [extraIds, setExtraIds] = useState<string[]>([]);
   const [showErrors, setShowErrors] = useState(false);
   const errors = selectionErrors(product.optionGroups, selections);
   const unit = unitPricePence(product, selections);
+  const extras = suggestions.filter((s) => extraIds.includes(s.id));
+  const total = unit * quantity + extras.reduce((sum, s) => sum + s.pricePence, 0);
 
   // Native modal: traps focus, closes on Escape, returns focus to the "Add" button.
   useEffect(() => {
@@ -201,7 +214,7 @@ export function OptionsDialog({
           onSubmit={(e) => {
             e.preventDefault();
             if (Object.keys(errors).length > 0) setShowErrors(true);
-            else onAdd(selections, quantity, note);
+            else onAdd(selections, quantity, note, extras);
           }}
         >
           {showPicture && (
@@ -260,6 +273,11 @@ export function OptionsDialog({
               </fieldset>
             );
           })}
+            <SuggestionList
+              suggestions={suggestions}
+              chosen={extraIds}
+              onToggle={(extra) => setExtraIds((all) => (all.includes(extra) ? all.filter((x) => x !== extra) : [...all, extra]))}
+            />
             <TextField
               label="Note for the kitchen (optional)"
               name="note"
@@ -274,7 +292,7 @@ export function OptionsDialog({
           <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border bg-surface px-6 py-4">
             <QuantityStepper value={quantity} onChange={setQuantity} label={product.name} />
             <Button type="submit" size="lg" className="flex-1 whitespace-nowrap">
-              Add {quantity} · {formatPence(unit * quantity)}
+              Add {quantity + extras.length} · {formatPence(total)}
             </Button>
           </div>
         </form>

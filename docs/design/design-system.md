@@ -101,6 +101,8 @@ Mobile-first; two columns from 1024 px (menu + sticky basket).
    description, allergens, price, Add. Unavailable products show **Sold out** and can't be added.
 4. **Options dialog** (native modal: focus trapped, Escape closes): required choices
    pre-selected, optional extras with limits, live price, quantity.
+   **Goes well with**: up to four cheaper dishes from the brand's other sections, never ticked beforehand,
+   added as their own basket lines (`lib/suggestions.ts`).
 5. **One basket across brands**, grouped by brand with its colour, quantities editable,
    subtotal, checkout (Day 8).
 

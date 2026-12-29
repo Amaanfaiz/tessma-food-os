@@ -85,6 +85,19 @@ describe("AddToBasket", () => {
     expect(count()).toBe("2");
   });
 
+  it("offers sides with the dish: only what is ticked is added, and not offered again", async () => {
+    const side = (id: string, name: string, pricePence: number) => ({ id, name, pricePence, allergens: ["milk"], photo: null, picture: null });
+    render(<AddToBasket locationSlug="k" brand={brand} product={BURGER} suggestions={[side("s1", "Slaw", 250), side("s2", "Cola", 150)]} />);
+    await press("Add Burger");
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: /Slaw/ }).checked).toBe(false);
+    await userEvent.click(screen.getByRole("checkbox", { name: /Slaw.*Contains Milk/ }));
+    await press("Add 2 · £5.50");
+    expect(stored()).toMatchObject([{ name: "Burger", quantity: 1 }, { name: "Slaw", quantity: 1, brandName: "Brand" }]);
+    await press("Increase quantity of Burger");
+    expect(screen.queryByRole("checkbox", { name: /Slaw/ })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: /Cola/ })).toBeTruthy();
+  });
+
   it("stops at the most of one dish", async () => {
     window.localStorage.setItem(
       "tessma.basket.v1.k",

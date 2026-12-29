@@ -1,12 +1,13 @@
 /**
- * SYNTHETIC extras that make the demo look like a real group: more kitchens, more brands and fuller menus, in two
- * sets (the second is in seed-more.ts). Every name, address, dish, price and allergen is invented. Each set runs once:
- * when the first of its kitchens exists nothing is touched, so changes made in the admin screens survive a re-seed.
+ * SYNTHETIC extras that make the demo look like a real group: more kitchens, more brands and fuller menus, in three
+ * sets (the others are in seed-more.ts and seed-menu-more.ts). Every name, address, dish, price and allergen is invented. Each set runs once:
+ * when the first of its kitchens (or of its dishes, if it has no kitchens) exists nothing is touched, so changes made in the admin screens survive a re-seed.
  */
 import type { Allergen } from '../src/generated/prisma/enums.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import { TAX_RATES } from './seed-menu.js';
 import { MORE } from './seed-more.js';
+import { MORE_DISHES } from './seed-menu-more.js';
 import { BRAND_PHOTOS, BRAND_PICTURES, photoOf, pictureOf } from './seed-pictures.js';
 
 type Group = { name: string; min: number; max: number; options: [name: string, priceDeltaPence: number][] };
@@ -66,7 +67,7 @@ const KITCHENS: Kitchen[] = [
 const STATIONS: Record<string, [brand: string, categories: string[]][]> = {
   Grill: [
     ['bunmob', ['Burgers']],
-    ['casa-cactus', ['Tacos', 'Burritos and bowls', 'Sides']],
+    ['casa-cactus', ['Tacos', 'Burritos and bowls', 'Plates', 'Sides']],
     ['ember-and-skewer', ['From the grill', 'Wraps', 'Small plates']],
   ],
   Fryer: [
@@ -78,25 +79,25 @@ const STATIONS: Record<string, [brand: string, categories: string[]][]> = {
     ['bch', ['Combos', 'Family boxes', 'Sides']],
   ],
   Oven: [
-    ['dough-parade', ['Pizzas', 'Sides']],
+    ['dough-parade', ['Pizzas', 'Sides', 'Pasta']],
     ['biryanism', ['Breads']],
   ],
-  Wok: [['noodle-harbour', ['Noodles', 'Rice bowls', 'Small plates']]],
+  Wok: [['noodle-harbour', ['Noodles', 'Rice bowls', 'Small plates', 'Soups and curries']]],
   Cold: [
     ['bunmob', ['Drinks']],
     ['chickwave', ['Drinks']],
-    ['biryanism', ['Sides', 'Drinks']],
-    ['bch', ['Drinks']],
+    ['biryanism', ['Sides', 'Drinks', 'Desserts']],
+    ['bch', ['Drinks', 'Desserts']],
     ['dough-parade', ['Dips and drinks', 'Desserts']],
     ['noodle-harbour', ['Drinks']],
-    ['sugar-lane', ['Warm desserts', 'Waffles', 'Shakes', 'Cakes and bakes']],
+    ['sugar-lane', ['Warm desserts', 'Waffles', 'Shakes', 'Cakes and bakes', 'Pancakes and sundaes', 'Hot and iced drinks']],
     ['casa-cactus', ['Drinks']],
     ['ember-and-skewer', ['Desserts', 'Drinks']],
-    ['leaf-and-grain', ['Salads', 'Bowls', 'Soups', 'Smoothies and drinks']],
+    ['leaf-and-grain', ['Salads', 'Bowls', 'Toasts and sandwiches', 'Soups', 'Smoothies and drinks']],
   ],
 };
 /** The kitchens a set may find there already. */
-const BEFORE = ['altrincham', 'riverside', 'station-road'];
+const BEFORE = ['altrincham', 'riverside', 'station-road', 'market-square', 'quayside', 'northgate'];
 /** Altrincham has no oven, so its breads go to the rice station. */
 const ALTRINCHAM_INSTEAD: Record<string, string> = { Oven: 'Rice' };
 
@@ -260,11 +261,15 @@ const MENUS: Menu[] = [
 const FIRST: Extras = { label: 'Extra kitchens', brands: BRANDS, kitchens: KITCHENS, menus: MENUS, alsoAt: {} };
 
 export async function seedExtras(prisma: PrismaClient, tenantId: string, companyId: string): Promise<void> {
-  for (const set of [FIRST, MORE]) await seedSet(prisma, tenantId, companyId, set);
+  for (const set of [FIRST, MORE, MORE_DISHES]) await seedSet(prisma, tenantId, companyId, set);
 }
 
 async function seedSet(prisma: PrismaClient, tenantId: string, companyId: string, { label, brands: newBrands, kitchens, menus, alsoAt }: Extras): Promise<void> {
-  if (await prisma.location.findFirst({ where: { tenantId, slug: kitchens[0].slug } })) {
+  const [firstDish] = Object.values(menus[0].categories)[0][0];
+  const there = kitchens.length > 0
+    ? await prisma.location.findFirst({ where: { tenantId, slug: kitchens[0].slug } })
+    : await prisma.product.findFirst({ where: { tenantId, name: firstDish, brand: { slug: menus[0].brand } } });
+  if (there) {
     console.log(`${label}: already there, left as they were.`);
     return;
   }
