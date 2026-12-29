@@ -77,7 +77,7 @@ export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = f
           className="flex items-start gap-4 group-data-ready/order:rounded-lg group-data-ready/order:border-2 group-data-ready/order:border-success-700 group-data-ready/order:bg-success-50 group-data-ready/order:p-4"
         >
           {ready && (
-            <span className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-success-700 text-white">
+            <span className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-success-700 text-surface">
               <Icon name="check" className="size-6" />
             </span>
           )}

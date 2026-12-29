@@ -32,7 +32,7 @@ export function OrderProgress({ status, isDelivery }: { status: OrderStatus; isD
               <span
                 className={cx(
                   "inline-flex size-8 shrink-0 items-center justify-center rounded-full",
-                  i > current ? "border-2 border-border-strong" : done ? "bg-success-700 text-white" : "bg-primary-600 text-on-primary",
+                  i > current ? "border-2 border-border-strong" : done ? "bg-success-700 text-surface" : "bg-primary-600 text-on-primary",
                 )}
               >
                 {i <= current && <Icon name={now && step === "preparing" ? "pot" : "check"} />}

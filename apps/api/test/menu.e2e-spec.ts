@@ -166,6 +166,17 @@ describe('menu catalogue: roles, brand boundaries and tenant isolation (e2e)', (
       expect((await as(adminA).post(path, product({ name: 'No Drawing' })).expect(201)).body.data.picture).toBeNull();
     });
 
+    it('a photo can be chosen, changed and taken away; only known ones, and only by an admin', async () => {
+      const path = `/v1/brands/${a.brands[0].id}/products`;
+      const created = (await as(adminA).post(path, product({ name: 'Photo Burger', photo: 'smash_burger' })).expect(201)).body.data;
+      expect(created.photo).toBe('smash_burger');
+      const url = `/v1/products/${created.id}`;
+      expect((await as(adminA).patch(url, { pricePence: 900 }).expect(200)).body.data.photo).toBe('smash_burger');
+      expect(detailPaths(await as(adminA).patch(url, { photo: 'https://example.com/a.jpg' }).expect(400))).toEqual(['photo']);
+      await as(kitchenA).patch(url, { photo: 'noodles' }).expect(403);
+      expect((await as(adminA).patch(url, { photo: null }).expect(200)).body.data.photo).toBeNull();
+    });
+
     it("AC-07: another tenant's product is 404 to read and to change, and it is unchanged", async () => {
       const rateId = rateB;
       const catB = (await as(adminB).post(`/v1/brands/${b.brands[0].id}/categories`, { name: 'Biryani' }).expect(201)).body.data.id;

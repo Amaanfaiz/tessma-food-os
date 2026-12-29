@@ -37,7 +37,7 @@ export async function createCategoryAction(brandId: string, prev: FormState, for
   return { status: "saved", message: `Category “${values.name}” added.`, attempt: prev.attempt + 1 };
 }
 
-const PRODUCT_FIELDS = ["categoryId", "name", "description", "price", "taxRateId", "picture", "originalAllergens"] as const;
+const PRODUCT_FIELDS = ["categoryId", "name", "description", "price", "taxRateId", "picture", "photo", "originalAllergens"] as const;
 
 /** Creates (productId null) or updates a product. Allergen changes must be confirmed (rule 7). */
 export async function saveProductAction(
@@ -73,6 +73,7 @@ export async function saveProductAction(
     pricePence,
     taxRateId: values.taxRateId,
     picture: values.picture || null,
+    photo: values.photo || null,
     isAvailable: checked(formData, "isAvailable"),
     modifierGroupIds: formData.getAll("modifierGroupIds").map(String),
     ...(allergensChanged ? { allergens, allergensConfirmed: true } : {}),

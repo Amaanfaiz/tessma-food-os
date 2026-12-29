@@ -14,7 +14,7 @@ import { SUGGESTED } from '../src/loyalty/loyalty.schemas.js';
 import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from '../src/auth/password.js';
 import { seedExtras } from './seed-extras.js';
 import { seedMenus } from './seed-menu.js';
-import { seedPictures } from './seed-pictures.js';
+import { seedPhotos, seedPictures } from './seed-pictures.js';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -139,6 +139,7 @@ async function main() {
   await seedDeliveryAreas(tenantId, locationId);
   if (process.env.SEED_EXTRAS !== 'off') await seedExtras(prisma, tenantId, companyId, locationId);
   await seedPictures(prisma, tenantId);
+  await seedPhotos(prisma, tenantId);
   // Made-up catering packages and prices (ADR 0024), only if there are none.
   if ((await prisma.cateringItem.count({ where: { tenantId } })) === 0) {
     await prisma.cateringItem.createMany({

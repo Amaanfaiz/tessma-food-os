@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/api-error.js';
-import type { Allergen, FoodPicture } from '../generated/prisma/enums.js';
+import type { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /**
@@ -19,6 +19,8 @@ export interface StorefrontBrandSummary {
   primaryColor: string;
   /** Which of the web app's drawings to show, if any. */
   picture: FoodPicture | null;
+  /** Which of the web app's photos to show, if any. */
+  photo: FoodPhoto | null;
 }
 export interface StorefrontLocation {
   slug: string;
@@ -49,6 +51,8 @@ export interface StorefrontProduct {
   pricePence: number;
   allergens: Allergen[];
   picture: FoodPicture | null;
+  /** Which of the web app's photos to show, if any. */
+  photo: FoodPhoto | null;
   isAvailable: boolean;
   optionGroups: StorefrontOptionGroup[];
 }
@@ -61,7 +65,7 @@ export interface StorefrontInfo {
   locations: StorefrontLocation[];
 }
 
-const brandSummary = { slug: true, name: true, description: true, primaryColor: true, picture: true } as const;
+const brandSummary = { slug: true, name: true, description: true, primaryColor: true, picture: true, photo: true } as const;
 const order = [{ sortOrder: 'asc' as const }, { name: 'asc' as const }];
 
 @Injectable()
@@ -129,6 +133,7 @@ export class StorefrontService {
             pricePence: true,
             allergens: true,
             picture: true,
+            photo: true,
             isAvailable: true,
             modifierGroups: {
               orderBy: { sortOrder: 'asc' },

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Allergen, FoodPicture } from '../generated/prisma/enums.js';
+import { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
 
 /** Input rules for the menu. The database repeats the money and selection rules as CHECKs. */
 export const uuid = z.uuid('Must be a UUID.');
@@ -21,6 +21,7 @@ const atLeastOne = (value: object) => Object.values(value).some((v) => v !== und
 
 const allergens = z.array(z.enum(Allergen, 'Unknown allergen.')).refine(unique, 'List each allergen once.');
 const picture = z.enum(FoodPicture, 'Unknown picture.').nullable().optional();
+const photo = z.enum(FoodPhoto, 'Unknown photo.').nullable().optional();
 const groupIds = z.array(uuid).max(10, 'At most 10 option groups.').refine(unique, 'List each option group once.');
 const CONFIRM = 'Confirm the allergens have been checked against the recipe.';
 
@@ -51,6 +52,7 @@ export const createProductSchema = z
     allergens,
     allergensConfirmed: z.literal(true, CONFIRM),
     picture,
+    photo,
     isAvailable: z.boolean().default(true),
     sortOrder: sortOrder.default(0),
     modifierGroupIds: groupIds.default([]),
@@ -67,6 +69,7 @@ export const updateProductSchema = z
     allergens: allergens.optional(),
     allergensConfirmed: z.literal(true, CONFIRM).optional(),
     picture,
+    photo,
     isAvailable: z.boolean().optional(),
     sortOrder: sortOrder.optional(),
     modifierGroupIds: groupIds.optional(),

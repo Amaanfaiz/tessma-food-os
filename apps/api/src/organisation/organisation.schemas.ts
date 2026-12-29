@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FoodPicture } from '../generated/prisma/enums.js';
+import { FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
 
 /** Input rules for brands and locations. The server is the authority; the web form mirrors them. */
 export const uuid = z.uuid('Must be a UUID.');
@@ -41,6 +41,7 @@ export const createBrandSchema = z.object({
   description: z.string().trim().max(500, 'Use 500 characters or fewer.').default(''),
   primaryColor: colour,
   picture: z.enum(FoodPicture, 'Unknown picture.').nullable().optional(),
+  photo: z.enum(FoodPhoto, 'Unknown photo.').nullable().optional(),
 });
 export const updateBrandSchema = createBrandSchema
   .omit({ companyId: true })

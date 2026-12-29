@@ -1,6 +1,6 @@
-/** Which drawing goes with each made-up dish and brand (ADR 0027). */
+/** Which drawing and photo go with each made-up dish and brand (ADR 0027 and 0030). */
 import type { PrismaClient } from '../src/generated/prisma/client.js';
-import type { FoodPicture } from '../src/generated/prisma/enums.js';
+import type { FoodPhoto, FoodPicture } from '../src/generated/prisma/enums.js';
 
 const BRANDS: Record<string, FoodPicture> = {
   bunmob: 'burger',
@@ -53,4 +53,31 @@ export async function seedPictures(prisma: PrismaClient, tenantId: string): Prom
     ),
   ]);
   console.log(`Pictures: ${products.length - without.length} dishes have a drawing; without one: ${without.map((p) => p.name).join(', ') || 'none'}.`);
+}
+
+const BRAND_PHOTOS: Record<string, FoodPhoto> = {
+  bunmob: 'smash_burger',
+  chickwave: 'fried_chicken',
+  biryanism: 'biryani_feast',
+  bch: 'chicken_and_rice',
+  'dough-parade': 'pepperoni_pizza',
+  'noodle-harbour': 'noodles',
+  'sugar-lane': 'waffle',
+};
+/** Only dishes the photo really looks like. The others keep their drawing. */
+const DISH_PHOTOS: Record<string, FoodPhoto> = {
+  'Lamb Biryani': 'lamb_biryani',
+  'Chicken Dum Biryani': 'chicken_biryani',
+  'King Prawn Biryani': 'prawn_biryani',
+  'Paneer Biryani': 'paneer_biryani',
+};
+
+/** Like the drawings: only while nothing has a photo yet. */
+export async function seedPhotos(prisma: PrismaClient, tenantId: string): Promise<void> {
+  const chosen = { where: { tenantId, photo: { not: null } } };
+  if ((await prisma.product.count(chosen)) + (await prisma.brand.count(chosen)) > 0) return;
+  await prisma.$transaction([
+    ...Object.entries(BRAND_PHOTOS).map(([slug, photo]) => prisma.brand.updateMany({ where: { tenantId, slug }, data: { photo } })),
+    ...Object.entries(DISH_PHOTOS).map(([name, photo]) => prisma.product.updateMany({ where: { tenantId, name }, data: { photo } })),
+  ]);
 }

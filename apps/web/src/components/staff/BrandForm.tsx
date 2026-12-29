@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveBrandAction } from "@/app/staff/actions";
-import { PictureField } from "@/components/staff/PictureField";
+import { PhotoField, PictureField } from "@/components/staff/PictureField";
 import { Badge } from "@/components/ui/Badge";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button } from "@/components/ui/Button";
@@ -42,6 +42,7 @@ export function BrandForm({ brand, companies }: { brand?: Brand; companies: Comp
       />
       <ColourField initial={v?.primaryColor ?? brand?.primaryColor ?? "#0a665a"} error={errors.primaryColor} />
       <PictureField value={v?.picture ?? brand?.picture} error={errors.picture} hint="Shown beside the brand’s name." />
+      <PhotoField value={v?.photo ?? brand?.photo} error={errors.photo} hint="Large, at the top of the brand’s page. The drawing is used when there is none." />
       {brand && (
         <Checkbox
           name="isActive"

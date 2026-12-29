@@ -45,6 +45,16 @@
   --color-info-50: #eef4ff;
   --color-info-700: #1e4fbf;
 
+  /* Tessma's own gold, for names and small marks */
+  --color-gold: #7a5710;
+  /* The chosen section or brand, and the basket bar */
+  --color-highlight: #16191f;
+  --color-on-highlight: #ffffff;
+  /* The panel beside a sign-in form */
+  --color-panel: #0a665a;
+  --color-panel-raised: #08544a;
+  --color-on-panel: #ffffff;
+
   /* Radius */
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -75,16 +85,26 @@ body {
 }
 
 /*
- * The customer look ("Look A", docs/design/stitch): the same tokens with warmer values. Set with
- * <CustomerTheme>. Staff and kitchen screens stay outside it and keep the plain look above.
- * Anything not listed here (teal, status colours, focus) is shared.
+ * The customer look (docs/design/design-system.md): the same tokens with other values, in light and
+ * in dark. The phone's own setting decides which one. Set with <CustomerTheme>. Staff and kitchen
+ * screens stay outside it and keep the plain look above. Anything not listed here is shared.
  */
 .customer {
-  --color-canvas: #faf6f0;
-  --color-border: #e6ddd0; /* decorative dividers only */
-  --color-border-strong: #7a6e61;
-  --color-ink: #1f1916;
-  --color-ink-muted: #5e554d;
+  --color-primary-50: #fdeee3;
+  --color-primary-100: #fbdcc6;
+  --color-primary-600: #c2410c;
+  --color-primary-700: #9a3412;
+  --color-canvas: #fbf7f0;
+  --color-border: #e9dfcf;
+  --color-border-strong: #7d7060;
+  --color-ink: #1b1611;
+  --color-ink-muted: #665b4e;
+  --color-gold: #7a5710;
+  --color-highlight: #241812;
+  --color-on-highlight: #ffffff;
+  --color-panel: #17120d;
+  --color-panel-raised: #2e2519;
+  --color-on-panel: #f7f1e5;
 
   --radius-sm: 8px;
   --radius-md: 14px;
@@ -93,9 +113,45 @@ body {
 
   --font-heading: var(--font-fraunces), Georgia, serif;
 
+  color-scheme: light dark;
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .customer {
+    --color-primary-50: #33200f;
+    --color-primary-100: #4a2c12;
+    --color-primary-600: #f4803f;
+    --color-primary-700: #f79a63;
+    --color-on-primary: #1a0d05;
+    --color-surface: #1a1714;
+    --color-canvas: #0e0c0a;
+    --color-border: #342d22;
+    --color-border-strong: #8f8271;
+    --color-ink: #f7f1e5;
+    --color-ink-muted: #b5aa98;
+    --color-gold: #d9b25f;
+    --color-highlight: #d9b25f;
+    --color-on-highlight: #17120a;
+    --color-panel: #1a1714;
+    --color-focus: #8ab4ff;
+    --color-danger-50: #3a1614;
+    --color-danger-600: #ff9d92;
+    --color-danger-700: #ffb4ab;
+    --color-success-50: #12291a;
+    --color-success-700: #8fd6a2;
+    --color-warning-50: #2f2310;
+    --color-warning-800: #f2c879;
+    --color-info-50: #14233f;
+    --color-info-700: #a9c7ff;
+  }
+
+  /* What shows when a phone scrolls past the end of a customer page. */
+  body:has(> .customer) {
+    background: #0e0c0a;
+  }
 }
 
 /* Visible focus for keyboard users on every interactive element (WCAG 2.4.7 / 2.4.11). */

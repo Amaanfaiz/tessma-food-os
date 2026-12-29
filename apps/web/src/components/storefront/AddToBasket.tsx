@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AllergenList } from "@/components/ui/AllergenList";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button } from "@/components/ui/Button";
-import { PictureTile } from "@/components/ui/FoodPicture";
+import { DishImage } from "@/components/ui/FoodPhoto";
+import { cx } from "@/components/ui/cx";
 import { ChoiceRow } from "@/components/ui/ChoiceRow";
 import { Icon } from "@/components/ui/Icon";
 import { QuantityStepper } from "@/components/ui/QuantityStepper";
@@ -14,6 +15,7 @@ import { useBasket } from "@/lib/basket-store";
 import { formatPence, formatPriceDelta } from "@/lib/money";
 import { canBeOrdered, chosenOptions, defaultSelections, selectionErrors, unitPricePence, type Selections } from "@/lib/options";
 import type { StorefrontBrand, StorefrontProduct } from "@/lib/storefront-types";
+import { isPhoto } from "@/lib/photos";
 import { choiceRule } from "@/lib/storefront-text";
 
 type Props = { locationSlug: string; brand: StorefrontBrand; product: StorefrontProduct };
@@ -128,7 +130,7 @@ export function OptionsDialog({
       aria-labelledby={`${id}-title`}
       onClose={onClose}
       // A sheet from the bottom on phones, a centred box on larger screens.
-      className="mx-auto mt-auto mb-0 max-h-[calc(100dvh-2rem)] w-full max-w-lg scroll-pb-28 rounded-t-lg bg-surface p-0 text-ink shadow-raised backdrop:bg-ink/60 sm:my-auto sm:rounded-lg"
+      className="mx-auto mt-auto mb-0 max-h-[calc(100dvh-2rem)] w-full max-w-lg scroll-pb-28 rounded-t-lg bg-surface p-0 text-ink shadow-raised backdrop:bg-black/60 sm:my-auto sm:rounded-lg"
     >
       <BrandTheme color={brand.primaryColor}>
         <form
@@ -139,7 +141,9 @@ export function OptionsDialog({
             else onAdd(selections, quantity, note);
           }}
         >
-          {showPicture && <PictureTile picture={product.picture} className="h-24 rounded-none sm:h-28" />}
+          {showPicture && (
+            <DishImage photo={product.photo} picture={product.picture} sizes="32rem" className={cx("rounded-none", isPhoto(product.photo) ? "h-52 sm:h-60" : "h-24 sm:h-28")} />
+          )}
           <div className="flex items-start justify-between gap-4 border-b border-border p-6 pb-4">
             <div className="flex min-w-0 flex-col gap-1 pr-10">
               <p className="text-sm font-semibold text-ink-muted">{brand.name}</p>
