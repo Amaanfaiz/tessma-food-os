@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
+import { Badge } from "@/components/ui/Badge";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Card } from "@/components/ui/Card";
 import { BrandImage } from "@/components/ui/FoodPhoto";
@@ -103,7 +104,7 @@ function KitchenCard({ location: l }: { location: StorefrontLocation }) {
           {l.addressLine1}, {l.city} <span className="whitespace-nowrap">{l.postcode}</span>
         </p>
         <p className="pt-1 text-ink">{l.brands.length === 0 ? "No menus here yet" : l.brands.map((b) => b.name).join(" · ")}</p>
-        <p className="mt-auto pt-2 text-sm font-semibold text-ink">{serviceText(l)}</p>
+        <p className="mt-auto pt-2 text-sm font-semibold text-ink">{l.ordersOff ? <Badge tone="warning">Not taking orders right now</Badge> : serviceText(l)}</p>
       </div>
     </div>
   );

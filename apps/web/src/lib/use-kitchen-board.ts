@@ -58,11 +58,11 @@ export function useKitchenBoard(initial: KitchenBoard) {
     });
   }, []);
 
-  /** Who accepts new orders, as just switched here. */
-  const setAutoAccept = useCallback((autoAccept: boolean) => {
+  /** What was just switched here: who accepts new orders, or whether they come in. */
+  const setLocation = useCallback((changed: Partial<KitchenBoard["location"]>) => {
     changes.current += 1;
-    setBoard((b) => ({ ...b, location: { ...b.location, autoAccept } }));
+    setBoard((b) => ({ ...b, location: { ...b.location, ...changed } }));
   }, []);
 
-  return { board, offline, signedOut, replace, setAutoAccept };
+  return { board, offline, signedOut, replace, setLocation };
 }

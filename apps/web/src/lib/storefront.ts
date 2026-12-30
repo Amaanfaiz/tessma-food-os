@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import { apiRequest, type ApiResult } from "./api";
 import { STOREFRONT_TAG } from "./storefront-tag";
 
@@ -30,7 +31,16 @@ function orThrow<T>(result: ApiResult<T>): T | null {
   throw new Error(`Storefront read failed: ${result.status} ${result.code}`);
 }
 
+/** At request time: a pause can end while its answer is still in the cache. */
 export async function getStorefront(): Promise<StorefrontInfo | null> {
+  const shop = await cachedStorefront();
+  await connection();
+  const now = Date.now();
+  const isOver = (until?: string | null) => typeof until === "string" && Date.parse(until) <= now;
+  return shop && { ...shop, locations: shop.locations.map((l) => (isOver(l.ordersOff?.until) ? { ...l, ordersOff: null } : l)) };
+}
+
+async function cachedStorefront(): Promise<StorefrontInfo | null> {
   "use cache";
   cacheTag(STOREFRONT_TAG);
   cacheLife("minutes");

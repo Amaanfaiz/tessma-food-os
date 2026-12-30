@@ -23,7 +23,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `tenants` | A business using the platform. The isolation boundary. |
 | `companies` | A legal entity of the tenant (tax and bank details later). |
 | `brands` | A customer-facing food brand. Several can share one kitchen. |
-| `locations` | A physical kitchen or restaurant, with its time zone and collection rules (preparation time, slot length, days ahead, and the most orders per collection time: null = no limit, [ADR 0007](../decisions/0007-orders-per-collection-time.md)). `auto_accept`: new orders are accepted without a tap ([ADR 0032](../decisions/0032-accepting-automatically.md)). |
+| `locations` | A physical kitchen or restaurant, with its time zone and collection rules (preparation time, slot length, days ahead, and the most orders per collection time: null = no limit, [ADR 0007](../decisions/0007-orders-per-collection-time.md)). `auto_accept`: new orders are accepted without a tap ([ADR 0032](../decisions/0032-accepting-automatically.md)). `orders_off`: no new online orders, until `orders_off_until` or, if that is null, until switched on ([ADR 0035](../decisions/0035-switching-online-orders-off.md)). |
 | `delivery_areas`, `delivery_postcodes` | Where a kitchen delivers, for which fee, minimum and time. A postcode is in at most one area of a kitchen ([ADR 0018](../decisions/0018-delivery-areas.md)). |
 | `opening_hours` | When a location takes orders: at most one period per weekday, in local minutes. |
 | `special_days` | Different hours on one local date, instead of the weekday's; no hours = closed all day ([ADR 0008](../decisions/0008-special-days.md)). |

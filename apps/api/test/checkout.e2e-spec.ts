@@ -103,7 +103,7 @@ describe('collection times and checkout (e2e)', () => {
 
     it('no hours set: no collection times, and an order is refused', async () => {
       const slots = await request(app.getHttpServer()).get(`${shop(a)}/locations/main/collection-slots`).expect(200);
-      expect(slots.body.data).toEqual({ timeZone: 'Europe/London', days: [] });
+      expect(slots.body.data).toEqual({ timeZone: 'Europe/London', ordersOff: null, days: [] });
       const res = await checkout(order()).expect(409);
       expect(res.body.error.code).toBe('slot_unavailable');
     });
@@ -144,6 +144,74 @@ describe('collection times and checkout (e2e)', () => {
         { date: '2026-12-16', slots: ['2026-12-16T17:30:00.000Z'] },
       ]);
       await request(app.getHttpServer()).get(`${shop(a)}/locations/nowhere/collection-slots`).expect(404);
+    });
+  });
+
+  describe('online orders switched off', () => {
+    const path = (t: Tenant = a) => `/v1/locations/${t.location.id}/online-orders`;
+    const put = (token: string | null, body: object, t: Tenant = a) => {
+      const req = request(app.getHttpServer()).put(path(t)).send(body);
+      return token ? req.set('Authorization', `Bearer ${token}`) : req;
+    };
+    const get = async (url: string) => (await request(app.getHttpServer()).get(url).set('Authorization', `Bearer ${kitchen}`).expect(200)).body.data;
+    const seen = async () => ({
+      staff: (await get(path())).ordersOff,
+      board: (await get(`/v1/locations/${a.location.id}/kitchen-board`)).location.ordersOff,
+      shop: (await get(shop(a))).locations[0].ordersOff,
+      times: (await get(`${shop(a)}/locations/main/collection-slots`)).ordersOff,
+    });
+    const everywhere = (off: object | null) => ({ staff: off, board: off, shop: off, times: off });
+    afterEach(async () => {
+      vi.spyOn(app.get(Clock), 'now').mockReturnValue(NOW);
+      await put(admin, { on: true }).expect(200);
+    });
+
+    it('refuses new orders without charging, until someone switches them on; a checkout that had begun still finishes', async () => {
+      const charge = vi.spyOn(payments, 'charge');
+      const earlier = order();
+      const { id } = (await checkout(earlier).expect(200)).body.data;
+      charge.mockClear();
+      expect((await put(kitchen, { on: false, minutes: null }).expect(200)).body.data).toEqual({ ordersOff: { until: null } });
+      expect(await seen()).toEqual(everywhere({ until: null }));
+      expect((await get(`${shop(a)}/locations/main/collection-slots`)).days).toEqual([]);
+
+      const refused = order();
+      expect((await checkout(refused).expect(409)).body.error.code).toBe('orders_off');
+      expect(await ordersWith(refused.idempotencyKey)).toEqual([]);
+      expect(charge).not.toHaveBeenCalled();
+      expect((await checkout(earlier).expect(200)).body.data.id).toBe(id); // the same order, sent again
+      await request(app.getHttpServer()).get(`${shop(a)}/locations/main/brands/${a.brands[0].slug}/menu`).expect(200); // the menu stays
+
+      await put(kitchen, { on: true }).expect(200);
+      expect(await seen()).toEqual(everywhere(null));
+      await checkout(refused).expect(200);
+      charge.mockRestore();
+    });
+
+    it('a pause ends by itself, and each change is in the log once', async () => {
+      const count = () => prisma.auditEvent.count({ where: { tenantId: a.tenant.id, action: { in: ['location.orders_off', 'location.orders_on'] } } });
+      const before = await count();
+      const until = '2026-12-15T12:20:00.000Z';
+      await put(kitchen, { on: false, minutes: 20 }).expect(200);
+      await put(kitchen, { on: false, minutes: 20 }).expect(200); // a double tap
+      expect(await count()).toBe(before + 1);
+      expect(await seen()).toEqual(everywhere({ until }));
+      vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(until));
+      expect(await seen()).toEqual(everywhere(null));
+      await checkout(order()).expect(200);
+    });
+
+    it('is for admins and the kitchen’s own staff only', async () => {
+      const driver = await signIn(app, await createStaff(prisma, a.tenant.id, 'driver'));
+      const elsewhere = await signIn(app, await createStaff(prisma, a.tenant.id, 'kitchen', []));
+      const off = { on: false, minutes: 20 };
+      await put(null, off).expect(401);
+      await put(driver, off).expect(403);
+      await put(elsewhere, off).expect(404);
+      await put(adminB, off).expect(404);
+      for (const body of [{}, { on: false }, { on: false, minutes: 1 }, { on: false, minutes: 9999 }, { on: true, minutes: 20 }]) await put(kitchen, body).expect(400);
+      for (const token of [elsewhere, adminB]) await request(app.getHttpServer()).get(path()).set('Authorization', `Bearer ${token}`).expect(404);
+      expect(await seen()).toEqual(everywhere(null));
     });
   });
 

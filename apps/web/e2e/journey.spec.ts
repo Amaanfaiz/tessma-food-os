@@ -859,6 +859,43 @@ test("a customer has an order delivered", async ({ browser }) => {
   expect([...staffProblems, ...customerProblems, ...driverProblems]).toEqual([]);
 });
 
+test("the kitchen switches online orders off and on, and the customer keeps the basket", async ({ browser }) => {
+  const { page: staff, problems: staffProblems } = await openWindow(browser);
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  const off = text(customer, "Not taking orders right now");
+
+  await customer.goto("/order/altrincham/biryanism");
+  await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
+  await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+  await customer.getByRole("link", { name: /View basket/ }).click();
+  await customer.getByRole("link", { name: "Go to checkout" }).click();
+  await customer.getByLabel("Name").fill("Demo Customer");
+  await customer.getByLabel("Phone number").fill("07700 900123");
+
+  await staff.goto("/staff/sign-in");
+  await signIn(staff, "kitchen@tessma.example.test", password("BROWSER_TEST_KITCHEN_PASSWORD"));
+  await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+  await staff.getByRole("button", { name: "Switch orders off" }).click();
+  await staff.getByRole("button", { name: "For 20 minutes" }).click();
+  await expect(text(staff, "Online orders: off")).toBeVisible();
+
+  // It was still on when this checkout was opened.
+  await customer.getByRole("button", { name: /^Place order/ }).click();
+  await expect(text(customer, /You haven’t been charged/)).toBeVisible();
+  await customer.goto("/order/altrincham/biryanism");
+  await expect(off).toBeVisible();
+  await expect(customer.getByRole("button", { name: "Add Vegetable Biryani" })).toBeVisible(); // the menu stays
+  await customer.getByRole("link", { name: /View basket/ }).click();
+  await expect(off).toBeVisible();
+  await expect(customer.getByRole("link", { name: "Go to checkout" })).toHaveCount(0);
+
+  await staff.getByRole("button", { name: "Switch orders on" }).click();
+  await expect(text(staff, "Online orders: on")).toBeVisible();
+  await customer.reload();
+  await expect(customer.getByRole("link", { name: "Go to checkout" })).toBeVisible();
+  expect([...staffProblems, ...customerProblems]).toEqual([]);
+});
+
 test("an admin sets where a kitchen delivers, and customers check their postcode", async ({ browser }) => {
   const { page: admin, problems: adminProblems } = await openWindow(browser);
   const { page: customer, problems: customerProblems } = await openWindow(browser);

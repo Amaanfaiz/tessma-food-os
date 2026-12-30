@@ -8,12 +8,15 @@ import type { CollectionDay } from './collection-slots.js';
 import {
   calendarDate,
   collectionSettingsSchema,
+  onlineOrdersSchema,
   specialDaySchema,
   type CollectionSettings,
+  type OnlineOrders,
   type SpecialDay,
   type SpecialDayInput,
 } from './collection.schemas.js';
 import { CollectionService } from './collection.service.js';
+import type { OrdersOff } from './orders-off.js';
 
 @ApiTags('collection')
 @Controller()
@@ -39,6 +42,28 @@ export class CollectionController {
     @Body({ schema: collectionSettingsSchema }) body: CollectionSettings,
   ): Promise<{ data: CollectionSettings }> {
     return { data: await this.collection.setSettings(auth, locationId, body) };
+  }
+
+  @ApiBearerAuth()
+  @Roles('admin', 'kitchen')
+  @Get('locations/:locationId/online-orders')
+  async getOnlineOrders(
+    @TenantId() tenantId: string,
+    @Param('locationId', { schema: uuid }) locationId: string,
+  ): Promise<{ data: { ordersOff: OrdersOff | null } }> {
+    return { data: await this.collection.getOnlineOrders(tenantId, locationId) };
+  }
+
+  /** The kitchen's own staff may switch it too: they see how busy it is (ADR 0035). */
+  @ApiBearerAuth()
+  @Roles('admin', 'kitchen')
+  @Put('locations/:locationId/online-orders')
+  async setOnlineOrders(
+    @CurrentAuth() auth: AuthContext,
+    @Param('locationId', { schema: uuid }) locationId: string,
+    @Body({ schema: onlineOrdersSchema }) body: OnlineOrders,
+  ): Promise<{ data: { ordersOff: OrdersOff | null } }> {
+    return { data: await this.collection.setOnlineOrders(auth, locationId, body) };
   }
 
   /** Today and later, soonest first. */
@@ -81,7 +106,7 @@ export class CollectionController {
   async listSlots(
     @Param('tenantSlug', { schema: slug }) tenantSlug: string,
     @Param('locationSlug', { schema: slug }) locationSlug: string,
-  ): Promise<{ data: { timeZone: string; days: CollectionDay[] } }> {
+  ): Promise<{ data: { timeZone: string; ordersOff: OrdersOff | null; days: CollectionDay[] } }> {
     return { data: await this.collection.listSlots(tenantSlug, locationSlug) };
   }
 }

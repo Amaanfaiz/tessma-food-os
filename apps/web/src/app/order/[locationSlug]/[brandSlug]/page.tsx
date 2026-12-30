@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BasketBar } from "@/components/storefront/BasketBar";
 import { BrandSwitcher } from "@/components/storefront/BrandSwitcher";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
+import { OrdersOffNote } from "@/components/storefront/OrdersOffNote";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { cx } from "@/components/ui/cx";
@@ -70,6 +71,7 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
             </dl>
           </div>
         </header>
+        <OrdersOffNote location={location} />
         <BrandSwitcher locationSlug={location.slug} brands={location.brands} current={brand.slug} />
 
         {categories.length === 0 ? (

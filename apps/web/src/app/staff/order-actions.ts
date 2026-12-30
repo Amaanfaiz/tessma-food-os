@@ -1,10 +1,12 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { apiRequest } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import type { NewMessage } from "@/lib/messages";
 import type { KitchenOrder, OrderDetail, Undo } from "@/lib/order-types";
+import { STOREFRONT_TAG } from "@/lib/storefront-tag";
+import type { OrdersOff } from "@/lib/storefront-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
 export type OrderStep = { step: "accept"; allergiesRead?: boolean } | { step: "send_out" } | { step: "complete"; refreshPage?: boolean } | { step: "prep"; lineIds: string[]; to: "preparing" | "ready" };
@@ -47,6 +49,20 @@ export async function setAutoAcceptAction(locationId: string, on: boolean): Prom
   if (result.ok) {
     refresh();
     return { ok: true };
+  }
+  if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
+  return { ok: false, message: result.status === 0 ? "No connection. Nothing was changed. Try again." : result.message };
+}
+
+/** Stops new online orders for a while (`minutes` null = until switched on), or takes them again. Same people as above. */
+export async function setOnlineOrdersAction(locationId: string, change: { on: true } | { on: false; minutes: number | null }): Promise<{ ok: true; off: OrdersOff | null } | { ok: false; message: string }> {
+  const token = await tokenOrSignIn();
+  const body = change.on ? { on: true } : { on: false, minutes: change.minutes };
+  const result = await apiRequest<{ ordersOff: OrdersOff | null }>(`/v1/locations/${encodeURIComponent(locationId)}/online-orders`, { method: "PUT", token, body });
+  if (result.ok) {
+    updateTag(STOREFRONT_TAG); // customers see it at once
+    refresh();
+    return { ok: true, off: result.data.ordersOff };
   }
   if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
   return { ok: false, message: result.status === 0 ? "No connection. Nothing was changed. Try again." : result.message };

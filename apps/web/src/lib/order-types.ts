@@ -1,3 +1,4 @@
+import type { OrdersOff } from "./storefront-types";
 import type { KitchenMessage } from "./messages";
 import type { Arrival, CancelReason, Cancellation, OrderDiscount, OrderStatus } from "./storefront-types";
 
@@ -57,7 +58,7 @@ export type Undo =
 export type KitchenBoard = {
   now: string;
   /** `autoAccept`: new orders are accepted without a tap, except with an allergy. */
-  location: { id: string; name: string; timeZone: string; autoAccept: boolean };
+  location: { id: string; name: string; timeZone: string; autoAccept: boolean; ordersOff: OrdersOff | null };
   stations: { id: string; name: string }[];
   orders: KitchenOrder[];
   /** Cancelled a moment ago while someone may be cooking it. */

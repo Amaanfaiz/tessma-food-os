@@ -16,6 +16,7 @@ Problems were spread over many pages: an admin had to open each one to find a lo
 | Not accepted | The kitchen has to start by now (its own time to prepare), and the order came in over 5 minutes ago | It is accepted |
 | Late delivery | The arrival time has passed | It is delivered |
 | Late | Should be ready, still cooking | It is ready |
+| Orders off | A kitchen takes no online orders ([ADR 0035](0035-switching-online-orders-off.md)) | They are on again |
 | Low rating | 3 of 5 or lower | An admin marks it as dealt with |
 | Quote accepted or declined | The customer's answer is the last thing that happened with the enquiry | An admin adds an update or a new quote |
 | New enquiry | Nobody has followed it up | An admin does |

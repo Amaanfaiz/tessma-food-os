@@ -4,6 +4,7 @@ import { AutoAcceptSwitch } from "@/components/staff/AutoAcceptSwitch";
 import { CollectionSettingsForm } from "@/components/staff/CollectionSettingsForm";
 import { DeliverySettingsForm } from "@/components/staff/DeliverySettingsForm";
 import { LocationBrandsForm, LocationForm } from "@/components/staff/LocationForm";
+import { OnlineOrdersSwitch } from "@/components/staff/OnlineOrdersSwitch";
 import { PageHeader } from "@/components/staff/PageHeader";
 import { SpecialDaysForm, specialHours } from "@/components/staff/SpecialDaysForm";
 import { StationsForm } from "@/components/staff/StationsForm";
@@ -15,6 +16,7 @@ import { calendarDay } from "@/lib/collection-text";
 import { termsText, type DeliverySettings } from "@/lib/delivery";
 import type { StationSetup } from "@/lib/order-types";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import type { OrdersOff } from "@/lib/storefront-types";
 import type { Floor } from "@/lib/tables";
 import { WEEKDAYS } from "@/lib/weekdays";
 
@@ -29,7 +31,7 @@ export default function LocationPage({ params }: PageProps<"/staff/locations/[lo
 async function LocationDetail({ params }: { params: Promise<{ locationId: string }> }) {
   const { locationId } = await params;
   const { me } = await requireStaff();
-  const [result, brands, collection, stations, special, deliveryResult, floor] = await Promise.all([
+  const [result, brands, collection, stations, special, deliveryResult, floor, online] = await Promise.all([
     staffGet<Location>(`/v1/locations/${encodeURIComponent(locationId)}`),
     staffGet<Brand[]>("/v1/brands"),
     staffGet<CollectionSettings>(`/v1/locations/${encodeURIComponent(locationId)}/collection-settings`),
@@ -37,6 +39,7 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
     staffGet<SpecialDay[]>(`/v1/locations/${encodeURIComponent(locationId)}/special-days`),
     staffGet<DeliverySettings>(`/v1/locations/${encodeURIComponent(locationId)}/delivery`),
     staffGet<Floor>(`/v1/locations/${encodeURIComponent(locationId)}/tables`),
+    staffGet<{ ordersOff: OrdersOff | null }>(`/v1/locations/${encodeURIComponent(locationId)}/online-orders`),
   ]);
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const location = unwrap(result);
@@ -71,6 +74,12 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
               Opening hours and collection
             </h2>
             <CollectionSettingsForm locationId={location.id} settings={settings} />
+          </section>
+          <section aria-labelledby="online-heading" className="flex flex-col gap-4">
+            <h2 id="online-heading" className="text-xl font-bold text-ink">
+              Online orders
+            </h2>
+            <OnlineOrdersSwitch locationId={location.id} timeZone={location.timeZone} off={unwrap(online).ordersOff} />
           </section>
           <section aria-labelledby="accepting-heading" className="flex flex-col gap-4">
             <h2 id="accepting-heading" className="text-xl font-bold text-ink">

@@ -82,6 +82,8 @@ describe('public storefront (e2e)', () => {
           city: 'Testville',
           postcode: 'TE1 1ST',
           delivery: 'none',
+          ordersOff: null,
+          timeZone: 'Europe/London',
           brands: [{ slug: 'alpha-burgers', name: 'Alpha Burgers', description: '', primaryColor: '#0a665a', picture: null, photo: null }],
         },
       ],

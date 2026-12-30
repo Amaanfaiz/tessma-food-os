@@ -15,6 +15,7 @@ import { ErrorState, LoadingState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/TextField";
 import { BackLink } from "./BackLink";
 import { EmptyCard } from "./EmptyCard";
+import { tryAgainText } from "./OrdersOffNote";
 import { mentionsAllergy } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
 import { checkoutKey, forgetCheckoutKey, isSettled } from "@/lib/checkout-key";
@@ -90,6 +91,13 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
       </EmptyCard>,
     );
   }
+  if (slots.ordersOff) {
+    return page(
+      <EmptyCard icon="shop" title={`${locationName} isn’t taking orders right now`}>
+        {tryAgainText(slots)} Your basket is saved on this device.{failure?.code === "orders_off" && " You haven’t been charged."}
+      </EmptyCard>,
+    );
+  }
   if (slots.days.length === 0) {
     return page(
       <EmptyCard icon="shop" title={`${locationName} isn’t taking orders right now`}>
@@ -159,7 +167,7 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
     }
     if (isSettled(result.code)) forgetCheckoutKey(locationSlug);
     if (result.code === "basket_changed" || result.code === "delivery_unavailable") retry();
-    if (result.code === "slot_unavailable") router.refresh();
+    if (result.code === "slot_unavailable" || result.code === "orders_off") router.refresh();
     setFailure(result);
     setSending(false);
   }

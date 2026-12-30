@@ -5,6 +5,7 @@ import { BasketBar } from "@/components/storefront/BasketBar";
 import { DeliveryCheck } from "@/components/storefront/DeliveryCheck";
 import { DishRow } from "@/components/storefront/DishRow";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
+import { OrdersOffNote } from "@/components/storefront/OrdersOffNote";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { cx } from "@/components/ui/cx";
 import { BrandImage } from "@/components/ui/FoodPhoto";
@@ -41,6 +42,7 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
           Change<span className="sr-only"> kitchen</span>
         </Link>
       </header>
+      <OrdersOffNote location={location} />
 
       {location.brands.length === 0 ? (
         <EmptyCard icon="shop" title="No menus here yet">

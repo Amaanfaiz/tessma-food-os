@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ownOrders, type AuthContext } from '../auth/auth.types.js';
+import { ordersOffNow, ordersOffSelect } from '../collection/orders-off.js';
 import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
 import { LOW_RATING } from '../feedback/feedback.schemas.js';
@@ -40,7 +41,7 @@ export class AttentionService {
 
   /** Kitchen staff: the orders of their own kitchens. Admins: also ratings and catering, which only they can open. */
   async list(auth: AuthContext): Promise<AttentionGroup[]> {
-    const groups = await Promise.all([this.orders(auth), auth.role === 'admin' ? this.customers(auth.tenantId) : []]);
+    const groups = await Promise.all([this.orders(auth), this.kitchens(auth), auth.role === 'admin' ? this.customers(auth.tenantId) : []]);
     return groups.flat().filter((g) => g.count > 0);
   }
 
@@ -88,6 +89,19 @@ export class AttentionService {
       });
     }
     return [...found].map(([kind, items]) => ({ kind, count: items.length, items: items.slice(0, SHOWN) }));
+  }
+
+  private async kitchens({ tenantId, locationIds }: AuthContext): Promise<AttentionGroup[]> {
+    const rows = await this.prisma.location.findMany({
+      where: { tenantId, isActive: true, ordersOff: true, ...(locationIds && { id: { in: locationIds } }) },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, timeZone: true, ...ordersOffSelect },
+    });
+    const items = rows.flatMap(({ id, name, timeZone, ...row }) => {
+      const off = ordersOffNow(row, this.clock.now());
+      return off ? [{ id, name, timeZone, until: off.until }] : [];
+    });
+    return [{ kind: 'orders_off', count: items.length, items: items.slice(0, SHOWN) }];
   }
 
   private async customers(tenantId: string): Promise<AttentionGroup[]> {
