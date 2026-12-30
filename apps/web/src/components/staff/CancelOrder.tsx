@@ -10,12 +10,15 @@ import { initialFormState } from "@/lib/forms";
 import { formatPence } from "@/lib/money";
 import { CANCEL_REASONS, canCancel, type OrderDetail } from "@/lib/order-types";
 
-type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation" | "paymentMethod">;
+type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation" | "paymentMethod"> & {
+  /** Ask for the reason straight away: they chose "Cancel" in the kitchen. */
+  startOpen?: boolean;
+};
 
 /** Cancelling an order, and how that went. Nothing for an order that was handed over or never paid. */
-export function CancelOrder({ id, status, totalPence, customerPhone, cancellation, paymentMethod }: Props) {
+export function CancelOrder({ id, status, totalPence, customerPhone, cancellation, paymentMethod, startOpen = false }: Props) {
   const [state, action, pending] = useActionState(cancelOrderAction.bind(null, id), initialFormState);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const amount = formatPence(totalPence);
   /** Money taken at the till is given back by hand; null = nothing was paid (ADR 0022). */
   const online = paymentMethod === "online";

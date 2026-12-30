@@ -74,6 +74,8 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `AllergenList` | The 14 UK allergens by their legal names; says "No allergens declared." rather than nothing |
 | `QuantityStepper` | Labelled −/+ buttons, limits, count announced to screen readers |
 | `RemoveDialog` (storefront) | Asks before the last one of a dish leaves the basket from the menu, or which one when they were chosen differently |
+| `useModal` | For every native modal: opens it, and closes it when its page is left, because Next.js keeps that page hidden |
+| `OrderMenu`, `KitchenDialog` (kitchen) | The three dots on an order: undo, message, details, cancel. Only the next step is a big button (ADR 0033) |
 | `LoadingState`, `EmptyState`, `ErrorState` | The shared looks for every screen's non-success states |
 | `BrandTheme` | Wraps an area in a brand's accent colour |
 | `CustomerTheme` | Wraps an area in the customer look, and loads its fonts |

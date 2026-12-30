@@ -1,3 +1,4 @@
+import type { KitchenMessage } from "./messages";
 import type { Arrival, CancelReason, Cancellation, OrderDiscount, OrderStatus } from "./storefront-types";
 
 /** Staff views of orders, as the API returns them (no server-only code: the kitchen screen uses these too). */
@@ -43,6 +44,8 @@ export type KitchenOrder = OrderOrigin & {
   /** Null = no driver has it, or the kitchen sent it out itself. */
   driverName: string | null;
   deliveryProblem: DeliveryProblem | null;
+  /** What the kitchen wrote to the customer. */
+  messages: KitchenMessage[];
   lines: KitchenLine[];
 };
 /** Takes back one tap. It names the tap, so pressing it twice can't take back anything else. */
@@ -98,6 +101,7 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   napkins: boolean;
   driverName: string | null;
   deliveryProblem: DeliveryProblem | null;
+  messages: KitchenMessage[];
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];
 };
 export type StationSetup = {

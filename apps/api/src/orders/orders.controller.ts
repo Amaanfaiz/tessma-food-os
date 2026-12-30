@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestj
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
 import { CurrentAuth, Roles, TenantId } from '../auth/decorators.js';
+import { sendMessageSchema, type NewMessage } from '../messages/messages.schemas.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import {
   acceptSchema,
@@ -72,6 +73,18 @@ export class OrdersController {
     @Body({ schema: acceptSchema }) body: Accept,
   ): Promise<{ data: KitchenOrder }> {
     return { data: await this.orders.accept(auth, orderId, body) };
+  }
+
+  /** Not on /messages: that is the customer and their driver. */
+  @HttpCode(200)
+  @Roles('admin', 'kitchen')
+  @Post('orders/:orderId/kitchen-messages')
+  async messageCustomer(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: sendMessageSchema }) body: NewMessage,
+  ): Promise<{ data: KitchenOrder }> {
+    return { data: await this.orders.messageCustomer(auth, orderId, body) };
   }
 
   @HttpCode(200)

@@ -9,8 +9,9 @@ import { ErrorState } from "./states";
 import { TextField } from "./TextField";
 
 type Props = {
-  messages: Message[];
-  me: Message["from"];
+  messages: (Omit<Message, "from"> & { from: string })[];
+  /** Which `from` is this side. */
+  me: string;
   /** "Your driver" */
   otherName: string;
   /** "Messages with your driver" */
@@ -22,7 +23,7 @@ type Props = {
   onSend: (message: NewMessage) => Promise<string | null>;
 };
 
-/** Messages with quick replies, the same for the driver and the customer. New ones are read out by screen readers. */
+/** Messages with quick replies, the same for the driver, the customer and the kitchen. New ones are read out by screen readers. */
 export function Messages({ messages, me, otherName, label, hint, timeZone, replies, onSend }: Props) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState<string | null>(null);

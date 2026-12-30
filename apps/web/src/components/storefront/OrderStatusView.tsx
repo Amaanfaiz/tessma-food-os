@@ -6,8 +6,9 @@ import { sendMessageAction } from "@/app/order/actions";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Messages } from "@/components/ui/Messages";
+import { slotTime } from "@/lib/collection-text";
 import { pointsText } from "@/lib/loyalty";
-import { CUSTOMER_REPLIES, type Message, type NewMessage } from "@/lib/messages";
+import { CUSTOMER_REPLIES, type KitchenMessage, type Message, type NewMessage } from "@/lib/messages";
 import { statusText } from "@/lib/order-status-text";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { useOrderStatus } from "@/lib/use-order-status";
@@ -22,6 +23,8 @@ type Props = {
   pointsEarned: number;
   /** With the driver, while they have the order. */
   initialMessages?: Message[] | null;
+  /** From the kitchen, oldest first. */
+  initialKitchenMessages?: KitchenMessage[];
   /** The kitchen's. */
   timeZone?: string;
   /** The card with the code, time and place. */
@@ -34,8 +37,8 @@ type Props = {
  * The top of the order page. It changes by itself, and screen readers announce each change.
  * Once they have to do something (come to the counter, or the door), the code moves above the progress.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = false, pointsEarned, initialMessages = null, timeZone = "Europe/London", children, feedback }: Props) {
-  const { status, messages, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, initial, initialMessages);
+export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = false, pointsEarned, initialMessages = null, initialKitchenMessages, timeZone = "Europe/London", children, feedback }: Props) {
+  const { status, messages, kitchenMessages, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, initial, initialMessages, initialKitchenMessages);
   const router = useRouter();
   const justCancelled = status === "cancelled" && initial !== "cancelled";
   // The reason and the refund are in the part of the page the server makes.
@@ -101,6 +104,22 @@ export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = f
             <p className="text-sm text-ink-muted">This page updates by itself.</p>
           ))}
       </header>
+      {/* Always there, so a new message is read out. */}
+      <div aria-live="polite" className="empty:hidden">
+        {kitchenMessages.length > 0 && (
+          <Card className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold text-ink">From the kitchen</h2>
+            <ol className="flex flex-col gap-3">
+              {kitchenMessages.map((m) => (
+                <li key={m.id}>
+                  <p className="text-sm text-ink-muted">{slotTime(m.at, timeZone)}</p>
+                  <p className="break-words font-medium text-ink">{m.text}</p>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        )}
+      </div>
       {status === "completed" && feedback}
       {ready ? [code, chat, progress] : [progress, code]}
     </div>

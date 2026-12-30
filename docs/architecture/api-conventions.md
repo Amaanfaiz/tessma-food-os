@@ -172,6 +172,9 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   `POST /v1/orders/:orderId/accept`, `.../prep` with `{ lineIds, to: "preparing" | "ready" }`,
   `.../send-out` (deliveries only, before `complete`), `.../complete`. They answer 200 with the order, also when the step was already done; a step that
   isn't allowed yet is a 409 `conflict`.
+- The kitchen writes to the customer of an online order ([ADR 0033](../decisions/0033-kitchen-order-menu.md)):
+  `POST /v1/orders/:orderId/kitchen-messages` with `{ text, key }`, admins and that kitchen's staff → the order with its `messages`. The
+  customer's order has them as `kitchenMessages` until it is finished.
 - Accepting automatically ([ADR 0032](../decisions/0032-accepting-automatically.md)): `PUT /v1/locations/:locationId/auto-accept` with
   `{ on }`, for admins and that kitchen's staff. The kitchen board and the location say `autoAccept`.
 - Cancel ([ADR 0017](../decisions/0017-cancelling-orders.md)): `POST /v1/orders/:orderId/cancel` with `{ reason }` (`sold_out`,

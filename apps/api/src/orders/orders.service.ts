@@ -7,6 +7,8 @@ import { orderReference } from '../common/order-reference.js';
 import { arrival } from '../delivery/delivery-times.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderChannel, OrderStatus, PaymentStatus, PrepStatus } from '../generated/prisma/enums.js';
+import { MAX_KITCHEN_MESSAGES, type NewMessage } from '../messages/messages.schemas.js';
+import { kitchenMessagesSelect, toKitchenMessage } from '../messages/order-messages.js';
 import { PaymentProvider } from '../payments/payment-provider.js';
 import { paymentMethod, tillProvider } from '../payments/till-payment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -43,6 +45,7 @@ const kitchenSelect = {
   napkins: true,
   driver: { select: { name: true } },
   deliveryProblem: true,
+  kitchenMessages: kitchenMessagesSelect,
   lines: { select: lineSelect, orderBy: { id: 'asc' } },
 } as const satisfies Prisma.OrderSelect;
 
@@ -68,6 +71,7 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   napkins: o.napkins,
   driverName: o.driver?.name ?? null,
   deliveryProblem: o.deliveryProblem,
+  messages: o.kitchenMessages.map(toKitchenMessage),
   lines: o.lines.map(toLine),
 });
 
@@ -282,6 +286,23 @@ export class OrdersService {
         { tenantId, actorUserId, action: 'order.accepted', entityType: 'order', entityId: orderId, changes: hasAllergy ? { allergiesRead } : undefined },
         tx,
       );
+    });
+  }
+
+  /** Tells the customer something on their order's page (ADR 0033). Only an online order has one. */
+  messageCustomer(auth: AuthContext, orderId: string, { key, text }: NewMessage): Promise<KitchenOrder> {
+    const { tenantId, userId: actorUserId } = auth;
+    return this.change(auth, orderId, async (tx, status) => {
+      const known = await tx.kitchenMessage.findUnique({ where: { tenantId_orderId_key: { tenantId, orderId, key } }, select: { text: true } });
+      if (known?.text === text) return; // a double tap, or a retry
+      if (known) throw ApiError.conflict('This message was already sent.');
+      const { channel, _count } = await tx.order.findUniqueOrThrow({ where: { tenantId_id: { tenantId, id: orderId } }, select: { channel: true, _count: { select: { kitchenMessages: true } } } });
+      if (channel !== 'online') throw ApiError.conflict('This order wasn’t made online, so the customer has no page to read it on.');
+      if (!(ORDER_VIEWS.open as readonly OrderStatus[]).includes(status)) throw ApiError.conflict('This order is finished, so the customer won’t see a message any more.');
+      if (_count.kitchenMessages >= MAX_KITCHEN_MESSAGES) throw ApiError.conflict('That’s the most messages for one order.');
+      await tx.kitchenMessage.create({ data: { tenantId, orderId, actorUserId, key, text, createdAt: this.clock.now() } });
+      // That somebody wrote, not what: the log can't be changed later.
+      await this.audit.record({ tenantId, actorUserId, action: 'order.kitchen_message_sent', entityType: 'order', entityId: orderId }, tx);
     });
   }
 

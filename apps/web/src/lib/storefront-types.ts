@@ -1,4 +1,4 @@
-import type { Message } from "./messages";
+import type { KitchenMessage, Message } from "./messages";
 
 /** Shapes the public storefront API returns (no internal fields). Safe for client components. */
 export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string; /** A drawing (lib/pictures). */ picture: string | null; /** lib/photos */ photo: string | null };
@@ -114,4 +114,6 @@ export type CustomerOrder = {
   feedbackSent: boolean;
   /** null = no driver to write to. */
   driverMessages: Message[] | null;
+  /** From the kitchen. Empty once the order is finished. */
+  kitchenMessages: KitchenMessage[];
 };

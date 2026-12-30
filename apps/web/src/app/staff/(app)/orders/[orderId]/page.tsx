@@ -26,16 +26,16 @@ function paymentText({ paymentStatus, paymentMethod, cancellation, openTable }: 
   return `${cancellation?.refunded ? "Refunded" : "Paid"} ${{ online: "(simulated)", cash: "in cash", card: "on the card machine" }[paymentMethod ?? "online"]}`;
 }
 
-export default function StaffOrderPage({ params }: PageProps<"/staff/orders/[orderId]">) {
+export default function StaffOrderPage({ params, searchParams }: PageProps<"/staff/orders/[orderId]">) {
   return (
     <Suspense fallback={<LoadingState label="Loading order…" rows={4} />}>
-      <Order params={params} />
+      <Order params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Order({ params }: { params: Promise<{ orderId: string }> }) {
-  const { orderId } = await params;
+async function Order({ params, searchParams }: Pick<PageProps<"/staff/orders/[orderId]">, "params" | "searchParams">) {
+  const [{ orderId }, { cancel }] = await Promise.all([params, searchParams]);
   const result = await staffGet<OrderDetail>(`/v1/orders/${encodeURIComponent(orderId)}`);
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const order = unwrap(result);
@@ -117,6 +117,19 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
           </ol>
         </Card>
       )}
+      {order.messages.length > 0 && (
+        <Card className="flex flex-col gap-3">
+          <h2 className="text-xl font-bold text-ink">Messages from the kitchen</h2>
+          <ol className="flex flex-col gap-2 text-ink">
+            {order.messages.map((m) => (
+              <li key={m.id}>
+                <p className="text-sm text-ink-muted">{when(m.at)}</p>
+                <p className="break-words">{m.text}</p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
       <section aria-labelledby="dishes-heading" className="flex flex-col gap-3">
         <h2 id="dishes-heading" className="text-xl font-bold text-ink">
           Dishes
@@ -164,8 +177,7 @@ async function Order({ params }: { params: Promise<{ orderId: string }> }) {
         totalPence={order.totalPence}
         customerPhone={order.customerPhone}
         cancellation={order.cancellation}
-        paymentMethod={order.paymentMethod}
-      />
+        paymentMethod={order.paymentMethod} startOpen={cancel === "1"} />
     </>
   );
 }

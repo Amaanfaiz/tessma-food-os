@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { apiRequest } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
+import type { NewMessage } from "@/lib/messages";
 import type { KitchenOrder, OrderDetail, Undo } from "@/lib/order-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
@@ -25,6 +26,11 @@ export async function orderStepAction(orderId: string, change: OrderStep): Promi
 /** Takes back a wrong tap. The API refuses if the order has moved on since. */
 export async function undoStepAction(orderId: string, undo: Undo): Promise<OrderStepResult> {
   return send(await tokenOrSignIn(), orderId, "undo", undo);
+}
+
+/** Shows a message on the customer's order page. Safe to repeat with the same key. */
+export async function messageCustomerAction(orderId: string, input: NewMessage): Promise<OrderStepResult> {
+  return send(await tokenOrSignIn(), orderId, "kitchen-messages", { text: input?.text, key: input?.key });
 }
 
 async function send(token: string, orderId: string, path: string, body?: object): Promise<OrderStepResult> {

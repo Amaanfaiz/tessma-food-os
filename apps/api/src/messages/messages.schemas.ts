@@ -13,6 +13,14 @@ export const sendMessageSchema = z.strictObject({
 });
 export type NewMessage = z.infer<typeof sendMessageSchema>;
 
+/** From the kitchen, per order (ADR 0033). */
+export const MAX_KITCHEN_MESSAGES = 20;
+/** One way: the customer reads it on their order's page. */
+export interface KitchenMessageView {
+  id: string;
+  text: string;
+  at: string;
+}
 export interface MessageView {
   id: string;
   from: MessageSender;

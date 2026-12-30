@@ -386,6 +386,48 @@ describe('stations, order management and kitchen display (e2e)', () => {
     });
   });
 
+  describe('writing to the customer', () => {
+    const say = (text = 'About 10 minutes late.', key: string = randomUUID()) => ({ text, key });
+    const customer = async (id: string) => (await request(app.getHttpServer()).get(`/v1/storefront/${a.tenant.slug}/orders/${id}`).expect(200)).body.data.kitchenMessages;
+
+    it('shows on the order’s page until the order is finished; a double tap sends one', async () => {
+      const order = await placeOrder(['burger']);
+      const message = say();
+      for (const res of await Promise.all([1, 2, 3].map(() => as(kitchen).post(order.path('kitchen-messages'), message)))) expect(res.status).toBe(200);
+      const shown = { id: expect.any(String), text: message.text, at: '2026-12-15T12:00:00.000Z' };
+      expect(await customer(order.id)).toEqual([shown]);
+      expect((await board()).orders.find((o: { id: string }) => o.id === order.id).messages).toEqual([shown]);
+      await as(kitchen).post(order.path('kitchen-messages'), say('Something else', message.key)).expect(409);
+      const log = await prisma.auditEvent.findMany({ where: { entityId: order.id, action: 'order.kitchen_message_sent' } });
+      expect(log).toHaveLength(1);
+      expect(JSON.stringify(log)).not.toContain('late');
+
+      await as(admin).post(order.path('cancel'), { reason: 'customer_asked' }).expect(200);
+      expect(await customer(order.id)).toEqual([]); // the link may be shared
+      await as(kitchen).post(order.path('kitchen-messages'), say()).expect(409);
+      expect((await as(kitchen).get(`/v1/orders/${order.id}`).expect(200)).body.data.messages).toHaveLength(1); // staff can still look it up
+    });
+
+    it('refuses other tenants, other kitchens, drivers, signed-out callers, bad input, too many, and orders without a page', async () => {
+      const order = await placeOrder(['burger']);
+      const path = order.path('kitchen-messages');
+      const driver = await signIn(app, await createStaff(prisma, a.tenant.id, 'driver'));
+      const elsewhere = await signIn(app, await createStaff(prisma, a.tenant.id, 'kitchen', []));
+      await as(null).post(path, say()).expect(401);
+      await as(driver).post(path, say()).expect(403);
+      await as(elsewhere).post(path, say()).expect(404);
+      await as(adminB).post(path, say()).expect(404);
+      for (const body of [say('   '), say('x'.repeat(301)), say('Hi', 'no-key'), { text: 'Hi' }]) await as(kitchen).post(path, body).expect(400);
+      expect(await customer(order.id)).toEqual([]);
+      const { id: actorUserId } = await prisma.staffUser.findFirstOrThrow({ where: { tenantId: a.tenant.id } });
+      await prisma.kitchenMessage.createMany({ data: Array.from({ length: 20 }, () => ({ ...say(), tenantId: a.tenant.id, orderId: order.id, actorUserId })) });
+      await as(kitchen).post(path, say()).expect(409);
+      await prisma.kitchenMessage.deleteMany({ where: { orderId: order.id } });
+      await prisma.order.update({ where: { id: order.id }, data: { channel: 'phone' } });
+      await as(kitchen).post(path, say()).expect(409);
+    });
+  });
+
   describe('order list', () => {
     it('open orders come soonest first, in pages', async () => {
       const soon = await placeOrder(['burger'], '2026-12-15T12:30:00.000Z');
