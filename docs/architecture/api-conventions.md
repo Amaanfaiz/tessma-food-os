@@ -183,6 +183,11 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
 - Online orders off ([ADR 0035](../decisions/0035-switching-online-orders-off.md)): `GET` and `PUT /v1/locations/:locationId/online-orders`
   with `{ on: true }` or `{ on: false, minutes }` (5 to 1440, or null = until switched on), for admins and that kitchen's staff →
   `{ ordersOff: { until } | null }`. The kitchen board, the shop's locations and the collection slots (then without days) say `ordersOff` too.
+- Times when busy ([ADR 0036](../decisions/0036-times-when-busy.md)), both for admins and that kitchen's staff:
+  `PUT /v1/locations/:locationId/extra-time` with `{ minutes }` (0 to 60) makes new orders take longer for an hour → `{ wait }`, which the
+  kitchen board says too. `PUT /v1/orders/:orderId/delay` with `{ minutes }` (0 to 240) after the first promise, 0 = back to it → the order.
+  The collection settings have the rule as `busy: { orders, minutes } | null`; the collection slots say `busyMinutes` only while it is longer
+  than usual; the customer's order has the first promise as `expected.was`.
 - Cancel ([ADR 0017](../decisions/0017-cancelling-orders.md)): `POST /v1/orders/:orderId/cancel` with `{ reason }` (`sold_out`,
   `too_busy`, `kitchen_closed`, `customer_asked`, `other`) → the order, with `cancellation: { reason, refunded }`. `refunded: false` =
   the refund failed; sending it again retries only that. Already handed over or not paid yet → 409.

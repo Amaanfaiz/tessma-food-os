@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 
 const PRODUCT = "00000000-0000-7000-8000-000000000001";
 const BASKET = "tessma.basket.v1.demo";
-const SLOTS: CollectionSlots = { timeZone: "Europe/London", ordersOff: null, days: [{ date: "2026-12-15", slots: ["2026-12-15T16:00:00.000Z"] }] };
+const SLOTS: CollectionSlots = { timeZone: "Europe/London", ordersOff: null, busyMinutes: null, days: [{ date: "2026-12-15", slots: ["2026-12-15T16:00:00.000Z"] }] };
 const show = (slots = SLOTS, customer: { name: string; phone: string | null } | null = null) =>
   render(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={slots} customer={customer} />);
 const submit = async () => userEvent.click(await screen.findByRole("button", { name: /Place order/ }));
@@ -31,7 +31,7 @@ describe("CheckoutView", () => {
   });
 
   it("says so when the kitchen has no collection times", () => {
-    show({ timeZone: "Europe/London", ordersOff: null, days: [] });
+    show({ timeZone: "Europe/London", ordersOff: null, busyMinutes: null, days: [] });
     expect(screen.getByText(/isn’t taking orders right now/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Place order/ })).toBeNull();
   });
@@ -46,6 +46,15 @@ describe("CheckoutView", () => {
     expect(screen.getByText("Please try again after 12:20. Your basket is saved on this device. You haven’t been charged.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Place order/ })).toBeNull();
     expect(window.localStorage.getItem(BASKET)).toContain("Fries");
+  });
+
+  it("says how long it takes only while the kitchen is busy", async () => {
+    const { unmount } = show();
+    await screen.findByLabelText("Name");
+    expect(screen.queryByText(/The kitchen is busy/)).toBeNull();
+    unmount();
+    show({ ...SLOTS, busyMinutes: 35 });
+    expect(await screen.findByText("The kitchen is busy: a new order takes about 35 minutes.")).toBeTruthy();
   });
 
   it("fills in a signed-in customer's details, and offers a guest to sign in", async () => {

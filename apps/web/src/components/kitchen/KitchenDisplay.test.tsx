@@ -4,14 +4,15 @@ import { REFRESH_MS } from "@/lib/use-kitchen-board";
 import type { KitchenBoard, KitchenOrder } from "@/lib/order-types";
 import { KitchenDisplay } from "./KitchenDisplay";
 
-const { step, undo, auto, online, write } = vi.hoisted(() => ({ step: vi.fn(), online: vi.fn(), undo: vi.fn(), auto: vi.fn(), write: vi.fn() }));
-vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto, setOnlineOrdersAction: online, messageCustomerAction: write }));
+const { step, undo, auto, online, write, extra, delay } = vi.hoisted(() => ({ extra: vi.fn(), delay: vi.fn(), step: vi.fn(), online: vi.fn(), undo: vi.fn(), auto: vi.fn(), write: vi.fn() }));
+vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto, setOnlineOrdersAction: online, messageCustomerAction: write, setExtraTimeAction: extra, delayOrderAction: delay }));
 
 const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrder => ({
   id: reference,
   reference,
   status: "placed",
   collectionAt: "2026-12-15T13:00:00.000Z",
+  promisedAt: "2026-12-15T13:00:00.000Z",
   isDelivery: false,
   channel: "online",
   tableLabel: null,
@@ -27,7 +28,7 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
 });
 const board = (...orders: KitchenOrder[]): KitchenBoard => ({
   now: "2026-12-15T12:00:00.000Z",
-  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London", autoAccept: false, ordersOff: null },
+  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London", autoAccept: false, ordersOff: null, wait: { minutes: 20, openOrders: 0, extra: null } },
   stations: [{ id: "fryer", name: "Fryer" }],
   orders,
   cancelled: [],
@@ -80,6 +81,43 @@ describe("KitchenDisplay", () => {
     await press("Switch orders on");
     expect(online).toHaveBeenLastCalledWith("loc", { on: true });
     expect(screen.getByText("Online orders: on")).toBeTruthy();
+  });
+
+  it("says how long a new order takes, and adds time", async () => {
+    render(<KitchenDisplay initial={board()} station="all" />);
+    const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+    expect(screen.getByText("A new order takes about 20 minutes.")).toBeTruthy();
+    extra.mockResolvedValueOnce({ ok: true, wait: { minutes: 30, openOrders: 0, extra: { minutes: 10, until: "2026-12-15T13:00:00.000Z" } } });
+    await press("Add time");
+    expect(screen.queryByRole("button", { name: "No added time" })).toBeNull();
+    await press("10 more minutes");
+    expect(extra).toHaveBeenLastCalledWith("loc", 10);
+    expect(screen.getByText("A new order takes about 30 minutes, with 10 added until 13:00.")).toBeTruthy();
+    extra.mockResolvedValueOnce({ ok: true, wait: { minutes: 20, openOrders: 0, extra: null } });
+    await press("Add time");
+    await press("No added time");
+    expect(extra).toHaveBeenLastCalledWith("loc", 0);
+  });
+
+  it("gives an order another time from its three dots, until it is cooked", async () => {
+    const placed = order("AAA111", { status: "accepted" });
+    delay.mockResolvedValue({ ok: true, order: { ...placed, collectionAt: "2026-12-15T13:20:00.000Z" } });
+    render(<KitchenDisplay initial={board(placed, order("BBB222", { status: "ready" }))} station="all" />);
+    const press = (name: string | RegExp) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+    await press(/^More for order AAA111/);
+    await press("Change the time");
+    expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
+    await press("Ready at 13:20");
+    expect(delay).toHaveBeenCalledWith("AAA111", 20);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("article", { name: "Order AAA111" }).textContent).toContain("13:20");
+    await press(/^More for order AAA111/);
+    await press("Change the time");
+    expect(screen.getByText(/Now 13:20, first 13:00/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to 13:00" })).toBeTruthy();
+    await press("Close");
+    await press(/^More for order BBB222/);
+    expect(screen.queryByRole("button", { name: "Change the time" })).toBeNull();
   });
 
   it("says what to pack, only when the customer asked", () => {

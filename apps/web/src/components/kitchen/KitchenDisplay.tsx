@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { messageCustomerAction, orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
+import { delayOrderAction, messageCustomerAction, orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
 import { AutoAcceptSwitch } from "@/components/staff/AutoAcceptSwitch";
 import { OnlineOrdersSwitch } from "@/components/staff/OnlineOrdersSwitch";
 import { Badge } from "@/components/ui/Badge";
@@ -94,6 +94,11 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
     if (result.ok) setSaid(`Order ${reference}: “${did}” undone`);
     if (result.ok || result.refused) setTaps((all) => all.filter((t) => t.orderId !== orderId)); // after a lost connection it stays, to try again
   }
+  async function delay({ id, reference }: KitchenOrder, minutes: number) {
+    setOpen(null);
+    const result = await send(id, () => delayOrderAction(id, minutes));
+    if (result.ok) setSaid(`Order ${reference}: ready at ${slotTime(result.order.collectionAt, location.timeZone)}`);
+  }
   async function write(orderId: string, message: NewMessage): Promise<string | null> {
     const result = await messageCustomerAction(orderId, message);
     if (result.ok) replace(result.order);
@@ -141,7 +146,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
         </Button>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <OnlineOrdersSwitch locationId={location.id} timeZone={location.timeZone} off={location.ordersOff} disabled={signedOut} onChanged={(ordersOff) => setLocation({ ordersOff })} />
+        <OnlineOrdersSwitch locationId={location.id} timeZone={location.timeZone} off={location.ordersOff} disabled={signedOut} onChanged={(ordersOff) => setLocation({ ordersOff })} wait={location.wait} onWait={(wait) => setLocation({ wait })} />
         <AutoAcceptSwitch locationId={location.id} on={location.autoAccept} disabled={signedOut} onChanged={(autoAccept) => setLocation({ autoAccept })} />
       </div>
       <nav aria-label="Stations">
@@ -213,6 +218,8 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
             const tap = taps.find((t) => t.orderId === menuOrder.id);
             if (tap) void takeBack(tap);
           }}
+          now={now}
+          onDelay={(minutes) => void delay(menuOrder, minutes)}
           onMessage={(message) => write(menuOrder.id, message)}
           onClose={() => setOpen(null)}
         />

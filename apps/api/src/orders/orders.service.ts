@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
+import { CollectionService } from '../collection/collection.service.js';
 import { ordersOffNow, ordersOffSelect } from '../collection/orders-off.js';
 import { orderReference } from '../common/order-reference.js';
 import { arrival } from '../delivery/delivery-times.js';
@@ -14,7 +15,7 @@ import { PaymentProvider } from '../payments/payment-provider.js';
 import { paymentMethod, tillProvider } from '../payments/till-payment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockOrder, PROGRESS, setStatus } from './order-status.js';
-import { ORDER_VIEWS, type Accept, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type Pay, type PrepChange, type Undo } from './orders.schemas.js';
+import { ORDER_VIEWS, type Accept, type Cancel, type Delay, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type Pay, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
   id: true,
@@ -40,6 +41,7 @@ const kitchenSelect = {
   id: true,
   status: true,
   collectionAt: true,
+  promisedAt: true,
   fulfilment: true,
   allergies: true,
   cutlerySets: true,
@@ -66,6 +68,7 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   reference: orderReference(o.id),
   status: o.status,
   collectionAt: o.collectionAt.toISOString(),
+  promisedAt: (o.promisedAt ?? o.collectionAt).toISOString(),
   isDelivery: o.fulfilment === 'delivery',
   allergies: o.allergies,
   cutlerySets: o.cutlerySets,
@@ -98,6 +101,7 @@ export class OrdersService {
     private readonly audit: AuditService,
     private readonly clock: Clock,
     private readonly payments: PaymentProvider,
+    private readonly collection: CollectionService,
   ) {}
 
   async list(auth: AuthContext, { view, locationId, cursor, limit }: ListOrders): Promise<{ orders: OrderSummary[]; nextCursor: string | null }> {
@@ -250,7 +254,7 @@ export class OrdersService {
     const { stations, ordersOff, ordersOffUntil, ...rest } = location;
     return {
       now: now.toISOString(),
-      location: { ...rest, ordersOff: ordersOffNow({ ordersOff, ordersOffUntil }, now) },
+      location: { ...rest, ordersOff: ordersOffNow({ ordersOff, ordersOffUntil }, now), wait: await this.collection.wait(tenantId, locationId) },
       stations,
       orders: orders.map(toKitchenOrder),
       cancelled: cancelled.map(({ orderId }) => ({ id: orderId, reference: orderReference(orderId) })),
@@ -303,6 +307,27 @@ export class OrdersService {
       await tx.kitchenMessage.create({ data: { tenantId, orderId, actorUserId, key, text, createdAt: this.clock.now() } });
       // That somebody wrote, not what: the log can't be changed later.
       await this.audit.record({ tenantId, actorUserId, action: 'order.kitchen_message_sent', entityType: 'order', entityId: orderId }, tx);
+    });
+  }
+
+  /** Gives an order another time, or its first one back. Everything that looks at the time follows: the screen, the driver and the customer. */
+  delay(auth: AuthContext, orderId: string, { minutes }: Delay): Promise<KitchenOrder> {
+    const { tenantId, userId: actorUserId } = auth;
+    return this.change(auth, orderId, async (tx, status) => {
+      if (!['placed', 'accepted', 'preparing'].includes(status)) throw ApiError.conflict('The kitchen has finished this order, so its time can’t change any more.');
+      const where = { tenantId_id: { tenantId, id: orderId } };
+      const order = await tx.order.findUniqueOrThrow({ where, select: { collectionAt: true, promisedAt: true, deliverFrom: true, deliverUntil: true } });
+      const promised = order.promisedAt ?? order.collectionAt;
+      const collectionAt = new Date(promised.getTime() + minutes * 60_000);
+      const by = collectionAt.getTime() - order.collectionAt.getTime();
+      if (by === 0) return; // a double tap
+      if (minutes > 0 && collectionAt <= this.clock.now()) throw ApiError.conflict('That time has already passed. Choose a later one.');
+      const move = (at: Date | null) => at && new Date(at.getTime() + by);
+      await tx.order.update({
+        where,
+        data: { collectionAt, promisedAt: minutes > 0 ? promised : null, deliverFrom: move(order.deliverFrom), deliverUntil: move(order.deliverUntil) },
+      });
+      await this.audit.record({ tenantId, actorUserId, action: 'order.time_changed', entityType: 'order', entityId: orderId, changes: { minutes } }, tx);
     });
   }
 

@@ -7,6 +7,7 @@ import { Messages } from "@/components/ui/Messages";
 import { useModal } from "@/components/ui/use-modal";
 import { KITCHEN_REPLIES, type NewMessage } from "@/lib/messages";
 import type { KitchenOrder } from "@/lib/order-types";
+import { NewTime } from "./NewTime";
 
 /** A window over the kitchen's screen. Native modal: traps focus, closes on Escape, and gives the focus back. */
 export function KitchenDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -34,18 +35,25 @@ type Props = {
   undoes: string | null;
   disabled: boolean;
   onUndo: () => void;
+  /** The server's time. */
+  now: string;
+  /** Another time: minutes after the first one. */
+  onDelay: (minutes: number) => void;
   onMessage: (message: NewMessage) => Promise<string | null>;
   onClose: () => void;
 };
 
 /** Everything that isn't the next step of an order, away from the big buttons, so nobody hits it by accident. */
-export function OrderMenu({ order, timeZone, undoes, disabled, onUndo, onMessage, onClose }: Props) {
-  const [writing, setWriting] = useState(false);
+export function OrderMenu({ order, timeZone, undoes, disabled, onUndo, now, onDelay, onMessage, onClose }: Props) {
+  const [view, setView] = useState<"menu" | "message" | "time">("menu");
+  const cooking = order.status === "placed" || order.status === "accepted" || order.status === "preparing";
   const page = `/staff/orders/${order.id}`;
   const link = buttonClass({ size: "lg", variant: "secondary", fullWidth: true });
   return (
     <KitchenDialog title={`Order ${order.reference}`} onClose={onClose}>
-      {writing ? (
+      {view === "time" && cooking ? (
+        <NewTime order={order} now={now} timeZone={timeZone} disabled={disabled} onChoose={onDelay} />
+      ) : view === "message" ? (
         <Messages
           messages={order.messages.map((m) => ({ ...m, from: "kitchen" }))}
           me="kitchen"
@@ -63,9 +71,14 @@ export function OrderMenu({ order, timeZone, undoes, disabled, onUndo, onMessage
               Undo “{undoes}”
             </Button>
           )}
+          {cooking && (
+            <Button size="lg" variant="secondary" fullWidth disabled={disabled} onClick={() => setView("time")}>
+              Change the time
+            </Button>
+          )}
           {/* Only an online order has a page where the customer can read it. */}
           {order.channel === "online" && (
-            <Button size="lg" variant="secondary" fullWidth disabled={disabled} onClick={() => setWriting(true)}>
+            <Button size="lg" variant="secondary" fullWidth disabled={disabled} onClick={() => setView("message")}>
               Message the customer
             </Button>
           )}

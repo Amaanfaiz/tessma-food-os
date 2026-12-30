@@ -97,7 +97,7 @@ const RULE_FIELDS = ["leadMinutes", "slotMinutes", "daysAhead"] as const;
 /** Opening hours and collection rules, saved together. Days without a tick are closed. */
 export async function saveCollectionSettingsAction(locationId: string, prev: FormState, formData: FormData): Promise<FormState> {
   const token = await tokenOrSignIn();
-  const values = textValues(formData, [...RULE_FIELDS, "maxOrders", ...WEEKDAYS.flatMap(({ weekday: d }) => [`open-${d}`, `opens-${d}`, `closes-${d}`])]);
+  const values = textValues(formData, [...RULE_FIELDS, "maxOrders", "busyOrders", "busyMinutes", ...WEEKDAYS.flatMap(({ weekday: d }) => [`open-${d}`, `opens-${d}`, `closes-${d}`])]);
   const open = WEEKDAYS.filter(({ weekday }) => values[`open-${weekday}`] === "on");
   const whole = (text: string) => (/^\d{1,4}$/.test(text) ? Number(text) : null); // null → the API names the field
   const result = await apiRequest<CollectionSettings>(`/v1/locations/${encodeURIComponent(locationId)}/collection-settings`, {
@@ -107,6 +107,8 @@ export async function saveCollectionSettingsAction(locationId: string, prev: For
       ...Object.fromEntries(RULE_FIELDS.map((f) => [f, whole(values[f])])),
       // Empty = no limit. Anything else that isn't a number is sent as 0, which the API refuses: never as "no limit".
       maxOrders: values.maxOrders === "" ? null : (whole(values.maxOrders) ?? 0),
+      // Both empty = no rule. Only one of them: the other is sent as 0, so the API names it.
+      busy: values.busyOrders === "" && values.busyMinutes === "" ? null : { orders: whole(values.busyOrders) ?? 0, minutes: whole(values.busyMinutes) ?? 0 },
       hours: open.map(({ weekday }) => ({ weekday, opens: values[`opens-${weekday}`], closes: values[`closes-${weekday}`] })),
     },
   });
@@ -114,6 +116,8 @@ export async function saveCollectionSettingsAction(locationId: string, prev: For
     const state = failed(result, values, prev);
     // The API says hours.2.closes (third open day); the form calls it closes-<weekday>.
     for (const { path, message } of result.details) {
+      const busy = { "busy.orders": "busyOrders", "busy.minutes": "busyMinutes" }[path];
+      if (busy && state.fieldErrors) state.fieldErrors[busy] ??= message;
       const [, index, field] = /^hours\.(\d+)\.(opens|closes)$/.exec(path) ?? [];
       const day = open[Number(index)];
       if (field && day && state.fieldErrors) state.fieldErrors[`${field}-${day.weekday}`] ??= message;

@@ -17,5 +17,4 @@ The customer saw which step their order was at, but not since when, nor when it 
 - **Never who did a step**: the link may be shared.
 
 ## Known limits
-- The estimate is the promised time. It doesn't follow how busy the kitchen is yet (US-07-005).
-- When it is late, no new time is given. The kitchen can write one ([ADR 0033](0033-kitchen-order-menu.md)).
+- Both limits written here first are gone: times follow how busy the kitchen is, and a late order gets a new time ([ADR 0036](0036-times-when-busy.md)).

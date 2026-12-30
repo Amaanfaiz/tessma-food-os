@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { cx } from "@/components/ui/cx";
 import { Icon } from "@/components/ui/Icon";
 import { Messages } from "@/components/ui/Messages";
-import { slotTime } from "@/lib/collection-text";
+import { arrivalTime, slotTime } from "@/lib/collection-text";
 import { pointsText } from "@/lib/loyalty";
 import { CUSTOMER_REPLIES, type KitchenMessage, type Message, type NewMessage } from "@/lib/messages";
 import { statusText } from "@/lib/order-status-text";
@@ -52,6 +52,12 @@ export function OrderStatusView({ locationSlug, orderId, initial, initialSteps =
   useEffect(() => {
     if (justCancelled) router.refresh();
   }, [justCancelled, router]);
+  // So is the card with the time to collect it.
+  const movedTo = expected && initialExpected && expected.from !== initialExpected.from ? expected.from : null;
+  useEffect(() => {
+    if (movedTo) router.refresh();
+  }, [movedTo, router]);
+  const cooking = status === "placed" || status === "accepted" || status === "preparing";
   const ready = status === (isDelivery ? "out_for_delivery" : "ready");
   const words = statusText(status, isDelivery);
   const progress = { status, isDelivery, steps, timeZone };
@@ -94,7 +100,12 @@ export function OrderStatusView({ locationSlug, orderId, initial, initialSteps =
             <div className="flex flex-col gap-1">
               <h1 className={cx("font-bold text-ink", expected ? "text-2xl" : "text-3xl")}>{words.title}</h1>
               <p className={ready ? "font-semibold text-success-700" : "text-ink"}>{words.text}</p>
-              {expected?.late && <p className="font-semibold text-ink">It’s taking longer than planned. Sorry about that.</p>}
+              {expected && (expected.late || expected.was) && (
+                <p className="font-semibold text-ink">
+                  {cooking ? "The kitchen is busy, so it’s taking longer than planned." : "It’s taking longer than planned."}
+                  {expected.was && ` We first said ${arrivalTime(expected.was, timeZone)}.`} Sorry about that.
+                </p>
+              )}
               {since && (
                 <p className="text-sm text-ink-muted">
                   {LASTS.includes(status) ? "Since" : "At"} {slotTime(since, timeZone)}

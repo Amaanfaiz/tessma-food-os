@@ -4,7 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { apiRequest } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import type { NewMessage } from "@/lib/messages";
-import type { KitchenOrder, OrderDetail, Undo } from "@/lib/order-types";
+import type { KitchenOrder, KitchenWait, OrderDetail, Undo } from "@/lib/order-types";
 import { STOREFRONT_TAG } from "@/lib/storefront-tag";
 import type { OrdersOff } from "@/lib/storefront-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
@@ -35,8 +35,13 @@ export async function messageCustomerAction(orderId: string, input: NewMessage):
   return send(await tokenOrSignIn(), orderId, "kitchen-messages", { text: input?.text, key: input?.key });
 }
 
-async function send(token: string, orderId: string, path: string, body?: object): Promise<OrderStepResult> {
-  const result = await apiRequest<KitchenOrder>(`/v1/orders/${encodeURIComponent(orderId)}/${path}`, { method: "POST", token, body });
+/** Gives an order another time: so many minutes after what the customer was told first, 0 = back to that. Safe to repeat. */
+export async function delayOrderAction(orderId: string, minutes: number): Promise<OrderStepResult> {
+  return send(await tokenOrSignIn(), orderId, "delay", { minutes }, "PUT");
+}
+
+async function send(token: string, orderId: string, path: string, body?: object, method: "POST" | "PUT" = "POST"): Promise<OrderStepResult> {
+  const result = await apiRequest<KitchenOrder>(`/v1/orders/${encodeURIComponent(orderId)}/${path}`, { method, token, body });
   if (result.ok) return { ok: true, order: result.data };
   if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
   return { ok: false, message: result.status === 0 ? "No connection. Try again: repeating a step is safe." : result.message, refused: result.status === 409 };
@@ -64,6 +69,15 @@ export async function setOnlineOrdersAction(locationId: string, change: { on: tr
     refresh();
     return { ok: true, off: result.data.ordersOff };
   }
+  if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
+  return { ok: false, message: result.status === 0 ? "No connection. Nothing was changed. Try again." : result.message };
+}
+
+/** New orders take so many minutes longer for the next hour; 0 = no longer. Same people as above. */
+export async function setExtraTimeAction(locationId: string, minutes: number): Promise<{ ok: true; wait: KitchenWait } | { ok: false; message: string }> {
+  const token = await tokenOrSignIn();
+  const result = await apiRequest<{ wait: KitchenWait }>(`/v1/locations/${encodeURIComponent(locationId)}/extra-time`, { method: "PUT", token, body: { minutes } });
+  if (result.ok) return { ok: true, wait: result.data.wait };
   if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
   return { ok: false, message: result.status === 0 ? "No connection. Nothing was changed. Try again." : result.message };
 }

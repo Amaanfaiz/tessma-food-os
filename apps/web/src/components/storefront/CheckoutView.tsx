@@ -265,6 +265,7 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
           <label htmlFor={slotId} className="font-semibold text-ink">
             {isDelivery ? "Delivery time" : `Collect from ${locationName}`}
           </label>
+          {slots.busyMinutes !== null && <p className="text-ink-muted">The kitchen is busy: a new order takes about {slots.busyMinutes} minutes{isDelivery && ", and then the way to you"}.</p>}
           {slotError && (
             <p id={`${slotId}-error`} className="text-sm font-semibold text-danger-700">
               <span aria-hidden="true">! </span>

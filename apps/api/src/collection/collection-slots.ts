@@ -22,6 +22,8 @@ export interface CollectionRules {
   timeZone: string;
   /** Minutes the kitchen needs before the first possible collection. */
   leadMinutes: number;
+  /** On top of that while it is busy (ADR 0036). Counts from now, not from opening: tomorrow is a new day. */
+  busyMinutes: number;
   slotMinutes: number;
   /** 0 = today only, 1 = today and tomorrow, … */
   daysAhead: number;
@@ -74,7 +76,7 @@ function toInstant(wall: number, timeZone: string): number | null {
  * order AND after opening, and the last slot starts before closing.
  */
 export function collectionDays(rules: CollectionRules, now: Date): CollectionDay[] {
-  const { timeZone, leadMinutes, slotMinutes, daysAhead, hours, specialDays } = rules;
+  const { timeZone, leadMinutes, busyMinutes, slotMinutes, daysAhead, hours, specialDays } = rules;
   const nowMs = now.getTime();
   const localNow = new Date(wallClock(Math.floor(nowMs / 1000) * 1000, timeZone));
   const days: CollectionDay[] = [];
@@ -92,7 +94,7 @@ export function collectionDays(rules: CollectionRules, now: Date): CollectionDay
     for (let minute = period.opensMinute; minute < period.closesMinute; minute += slotMinutes) {
       if (minute < period.opensMinute + leadMinutes) continue;
       const instant = toInstant(midnight + minute * MINUTE, timeZone);
-      if (instant === null || instant < nowMs + leadMinutes * MINUTE) continue;
+      if (instant === null || instant < nowMs + (leadMinutes + busyMinutes) * MINUTE) continue;
       slots.push(new Date(instant).toISOString());
     }
     if (slots.length > 0) days.push({ date, slots });

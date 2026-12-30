@@ -11,6 +11,7 @@ import type { KitchenMessageView, MessageView } from '../messages/messages.schem
 import { kitchenMessagesSelect, messagesSelect, openMessages, toKitchenMessage } from '../messages/order-messages.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
+import { expectedTime, type ExpectedTime } from '../orders/expected-time.js';
 import { autoAccept, type OrderStep, stepTimes } from '../orders/order-status.js';
 import { ORDER_VIEWS } from '../orders/orders.schemas.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
@@ -27,8 +28,8 @@ export interface CustomerOrder {
   status: OrderStatus;
   /** When each step was reached, by the server's clock (ADR 0034). Never who did it. */
   steps: OrderStep[];
-  /** When it should be ready, or arrive: what was promised. null = it is, or it never will be. `late`: that time has passed. */
-  expected: { from: string; until: string; late: boolean } | null;
+  /** When it should be ready, or arrive (ADR 0036). null = it is, or it never will be. */
+  expected: ExpectedTime | null;
   /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. */
   cancellation: { reason: CancelReason; refunded: boolean } | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
@@ -59,6 +60,7 @@ const orderSelect = {
   cancelReason: true,
   payment: { select: { refundedAt: true } },
   collectionAt: true,
+  promisedAt: true,
   deliverFrom: true,
   deliverUntil: true,
   deliveryPostcode: true,
@@ -139,15 +141,13 @@ export class CheckoutService {
     const order = await this.prisma.order.findFirst({ where: { id: orderId, channel: 'online', tenant: { slug: tenantSlug } }, select: orderSelect });
     if (!order) throw ApiError.notFound('Order');
     const times = arrival(order);
-    const ready = order.collectionAt.toISOString();
-    const { from, until } = times ?? { from: ready, until: ready };
-    const coming: OrderStatus[] = ['placed', 'accepted', 'preparing', ...(times ? (['ready', 'out_for_delivery'] as const) : [])];
+    const steps = stepTimes(order.events);
     return {
       id: order.id,
       reference: orderReference(order.id),
       status: order.status,
-      steps: stepTimes(order.events),
-      expected: coming.includes(order.status) ? { from, until, late: this.clock.now() > new Date(until) } : null,
+      steps,
+      expected: expectedTime({ ...order, arrival: times, readyAt: steps.find((s) => s.status === 'ready')?.at ?? null }, this.clock.now()),
       cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null },
       location: order.location,
       collectionAt: order.collectionAt.toISOString(),

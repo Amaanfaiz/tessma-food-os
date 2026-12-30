@@ -3,6 +3,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
+import { CollectionService } from '../collection/collection.service.js';
 import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -29,6 +30,7 @@ export class TillService {
     private readonly prisma: PrismaService,
     private readonly storefront: StorefrontService,
     private readonly baskets: BasketService,
+    private readonly collection: CollectionService,
     private readonly audit: AuditService,
     private readonly clock: Clock,
   ) {}
@@ -78,7 +80,7 @@ export class TillService {
     }
     const paid = order.payment !== 'later';
     // As soon as the kitchen can. No opening hours or full times here: staff see how busy it is.
-    const readyAt = Math.ceil(this.clock.now().getTime() / MINUTE) * MINUTE + location.collectionLeadMinutes * MINUTE;
+    const readyAt = Math.ceil(this.clock.now().getTime() / MINUTE) * MINUTE + (await this.collection.wait(tenantId, locationId, tx)).minutes * MINUTE;
     const placed = await tx.order.create({
       data: {
         tenantId,
@@ -122,7 +124,7 @@ export class TillService {
   private async location(db: Prisma.TransactionClient, tenantId: string, locationId: string) {
     const location = await db.location.findFirst({
       where: { tenantId, id: locationId, isActive: true },
-      select: { slug: true, name: true, collectionLeadMinutes: true, tenant: { select: { slug: true } } },
+      select: { slug: true, name: true, tenant: { select: { slug: true } } },
     });
     if (!location) throw ApiError.notFound('Location');
     return location;

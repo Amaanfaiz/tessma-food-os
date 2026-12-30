@@ -31,6 +31,7 @@ describe('collection times and checkout (e2e)', () => {
     slotMinutes: 30,
     daysAhead: 1,
     maxOrders: null as number | null,
+    busy: null,
     hours: [
       { weekday: 2, opens: '11:00', closes: '14:00' },
       { weekday: 3, opens: '17:00', closes: '18:00' },
@@ -103,7 +104,7 @@ describe('collection times and checkout (e2e)', () => {
 
     it('no hours set: no collection times, and an order is refused', async () => {
       const slots = await request(app.getHttpServer()).get(`${shop(a)}/locations/main/collection-slots`).expect(200);
-      expect(slots.body.data).toEqual({ timeZone: 'Europe/London', ordersOff: null, days: [] });
+      expect(slots.body.data).toEqual({ timeZone: 'Europe/London', ordersOff: null, busyMinutes: null, days: [] });
       const res = await checkout(order()).expect(409);
       expect(res.body.error.code).toBe('slot_unavailable');
     });
@@ -132,6 +133,8 @@ describe('collection times and checkout (e2e)', () => {
         { ...settings, daysAhead: 99 },
         { ...settings, maxOrders: 0 },
         { ...settings, maxOrders: undefined }, // leaving it out must not remove a limit
+        { ...settings, busy: undefined },
+        { ...settings, busy: { orders: 0, minutes: 5 } },
       ]) {
         expect((await put(admin, a, bad).expect(400)).body.error.code).toBe('validation_failed');
       }

@@ -91,13 +91,13 @@ export type Arrival = { from: string; until: string };
 export type OfferKind = "birthday" | "nth_order";
 export type OrderDiscount = { code: string; amountPence: number };
 
-export type CollectionSlots = { timeZone: string; ordersOff: OrdersOff | null; days: { date: string; slots: string[] }[] };
+export type CollectionSlots = { timeZone: string; ordersOff: OrdersOff | null; /** How long a new order takes, only while that is longer than usual. */ busyMinutes: number | null; days: { date: string; slots: string[] }[] };
 export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "completed" | "cancelled";
 
 /** When the order reached a step of its way, by the server's clock. */
 export type OrderStep = { status: OrderStatus; at: string };
 /** When it should be ready, or arrive. `late` = that time has passed. */
-export type Expected = { from: string; until: string; late: boolean };
+export type Expected = { from: string; until: string; late: boolean; /** What we said first, if that has changed. */ was: Arrival | null };
 export type CancelReason = "sold_out" | "too_busy" | "kitchen_closed" | "customer_asked" | "other";
 /** The kitchen cancelled a paid order. `refunded: false` = the money is still on its way. */
 export type Cancellation = { reason: CancelReason; refunded: boolean };

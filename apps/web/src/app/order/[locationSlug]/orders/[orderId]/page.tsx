@@ -31,6 +31,9 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
   const order = await getCustomerOrder(orderId);
   if (!order || order.location.slug !== locationSlug) notFound();
   const { location, delivery } = order;
+  // Staff, or a busy kitchen, may have given it another time since it was ordered.
+  const arrives = delivery && (order.expected ?? delivery);
+  const collect = order.expected?.from ?? order.collectionAt;
   const cancelled = order.steps.find((s) => s.status === "cancelled");
   return (
     <div className="flex max-w-xl flex-col gap-6">
@@ -70,7 +73,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
               {delivery ? (
                 <>
                   <p className="font-semibold text-ink">
-                    Arrives {arrivalTime(delivery, location.timeZone)}, {slotDay(delivery.from, location.timeZone)}
+                    Arrives {arrivalTime(arrives ?? delivery, location.timeZone)}, {slotDay((arrives ?? delivery).from, location.timeZone)}
                   </p>
                   {/* Not the whole address: anyone with the link can open this page. */}
                   <p className="text-sm text-ink-muted">
@@ -80,7 +83,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
               ) : (
                 <>
                   <p className="font-semibold text-ink">
-                    Collect at {slotTime(order.collectionAt, location.timeZone)}, {slotDay(order.collectionAt, location.timeZone)}
+                    Collect at {slotTime(collect, location.timeZone)}, {slotDay(collect, location.timeZone)}
                   </p>
                   <p className="text-sm text-ink-muted">
                     {location.name}, {location.addressLine1}, {location.city} {location.postcode}

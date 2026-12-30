@@ -88,11 +88,12 @@ describe("OrderStatusView", () => {
     const at = (time: string) => `2026-07-15T${time}:00.000Z`; // summer: London is an hour ahead
     const placed = { status: "placed", at: at("16:58") } as const;
     const accepted = { status: "accepted", at: at("17:04") } as const;
-    const expected = { from: at("17:30"), until: at("17:30"), late: false };
+    const was = { from: at("17:30"), until: at("17:30") };
+    const expected = { ...was, late: false, was: null };
     const rows = () => within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem").map((li) => li.textContent);
     const next = (body: object) => fetchMock.mockResolvedValueOnce(Response.json(body));
     next({ status: "preparing", steps: [placed, accepted, { status: "preparing", at: at("17:10") }], expected });
-    next({ status: "accepted", steps: [placed, accepted], expected: { ...expected, late: true } }); // undone, and late
+    next({ status: "accepted", steps: [placed, accepted], expected: { ...expected, late: true, was } }); // undone, and late
     next({ status: "ready", steps: [placed, accepted, { status: "ready", at: at("17:41") }], expected: null });
     render(<OrderStatusView locationSlug="town" orderId="order-1" initial="accepted" initialSteps={[placed, accepted]} initialExpected={expected} pointsEarned={0} />);
     expect(rows()).toEqual(["Order placed (done) 17:58", "Order accepted 18:04", "Being prepared", "Ready to collect"]);
@@ -110,6 +111,19 @@ describe("OrderStatusView", () => {
     expect(screen.getByRole("status").textContent).not.toContain("longer");
   });
 
+  it("shows a new time and why, and has the rest of the page say the same", async () => {
+    const time = (from: string, until = from) => ({ from: `2026-12-15T${from}:00.000Z`, until: `2026-12-15T${until}:00.000Z` });
+    const first = time("18:30");
+    fetchMock.mockResolvedValue(Response.json({ status: "preparing", steps: [], expected: { ...time("18:40"), late: false, was: first } }));
+    render(<OrderStatusView locationSlug="town" orderId="order-1" initial="preparing" initialExpected={{ ...first, late: false, was: null }} pointsEarned={0} />);
+    expect(screen.queryByText(/kitchen is busy/)).toBeNull();
+    refresh.mockClear();
+    await wait();
+    expect(screen.getByText("Ready around").parentElement?.textContent).toBe("Ready around 18:40");
+    expect(screen.getByText("The kitchen is busy, so it’s taking longer than planned. We first said 18:30. Sorry about that.")).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("says which day when it isn't today, and gives a delivery its window", () => {
     const steps = [{ status: "placed", at: "2026-07-15T17:00:00.000Z" }] as const;
     render(
@@ -118,7 +132,7 @@ describe("OrderStatusView", () => {
         orderId="order-1"
         initial="placed"
         initialSteps={[...steps]}
-        initialExpected={{ from: "2026-07-17T17:30:00.000Z", until: "2026-07-17T17:45:00.000Z", late: false }}
+        initialExpected={{ from: "2026-07-17T17:30:00.000Z", until: "2026-07-17T17:45:00.000Z", late: false, was: null }}
         isDelivery
         pointsEarned={0}
       />,
