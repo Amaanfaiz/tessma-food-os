@@ -21,8 +21,6 @@ type Props = {
   /** When each step was reached. */
   initialSteps?: OrderStep[];
   initialExpected?: Expected | null;
-  /** The day the order is for: a time on another day is shown with its date. */
-  orderFor?: string;
   isDelivery?: boolean;
   /** 0 = none. */
   pointsEarned: number;
@@ -42,7 +40,7 @@ type Props = {
  * The top of the order page. It changes by itself, and screen readers announce each change.
  * Once they have to do something (come to the counter, or the door), the code moves above the progress.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, initialSteps = [], initialExpected = null, orderFor, isDelivery = false, pointsEarned, initialMessages = null, initialKitchenMessages, timeZone = "Europe/London", children, feedback }: Props) {
+export function OrderStatusView({ locationSlug, orderId, initial, initialSteps = [], initialExpected = null, isDelivery = false, pointsEarned, initialMessages = null, initialKitchenMessages, timeZone = "Europe/London", children, feedback }: Props) {
   const { status, steps, expected, messages, kitchenMessages, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, { status: initial, steps: initialSteps, expected: initialExpected }, initialMessages, initialKitchenMessages);
   const router = useRouter();
   const justCancelled = status === "cancelled" && initial !== "cancelled";
@@ -52,7 +50,7 @@ export function OrderStatusView({ locationSlug, orderId, initial, initialSteps =
   }, [justCancelled, router]);
   const ready = status === (isDelivery ? "out_for_delivery" : "ready");
   const words = statusText(status, isDelivery);
-  const progress = <OrderProgress key="progress" status={status} isDelivery={isDelivery} steps={steps} expected={expected} orderFor={orderFor} timeZone={timeZone} />;
+  const progress = <OrderProgress key="progress" status={status} isDelivery={isDelivery} steps={steps} expected={expected} timeZone={timeZone} />;
   const code = <div key="code">{children}</div>;
   const send = async (message: NewMessage) => {
     const result = await sendMessageAction(orderId, message);

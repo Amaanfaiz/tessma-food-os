@@ -60,7 +60,7 @@ describe("OrderStatusView", () => {
     await wait();
     expect(title()).toBe("On its way");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent).at(-1)).toBe("Delivered");
-    expect(screen.getAllByRole("listitem").find((li) => li.getAttribute("aria-current"))?.textContent).toBe("On its wayNow");
+    expect(screen.getAllByRole("listitem").find((li) => li.getAttribute("aria-current"))?.textContent).toBe("On its way");
     await wait();
     expect(title()).toBe("Delivered");
     expect(screen.queryByText("Ready to collect")).toBeNull();
@@ -85,8 +85,8 @@ describe("OrderStatusView", () => {
   });
 
   it("shows the time of each step and what to expect, by the kitchen's clock, without reloading", async () => {
-    const at = (time: string, day = "2026-07-15") => `${day}T${time}:00.000Z`; // summer: London is an hour ahead
-    const placed = { status: "placed", at: at("20:05", "2026-07-14") } as const;
+    const at = (time: string) => `2026-07-15T${time}:00.000Z`; // summer: London is an hour ahead
+    const placed = { status: "placed", at: at("16:58") } as const;
     const accepted = { status: "accepted", at: at("17:04") } as const;
     const expected = { from: at("17:30"), until: at("17:30"), late: false };
     const rows = () => within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem").map((li) => li.textContent);
@@ -94,10 +94,10 @@ describe("OrderStatusView", () => {
     next({ status: "preparing", steps: [placed, accepted, { status: "preparing", at: at("17:10") }], expected });
     next({ status: "accepted", steps: [placed, accepted], expected: { ...expected, late: true } }); // undone, and late
     next({ status: "ready", steps: [placed, accepted, { status: "ready", at: at("17:41") }], expected: null });
-    render(<OrderStatusView locationSlug="town" orderId="order-1" initial="accepted" initialSteps={[placed, accepted]} initialExpected={expected} orderFor={at("17:30")} pointsEarned={0} />);
-    expect(rows()).toEqual(["Order placed (done)14 Jul, 21:05", "Order acceptedNow18:04", "Being prepared", "Ready to collectaround 18:30"]);
+    render(<OrderStatusView locationSlug="town" orderId="order-1" initial="accepted" initialSteps={[placed, accepted]} initialExpected={expected} pointsEarned={0} />);
+    expect(rows()).toEqual(["Order placed (done)17:58", "Order accepted18:04", "Being prepared", "Ready to collectaround 18:30"]);
     await wait();
-    expect(rows()[2]).toBe("Being preparedNow18:10");
+    expect(rows()[2]).toBe("Being prepared18:10");
     await wait();
     expect(rows().slice(2)).toEqual(["Being prepared", "Ready to collect"]); // no time that has passed
     expect(screen.getByRole("status").textContent).toContain("taking longer than planned");
@@ -149,7 +149,7 @@ describe("OrderStatusView", () => {
       return !!(screen.getByText("Code card").compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING);
     };
     const current = () => screen.getAllByRole("listitem").filter((li) => li.getAttribute("aria-current") === "step");
-    expect(current().map((li) => li.textContent)).toEqual(["Being preparedNow"]);
+    expect(current().map((li) => li.textContent)).toEqual(["Being prepared"]);
     expect(codeIsFirst()).toBe(false);
     await wait();
     expect(current().map((li) => li.textContent)).toEqual(["Ready to collect"]);

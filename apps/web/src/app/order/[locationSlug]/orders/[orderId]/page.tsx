@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { DiscountLines } from "@/components/ui/DiscountLines";
 import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
-import { arrivalTime, slotDay, slotTime, stepTime } from "@/lib/collection-text";
+import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { formatPence } from "@/lib/money";
 import { CANCELLED_TEXT } from "@/lib/order-status-text";
 import { takenOffOrder } from "@/lib/loyalty";
@@ -41,7 +41,6 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         initial={order.status}
         initialSteps={order.steps}
         initialExpected={order.expected}
-        orderFor={order.collectionAt}
         isDelivery={delivery !== null}
         pointsEarned={order.pointsEarned}
         initialMessages={order.driverMessages}
@@ -56,7 +55,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
               {order.cancellation.refunded ? `We’ve refunded ${formatPence(order.totalPence)}.` : `Your refund of ${formatPence(order.totalPence)} is on its way.`}
             </p>
             <p className="text-sm text-ink-muted">
-              Order {order.reference} at {location.name}{cancelled && `, cancelled at ${stepTime(cancelled.at, order.collectionAt, location.timeZone)}`}.
+              Order {order.reference} at {location.name}{cancelled && `, cancelled at ${slotTime(cancelled.at, location.timeZone)}`}.
               {(order.discount || order.rewardsPence > 0) && " Points or a code you used can be used again."}
             </p>
           </Card>

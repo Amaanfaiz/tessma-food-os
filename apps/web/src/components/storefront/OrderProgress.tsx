@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/Card";
 import { cx } from "@/components/ui/cx";
 import { Icon } from "@/components/ui/Icon";
-import { arrivalTime, stepTime } from "@/lib/collection-text";
+import { arrivalTime, slotTime } from "@/lib/collection-text";
 import type { Expected, OrderStatus, OrderStep } from "@/lib/storefront-types";
 
 type Step = { status: OrderStatus; label: string };
@@ -20,12 +20,11 @@ type Props = {
   /** When each step was reached. */
   steps?: OrderStep[];
   expected?: Expected | null;
-  orderFor?: string;
   timeZone: string;
 };
 
 /** How far the order has got, since when, and when it should be there. Not shown while waiting for payment or once cancelled: there is no progress to show. */
-export function OrderProgress({ status, isDelivery, steps: reached = [], expected, orderFor, timeZone }: Props) {
+export function OrderProgress({ status, isDelivery, steps: reached = [], expected, timeZone }: Props) {
   // "Collected" only shows once it is: until then "Ready to collect" is what they wait for.
   const steps = isDelivery ? DELIVERY : status === "completed" ? [...COLLECTION, COLLECTED] : COLLECTION;
   const current = steps.findIndex((s) => s.status === status);
@@ -56,15 +55,12 @@ export function OrderProgress({ status, isDelivery, steps: reached = [], expecte
                 {label}
                 {i < current && <span className="sr-only"> (done)</span>}
               </span>
-              <span className="ml-auto flex flex-wrap items-baseline justify-end gap-x-3 text-right text-sm whitespace-nowrap">
-                {now && <span className="font-semibold text-primary-700">Now</span>}
-                {at && (
-                  <time dateTime={at} className="text-ink tabular-nums">
-                    {stepTime(at, orderFor ?? at, timeZone)}
-                  </time>
-                )}
-                {around && <span className="font-semibold text-ink tabular-nums">around {arrivalTime(around, timeZone)}</span>}
-              </span>
+              {at && (
+                <time dateTime={at} className={cx("ml-auto text-sm tabular-nums", now ? "font-semibold text-ink" : "text-ink-muted")}>
+                  {slotTime(at, timeZone)}
+                </time>
+              )}
+              {around && <span className="ml-auto text-right text-sm font-semibold whitespace-nowrap text-ink tabular-nums">around {arrivalTime(around, timeZone)}</span>}
             </li>
           );
         })}

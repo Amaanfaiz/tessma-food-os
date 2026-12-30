@@ -8,8 +8,8 @@ The customer saw which step their order was at, but not since when, nor when it 
 ## Decision
 - **The times come from the order's history** (`order_status_events`), which already stored them. Nothing new is stored.
 - **An undone step loses its time**, with every step after it. Doing it again gives the new time. A step that was skipped has none.
-- **By the server's clock, shown in the kitchen's time zone**, so a phone with a wrong clock makes no difference. A step on another day than the
-  order is for shows its date too.
+- **By the server's clock, shown in the kitchen's time zone**, so a phone with a wrong clock makes no difference. Only the time,
+  never a date: dates made the list busy.
 - **The last step says "around 18:30"**: the time we promised at checkout. Once it has passed the page says it takes longer than planned, instead
   of showing a time that can't be true.
 - **Never who did a step**: the link may be shared.
