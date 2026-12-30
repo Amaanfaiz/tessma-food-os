@@ -1,70 +1,93 @@
-import { Card } from "@/components/ui/Card";
 import { cx } from "@/components/ui/cx";
-import { Icon } from "@/components/ui/Icon";
-import { arrivalTime, slotTime } from "@/lib/collection-text";
+import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import type { Expected, OrderStatus, OrderStep } from "@/lib/storefront-types";
 
-type Step = { status: OrderStatus; label: string };
-const COOKING: Step[] = [
-  { status: "placed", label: "Order placed" },
-  { status: "accepted", label: "Order accepted" },
-  { status: "preparing", label: "Being prepared" },
+type Step = { status: OrderStatus; label: string; short: string };
+const PLACED: Step = { status: "placed", label: "Order placed", short: "Placed" };
+const ACCEPTED: Step = { status: "accepted", label: "Order accepted", short: "Accepted" };
+const COOKING: Step = { status: "preparing", label: "Being prepared", short: "Cooking" };
+const COLLECTION: Step[] = [PLACED, ACCEPTED, COOKING, { status: "ready", label: "Ready to collect", short: "Ready" }];
+const COLLECTED: Step = { status: "completed", label: "Collected", short: "Collected" };
+const DELIVERY: Step[] = [
+  PLACED,
+  ACCEPTED,
+  COOKING,
+  { status: "ready", label: "Ready for the driver", short: "Ready" },
+  { status: "out_for_delivery", label: "On its way", short: "On its way" },
+  { status: "completed", label: "Delivered", short: "Delivered" },
 ];
-const COLLECTION: Step[] = [...COOKING, { status: "ready", label: "Ready to collect" }];
-const COLLECTED: Step = { status: "completed", label: "Collected" };
-const DELIVERY: Step[] = [...COOKING, { status: "ready", label: "Ready for the driver" }, { status: "out_for_delivery", label: "On its way" }, { status: "completed", label: "Delivered" }];
 
 type Props = {
   status: OrderStatus;
   isDelivery: boolean;
   /** When each step was reached. */
-  steps?: OrderStep[];
-  expected?: Expected | null;
+  steps: OrderStep[];
   timeZone: string;
 };
 
-/** How far the order has got, since when, and when it should be there. Not shown while waiting for payment or once cancelled: there is no progress to show. */
-export function OrderProgress({ status, isDelivery, steps: reached = [], expected, timeZone }: Props) {
-  // "Collected" only shows once it is: until then "Ready to collect" is what they wait for.
-  const steps = isDelivery ? DELIVERY : status === "completed" ? [...COLLECTION, COLLECTED] : COLLECTION;
-  const current = steps.findIndex((s) => s.status === status);
-  if (current === -1) return null;
-  const done = current === steps.length - 1;
+/** Where the order is: its steps, and which one it is at. -1 while waiting for payment or once cancelled. */
+function way(status: OrderStatus, isDelivery: boolean) {
+  // "Collected" only counts once it is: until then "Ready to collect" is what they wait for.
+  const all = isDelivery ? DELIVERY : status === "completed" ? [...COLLECTION, COLLECTED] : COLLECTION;
+  return { all, current: all.findIndex((s) => s.status === status) };
+}
+
+/** What a hungry customer wants to know first (ADR 0034). Once that time has passed the page says it is late instead. */
+export function ExpectedTime({ expected, isDelivery, steps, timeZone }: Pick<Props, "isDelivery" | "steps" | "timeZone"> & { expected: Expected }) {
+  // For another day than its last step: say which, or "around 18:30" sounds like today.
+  const last = steps.at(-1)?.at;
+  const day = slotDay(expected.from, timeZone);
+  const weekday = last && slotDay(last, timeZone) !== day ? ` ${day.split(" ")[0]}` : "";
   return (
-    <Card>
-      <ol aria-label="Order progress" className="flex flex-col gap-2">
-        {steps.map(({ status: step, label }, i) => {
-          const now = i === current && !done;
-          const at = i <= current && reached.find((r) => r.status === step)?.at;
-          const around = i === steps.length - 1 && i > current && expected && !expected.late && expected;
-          return (
-            <li
-              key={step}
-              aria-current={i === current ? "step" : undefined}
-              className={cx("flex items-center gap-4", now ? "-mx-2 rounded-md border border-primary-600 bg-primary-50 p-2" : "py-1")}
-            >
-              <span
-                className={cx(
-                  "inline-flex size-8 shrink-0 items-center justify-center rounded-full",
-                  i > current ? "border-2 border-border-strong" : done ? "bg-success-700 text-surface" : "bg-primary-600 text-on-primary",
-                )}
-              >
-                {i <= current && <Icon name={now && step === "preparing" ? "pot" : "check"} />}
-              </span>
-              <span className={cx(i > current ? "text-ink-muted" : "text-ink", i === current && "font-semibold")}>
-                {label}
-                {i < current && <span className="sr-only"> (done)</span>}
-              </span>
-              {at && (
-                <time dateTime={at} className={cx("ml-auto text-sm tabular-nums", now ? "font-semibold text-ink" : "text-ink-muted")}>
-                  {slotTime(at, timeZone)}
-                </time>
-              )}
-              {around && <span className="ml-auto text-right text-sm font-semibold whitespace-nowrap text-ink tabular-nums">around {arrivalTime(around, timeZone)}</span>}
-            </li>
-          );
-        })}
-      </ol>
-    </Card>
+    <p className="flex flex-col">
+      <span className="font-semibold text-ink-muted">
+        {isDelivery ? "With you" : "Ready"}
+        {weekday} around{" "}
+      </span>
+      <span className={cx("font-heading leading-tight font-bold text-ink", isDelivery ? "text-4xl" : "text-5xl")}>{arrivalTime(expected, timeZone)}</span>
+    </p>
+  );
+}
+
+/** How far the order has got, as a bar. Screen readers get the steps as a list, with their times. */
+export function ProgressBar({ status, isDelivery, steps, timeZone }: Props) {
+  const { all, current } = way(status, isDelivery);
+  if (current === -1) return null;
+  return (
+    <ol aria-label="Order progress" className="flex gap-1.5">
+      {all.map(({ status: step, label }, i) => {
+        const at = i <= current && steps.find((s) => s.status === step)?.at;
+        return (
+          <li
+            key={step}
+            aria-current={i === current ? "step" : undefined}
+            className={cx("h-2 flex-1 rounded-full", i > current ? "bg-border" : "bg-primary-600 group-data-ready/order:bg-success-700")}
+          >
+            <span className="sr-only">
+              {label}
+              {i < current && " (done)"}
+              {at && ` ${slotTime(at, timeZone)}`}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** "Placed 18:02 · Accepted 18:04": the steps before this one. The bar's list has them for screen readers. */
+export function EarlierSteps({ status, isDelivery, steps, timeZone }: Props) {
+  const { all, current } = way(status, isDelivery);
+  const earlier = all.slice(0, Math.max(current, 0)).flatMap(({ status: step, short }) => {
+    const at = steps.find((s) => s.status === step)?.at;
+    return at ? [`${short} ${slotTime(at, timeZone)}`] : [];
+  });
+  if (earlier.length === 0) return null;
+  return (
+    <p aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-4 text-sm text-ink-muted tabular-nums">
+      {earlier.map((text) => (
+        <span key={text}>{text}</span>
+      ))}
+    </p>
   );
 }
