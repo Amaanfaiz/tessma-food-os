@@ -36,6 +36,8 @@ export type KitchenOrder = OrderOrigin & {
   status: OrderStatus;
   /** When it must be ready. */
   collectionAt: string;
+  /** What the customer was told first. */
+  promisedAt: string;
   isDelivery: boolean;
   /** What the customer is allergic to. Must be confirmed when accepting (ADR 0021). */
   allergies: string | null;
@@ -55,10 +57,12 @@ export type Undo =
   | { step: "send_out" }
   | { step: "complete" }
   | { step: "prep"; from: "preparing" | "ready"; lines: { id: string; to: "waiting" | "preparing" }[] };
+/** How long a new order takes now, in all. `extra`: what staff added for a while. */
+export type KitchenWait = { minutes: number; openOrders: number; extra: { minutes: number; until: string } | null };
 export type KitchenBoard = {
   now: string;
   /** `autoAccept`: new orders are accepted without a tap, except with an allergy. */
-  location: { id: string; name: string; timeZone: string; autoAccept: boolean; ordersOff: OrdersOff | null };
+  location: { id: string; name: string; timeZone: string; autoAccept: boolean; ordersOff: OrdersOff | null; wait: KitchenWait };
   stations: { id: string; name: string }[];
   orders: KitchenOrder[];
   /** Cancelled a moment ago while someone may be cooking it. */

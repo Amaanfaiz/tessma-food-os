@@ -93,6 +93,14 @@ export function CollectionSettingsForm({ locationId, settings }: { locationId: s
         defaultValue={v?.maxOrders ?? settings.maxOrders ?? ""}
         error={e.maxOrders}
       />
+      <fieldset className="flex flex-col gap-3">
+        <legend className="font-semibold text-ink">More time when it’s busy</legend>
+        <p className="text-sm text-ink-muted">For example: every 3 open orders add 5 minutes. With 9 open orders a new one takes 15 minutes longer. Leave both empty to always use the preparation time.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label="Every so many open orders" name="busyOrders" inputMode="numeric" defaultValue={v?.busyOrders ?? settings.busy?.orders ?? ""} error={e.busyOrders} />
+          <TextField label="Add minutes" name="busyMinutes" inputMode="numeric" defaultValue={v?.busyMinutes ?? settings.busy?.minutes ?? ""} error={e.busyMinutes} />
+        </div>
+      </fieldset>
       <div>
         <Button type="submit" loading={pending} loadingLabel="Saving…">
           Save opening hours

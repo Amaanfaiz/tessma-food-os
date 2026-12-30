@@ -4,19 +4,21 @@ import type { AuthContext } from '../auth/auth.types.js';
 import { CurrentAuth, Public, Roles, TenantId } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { slug } from '../storefront/storefront.schemas.js';
-import type { CollectionDay } from './collection-slots.js';
 import {
   calendarDate,
   collectionSettingsSchema,
+  extraTimeSchema,
   onlineOrdersSchema,
   specialDaySchema,
   type CollectionSettings,
+  type ExtraTime,
   type OnlineOrders,
   type SpecialDay,
   type SpecialDayInput,
 } from './collection.schemas.js';
-import { CollectionService } from './collection.service.js';
+import { CollectionService, type CollectionSlots } from './collection.service.js';
 import type { OrdersOff } from './orders-off.js';
+import type { KitchenWait } from './waiting.js';
 
 @ApiTags('collection')
 @Controller()
@@ -66,6 +68,18 @@ export class CollectionController {
     return { data: await this.collection.setOnlineOrders(auth, locationId, body) };
   }
 
+  /** New orders take longer for the next hour. For the kitchen's own staff too (ADR 0036). */
+  @ApiBearerAuth()
+  @Roles('admin', 'kitchen')
+  @Put('locations/:locationId/extra-time')
+  async setExtraTime(
+    @CurrentAuth() auth: AuthContext,
+    @Param('locationId', { schema: uuid }) locationId: string,
+    @Body({ schema: extraTimeSchema }) body: ExtraTime,
+  ): Promise<{ data: { wait: KitchenWait } }> {
+    return { data: await this.collection.setExtraTime(auth, locationId, body) };
+  }
+
   /** Today and later, soonest first. */
   @ApiBearerAuth()
   @Get('locations/:locationId/special-days')
@@ -106,7 +120,7 @@ export class CollectionController {
   async listSlots(
     @Param('tenantSlug', { schema: slug }) tenantSlug: string,
     @Param('locationSlug', { schema: slug }) locationSlug: string,
-  ): Promise<{ data: { timeZone: string; ordersOff: OrdersOff | null; days: CollectionDay[] } }> {
+  ): Promise<{ data: CollectionSlots }> {
     return { data: await this.collection.listSlots(tenantSlug, locationSlug) };
   }
 }

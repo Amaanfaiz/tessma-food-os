@@ -72,7 +72,7 @@ describe('loyalty (e2e)', () => {
     kitchen = await signIn(app, await createStaff(prisma, tenantId, 'kitchen'));
     adminB = await signIn(app, await createStaff(prisma, b.tenant.id, 'admin'));
     const hours = [{ weekday: 2, opens: '11:00', closes: '14:00' }];
-    await call('put', `/v1/locations/${a.location.id}/collection-settings`, admin, { leadMinutes: 20, slotMinutes: 30, daysAhead: 1, maxOrders: null, hours }).expect(200);
+    await call('put', `/v1/locations/${a.location.id}/collection-settings`, admin, { leadMinutes: 20, slotMinutes: 30, daysAhead: 1, maxOrders: null, busy: null, hours }).expect(200);
     const brandId = a.brands[0].id;
     const rate = await prisma.taxRate.create({ data: { tenantId, name: 'Standard', rateBps: 2000 } });
     const category = await prisma.category.create({ data: { tenantId, brandId, name: 'Rice' } });

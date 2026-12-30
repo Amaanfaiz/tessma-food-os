@@ -1,4 +1,5 @@
 import type { OrdersOff } from '../collection/orders-off.js';
+import type { KitchenWait } from '../collection/waiting.js';
 import { z } from 'zod';
 import { CancelReason, type DeliveryProblem, type OrderChannel, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
@@ -46,6 +47,9 @@ export const undoSchema = z.discriminatedUnion('step', [
 /** `allergiesRead`: someone in the kitchen has read what the customer is allergic to (ADR 0021). Nothing sent = no. */
 export const acceptSchema = z.strictObject({ allergiesRead: z.boolean().default(false) }).default({ allergiesRead: false });
 export type Accept = z.infer<typeof acceptSchema>;
+/** Another time for one order: so many minutes after what the customer was told first, so sending it twice changes nothing. 0 = back to that (ADR 0036). */
+export const delaySchema = z.strictObject({ minutes: z.int().min(0).max(240) });
+export type Delay = z.infer<typeof delaySchema>;
 /** Who accepts new orders: `on` = the system, off = staff, one by one (ADR 0032). */
 export const autoAcceptSchema = z.strictObject({ on: z.boolean() });
 export type AutoAccept = z.infer<typeof autoAcceptSchema>;
@@ -105,6 +109,8 @@ export interface KitchenOrder extends OrderOrigin {
   status: OrderStatus;
   /** When it must be ready. */
   collectionAt: string;
+  /** What the customer was told first. */
+  promisedAt: string;
   isDelivery: boolean;
   allergies: string | null;
   /** To pack with it (ADR 0031). */
@@ -121,7 +127,7 @@ export interface KitchenOrder extends OrderOrigin {
 export interface KitchenBoard {
   /** The server's time, so a kitchen tablet with a wrong clock still shows the right orders as late. */
   now: string;
-  location: { id: string; name: string; timeZone: string; autoAccept: boolean; ordersOff: OrdersOff | null };
+  location: { id: string; name: string; timeZone: string; autoAccept: boolean; ordersOff: OrdersOff | null; wait: KitchenWait };
   stations: { id: string; name: string }[];
   orders: KitchenOrder[];
   /** Cancelled a moment ago while someone may be cooking it: it must not just vanish from the screen. */

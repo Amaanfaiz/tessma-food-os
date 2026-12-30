@@ -44,6 +44,8 @@ export type CollectionSettings = {
   daysAhead: number;
   /** Most orders for one collection time; null = no limit. */
   maxOrders: number | null;
+  /** Every so many open orders add so many minutes; null = they don't. */
+  busy: { orders: number; minutes: number } | null;
   hours: { weekday: number; opens: string; closes: string }[];
 };
 /** Different hours on one date. `hours: null` = closed all day. */

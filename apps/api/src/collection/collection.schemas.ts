@@ -18,6 +18,8 @@ export const collectionSettingsSchema = z.object({
   daysAhead: whole(0, 14),
   /** Most orders for one collection time; null = no limit. Required, so leaving it out can't remove a limit by accident. */
   maxOrders: whole(1, 500).nullable(),
+  /** Every so many open orders add so many minutes (ADR 0036); null = they don't. Required for the same reason. */
+  busy: z.object({ orders: whole(1, 50), minutes: whole(1, 60) }).nullable(),
   hours: z
     .array(
       z
@@ -47,3 +49,7 @@ export const onlineOrdersSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal(false), minutes: whole(5, 24 * 60).nullable() }),
 ]);
 export type OnlineOrders = z.infer<typeof onlineOrdersSchema>;
+
+/** Minutes that new orders take longer for the next hour (ADR 0036). 0 = none. */
+export const extraTimeSchema = z.strictObject({ minutes: whole(0, 60) });
+export type ExtraTime = z.infer<typeof extraTimeSchema>;

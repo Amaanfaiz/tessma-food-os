@@ -395,7 +395,7 @@ describe('stations, order management and kitchen display (e2e)', () => {
       const lineIds = [order.line('burger')];
       const first = await view(order.id);
       expect(names(first)).toEqual(['placed']);
-      expect(first.expected).toEqual({ from: first.collectionAt, until: first.collectionAt, late: false });
+      expect(first.expected).toEqual({ from: first.collectionAt, until: first.collectionAt, late: false, was: null });
       await as(kitchen).post(order.path('accept')).expect(200);
       await as(kitchen).post(order.path('prep'), { lineIds, to: 'preparing' }).expect(200);
       const cooking = await view(order.id);
@@ -417,12 +417,94 @@ describe('stations, order management and kitchen display (e2e)', () => {
       const order = await placeOrder(['burger']);
       const { collectionAt } = await view(order.id);
       const clock = vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(Date.parse(collectionAt) + 1));
-      expect((await view(order.id)).expected.late).toBe(true);
+      const was = { from: collectionAt, until: collectionAt };
+      const later = new Date(Date.parse(collectionAt) + 10 * 60_000).toISOString();
+      expect((await view(order.id)).expected).toEqual({ from: later, until: later, late: false, was });
+      clock.mockReturnValue(new Date(Date.parse(collectionAt) + 30 * 60_000 + 1));
+      expect((await view(order.id)).expected).toMatchObject({ late: true, was });
       clock.mockReturnValue(new Date('2026-12-15T12:00:00Z'));
       await as(admin).post(order.path('cancel'), { reason: 'sold_out' }).expect(200);
       const cancelled = await view(order.id);
       expect(names(cancelled)).toEqual(['placed', 'cancelled']);
       expect(cancelled.expected).toBeNull();
+    });
+  });
+
+  describe('how long it takes', () => {
+    const wait = async () => (await board()).location.wait;
+    const slots = async () => (await request(app.getHttpServer()).get(`/v1/storefront/${a.tenant.slug}/locations/main/collection-slots`).expect(200)).body.data;
+    const rule = (busyOrders: number | null, minutes: number | null) => prisma.location.update({ where: { id: a.location.id }, data: { busyOrders, busyMinutes: minutes } });
+    const extra = (minutes: number, token: string | null = kitchen) => as(token).put(at(a, 'extra-time'), { minutes });
+    const page = async (id: string) => (await request(app.getHttpServer()).get(`/v1/storefront/${a.tenant.slug}/orders/${id}`).expect(200)).body.data;
+    const first = '2026-12-15T12:30:00.000Z';
+    afterEach(async () => {
+      vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date('2026-12-15T12:00:00Z'));
+      await rule(null, null);
+      await extra(0).expect(200);
+    });
+
+    it('follows the open orders: later times to choose, and a customer who was already paying keeps theirs', async () => {
+      const { openOrders } = await wait();
+      await rule(openOrders + 1, 20); // the next order is the one that makes it busy
+      expect(await slots()).toMatchObject({ busyMinutes: null, days: [{ slots: expect.arrayContaining([first]) }] });
+      const order = await placeOrder(['burger']);
+      expect(await wait()).toEqual({ minutes: 40, openOrders: openOrders + 1, extra: null });
+      const busy = await slots();
+      expect(busy.busyMinutes).toBe(40);
+      expect(busy.days[0].slots[0]).toBe('2026-12-15T12:45:00.000Z');
+      const paying = await placeOrder(['burger'], first); // they saw 12:30 a moment ago
+      for (const o of [order, paying]) await as(admin).post(o.path('cancel'), { reason: 'other' }).expect(200);
+      expect(await wait()).toMatchObject({ minutes: 20, openOrders });
+    });
+
+    it('staff add time to all new orders; it ends by itself after an hour, and is in the log once', async () => {
+      const until = '2026-12-15T13:00:00.000Z';
+      expect((await extra(30).expect(200)).body.data.wait).toMatchObject({ minutes: 50, extra: { minutes: 30, until } });
+      await extra(30).expect(200);
+      expect(await prisma.auditEvent.count({ where: { tenantId: a.tenant.id, action: 'location.extra_time_set', changes: { equals: { minutes: 30 } } } })).toBe(1);
+      expect((await slots()).days[0].slots[0]).toBe('2026-12-15T13:00:00.000Z');
+      await expect(placeOrder(['burger'], first)).rejects.toThrow('slot_unavailable');
+      expect((await slots()).busyMinutes).toBe(50);
+      vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date('2026-12-15T22:30:00Z')); // closed, though the extra time still counts
+      await extra(30).expect(200);
+      expect((await slots()).busyMinutes).toBeNull();
+      vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(until));
+      await extra(30).expect(200);
+      vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date('2026-12-15T14:00:00Z'));
+      expect(await wait()).toMatchObject({ minutes: 20, extra: null });
+    });
+
+    it('staff give one order another time: the customer sees it and what was said first; the first time can come back', async () => {
+      const order = await placeOrder(['burger']);
+      const was = '2026-12-15T13:00:00.000Z';
+      const now = '2026-12-15T13:20:00.000Z';
+      const delay = (minutes: number) => as(kitchen).put(order.path('delay'), { minutes });
+      expect((await delay(20).expect(200)).body.data).toMatchObject({ collectionAt: now, promisedAt: was });
+      expect((await delay(20).expect(200)).body.data).toMatchObject({ collectionAt: now }); // a double tap adds nothing
+      expect((await page(order.id)).expected).toEqual({ from: now, until: now, late: false, was: { from: was, until: was } });
+      expect(await prisma.auditEvent.count({ where: { entityId: order.id, action: 'order.time_changed' } })).toBe(1);
+      expect((await delay(0).expect(200)).body.data).toMatchObject({ collectionAt: was, promisedAt: was });
+      expect((await page(order.id)).expected).toMatchObject({ from: was, was: null });
+
+      vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date('2026-12-15T13:15:00Z'));
+      await delay(10).expect(409); // 13:10 has passed
+      await delay(30).expect(200);
+      await as(kitchen).post(order.path('accept')).expect(200);
+      await as(kitchen).post(order.path('prep'), { lineIds: [order.line('burger')], to: 'ready' }).expect(200);
+      await delay(40).expect(409); // cooked
+    });
+
+    it('is for admins and the kitchen’s own staff', async () => {
+      const order = await placeOrder(['burger']);
+      const driver = await signIn(app, await createStaff(prisma, a.tenant.id, 'driver'));
+      const elsewhere = await signIn(app, await createStaff(prisma, a.tenant.id, 'kitchen', []));
+      for (const [token, status] of [[null, 401], [driver, 403], [elsewhere, 404], [adminB, 404]] as const) {
+        await extra(10, token).expect(status);
+        await as(token).put(order.path('delay'), { minutes: 10 }).expect(status);
+      }
+      for (const minutes of [-1, 61, 1.5, null]) await as(kitchen).put(at(a, 'extra-time'), { minutes }).expect(400);
+      for (const minutes of [-1, 241, 1.5, null]) await as(kitchen).put(order.path('delay'), { minutes }).expect(400);
+      await as(admin).put(order.path('delay'), { minutes: 10 }).expect(200);
     });
   });
 

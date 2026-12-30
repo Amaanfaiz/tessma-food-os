@@ -691,6 +691,17 @@ test("the kitchen cancels an order and the customer gets the money back", async 
     await expect(customer.getByRole("heading", { name: "Order accepted" })).toBeVisible();
   });
 
+  await test.step("staff give it a later time, and the customer sees it with the first one", async () => {
+    await more(staff, reference);
+    await staff.getByRole("button", { name: "Change the time" }).click();
+    const choice = staff.getByRole("button", { name: /^Ready at/ }).first();
+    const time = (await choice.textContent())?.replace("Ready at ", "") ?? "";
+    await choice.click();
+    await expect(ticket()).toContainText(time);
+    await expect(text(customer, /The kitchen is busy.* We first said/)).toBeVisible();
+    await expect(text(customer, `Collect at ${time}`)).toBeVisible(); // the card below says the same
+  });
+
   await test.step("staff cancel it, after being asked for a reason", async () => {
     await more(staff, reference);
     await staff.getByRole("link", { name: "Cancel the order…" }).click();

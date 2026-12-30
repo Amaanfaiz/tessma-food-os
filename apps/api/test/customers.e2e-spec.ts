@@ -59,7 +59,7 @@ describe('customer accounts (e2e)', () => {
     await http()
       .put(`/v1/locations/${a.location.id}/collection-settings`)
       .set('Authorization', bearer(staff))
-      .send({ leadMinutes: 20, slotMinutes: 30, daysAhead: 1, maxOrders: null, hours: [{ weekday: 2, opens: '11:00', closes: '14:00' }] })
+      .send({ leadMinutes: 20, slotMinutes: 30, daysAhead: 1, maxOrders: null, busy: null, hours: [{ weekday: 2, opens: '11:00', closes: '14:00' }] })
       .expect(200);
     const brandId = a.brands[0].id;
     const rate = await prisma.taxRate.create({ data: { tenantId, name: 'Standard', rateBps: 2000 } });

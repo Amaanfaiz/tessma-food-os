@@ -6,6 +6,7 @@ const everyDay = (opensMinute: number, closesMinute: number) =>
 const rules: CollectionRules = {
   timeZone: 'Europe/London',
   leadMinutes: 20,
+  busyMinutes: 0,
   slotMinutes: 15,
   daysAhead: 0,
   maxOrders: null,

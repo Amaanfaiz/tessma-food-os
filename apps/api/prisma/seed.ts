@@ -113,6 +113,8 @@ async function main() {
         addressLine1: '1 Example Street', // synthetic address
         city: 'Altrincham',
         postcode: 'WA14 0ZZ',
+        busyOrders: 3, // an example, until the kitchen knows its own numbers
+        busyMinutes: 5,
       },
     });
     // Opening hours only if none are set, so changes made in the admin screens survive a re-seed.

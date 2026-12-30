@@ -6,8 +6,9 @@ import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { collectionDays, isOfferedSlot, localTime, withoutFullSlots, type CollectionDay, type CollectionRules } from './collection-slots.js';
-import { toMinute, toTime, type CollectionSettings, type OnlineOrders, type SpecialDay, type SpecialDayInput } from './collection.schemas.js';
+import { toMinute, toTime, type CollectionSettings, type ExtraTime, type OnlineOrders, type SpecialDay, type SpecialDayInput } from './collection.schemas.js';
 import { ordersOffNow, ordersOffSelect, type OrdersOff } from './orders-off.js';
+import { busyMinutes, busyWindow, EXTRA_TIME_LASTS_MINUTES, extraNow, type BusyRule, type KitchenWait } from './waiting.js';
 
 /** How long an unfinished payment keeps its place. After that it no longer counts, so abandoned checkouts can't fill a kitchen. */
 export const PENDING_HOLD_MINUTES = 15;
@@ -24,6 +25,8 @@ const rulesSelect = {
   collectionSlotMinutes: true,
   collectionDaysAhead: true,
   collectionMaxOrders: true,
+  busyOrders: true,
+  busyMinutes: true,
   openingHours: { select: { weekday: true, opensMinute: true, closesMinute: true }, orderBy: { weekday: 'asc' } },
 } as const satisfies Prisma.LocationSelect;
 type RulesRow = Prisma.LocationGetPayload<{ select: typeof rulesSelect }>;
@@ -41,9 +44,13 @@ const rulesWithDays = (now: Date) =>
 type RulesWithDaysRow = Prisma.LocationGetPayload<{ select: ReturnType<typeof rulesWithDays> }>;
 
 const toDate = (date: string) => new Date(`${date}T00:00:00Z`);
-const toRules = (row: RulesWithDaysRow): CollectionRules => ({
+const toBusy = ({ busyOrders, busyMinutes: minutes }: { busyOrders: number | null; busyMinutes: number | null }): BusyRule | null =>
+  busyOrders !== null && minutes !== null ? { orders: busyOrders, minutes } : null;
+/** `added`: minutes on top of the normal preparation time, for an order placed now. */
+const toRules = (row: RulesWithDaysRow, added = 0): CollectionRules => ({
   timeZone: row.timeZone,
   leadMinutes: row.collectionLeadMinutes,
+  busyMinutes: added,
   slotMinutes: row.collectionSlotMinutes,
   daysAhead: row.collectionDaysAhead,
   maxOrders: row.collectionMaxOrders,
@@ -58,6 +65,7 @@ const toSettings = (row: RulesRow): CollectionSettings => ({
   slotMinutes: row.collectionSlotMinutes,
   daysAhead: row.collectionDaysAhead,
   maxOrders: row.collectionMaxOrders,
+  busy: toBusy(row),
   hours: row.openingHours.map((h) => ({ weekday: h.weekday, opens: toTime(h.opensMinute), closes: toTime(h.closesMinute) })),
 });
 
@@ -65,6 +73,14 @@ const slotEnd = (start: Date, rules: CollectionRules) => new Date(start.getTime(
 
 const badDate = (message: string) =>
   new ApiError(HttpStatus.BAD_REQUEST, 'validation_failed', 'Some values are not valid.', [{ path: 'date', message }]);
+
+export interface CollectionSlots {
+  timeZone: string;
+  ordersOff: OrdersOff | null;
+  /** How many minutes a new order takes, only while that is longer than usual (ADR 0036). */
+  busyMinutes: number | null;
+  days: CollectionDay[];
+}
 
 /** Opening hours and collection slots of a kitchen (ADR 0005). */
 @Injectable()
@@ -92,6 +108,8 @@ export class CollectionService {
           collectionSlotMinutes: input.slotMinutes,
           collectionDaysAhead: input.daysAhead,
           collectionMaxOrders: input.maxOrders,
+          busyOrders: input.busy?.orders ?? null,
+          busyMinutes: input.busy?.minutes ?? null,
         },
       });
       if (count === 0) throw ApiError.notFound('Location');
@@ -134,6 +152,44 @@ export class CollectionService {
         );
       }
       return after;
+    });
+  }
+
+  /** How long an order placed now takes: the normal time, what the open orders add, and what staff added (ADR 0036). */
+  async wait(tenantId: string, locationId: string, db: Prisma.TransactionClient = this.prisma): Promise<KitchenWait> {
+    return (await this.waiting(db, tenantId, locationId)).wait;
+  }
+
+  private async waiting(db: Prisma.TransactionClient, tenantId: string, locationId: string) {
+    const now = this.clock.now();
+    const row = await db.location.findFirst({
+      where: { tenantId, id: locationId },
+      select: { collectionLeadMinutes: true, busyOrders: true, busyMinutes: true, extraMinutes: true, extraMinutesUntil: true },
+    });
+    if (!row) throw ApiError.notFound('Location');
+    // Also from the till and the tables: they are cooked in the same kitchen.
+    const openOrders = await db.order.count({
+      where: { tenantId, locationId, status: { in: ['placed', 'accepted', 'preparing'] }, collectionAt: busyWindow(now) },
+    });
+    const rule = toBusy(row);
+    const extra = extraNow(row, now);
+    const added = busyMinutes(rule, openOrders) + (extra?.minutes ?? 0);
+    const wait: KitchenWait = { minutes: row.collectionLeadMinutes + added, openOrders, extra };
+    return { wait, added, step: rule && added > (extra?.minutes ?? 0) ? rule.minutes : 0 };
+  }
+
+  /** Adds time to every new order for the next hour, or takes it off again. A promise that was made stays. */
+  async setExtraTime({ tenantId, userId: actorUserId }: AuthContext, locationId: string, { minutes }: ExtraTime): Promise<{ wait: KitchenWait }> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, tenantId, locationId);
+      const before = await this.wait(tenantId, locationId, tx);
+      const until = minutes > 0 ? new Date(this.clock.now().getTime() + EXTRA_TIME_LASTS_MINUTES * 60_000) : null;
+      await tx.location.updateMany({ where: { tenantId, id: locationId }, data: { extraMinutes: minutes, extraMinutesUntil: until } });
+      const wait = await this.wait(tenantId, locationId, tx);
+      if (JSON.stringify(before.extra) !== JSON.stringify(wait.extra)) {
+        await this.audit.record({ tenantId, actorUserId, action: 'location.extra_time_set', entityType: 'location', entityId: locationId, changes: { minutes } }, tx);
+      }
+      return { wait };
     });
   }
 
@@ -203,19 +259,23 @@ export class CollectionService {
   }
 
   /** What customers can pick right now, without full times. Empty when the kitchen isn't taking orders. */
-  async listSlots(tenantSlug: string, locationSlug: string): Promise<{ timeZone: string; ordersOff: OrdersOff | null; days: CollectionDay[] }> {
+  async listSlots(tenantSlug: string, locationSlug: string): Promise<CollectionSlots> {
     const row = await this.prisma.location.findFirst({
       where: { slug: locationSlug, isActive: true, tenant: { slug: tenantSlug } },
       select: { ...rulesWithDays(this.clock.now()), ...ordersOffSelect },
     });
     if (!row) throw ApiError.notFound('Kitchen');
     const ordersOff = ordersOffNow(row, this.clock.now());
-    if (ordersOff) return { timeZone: row.timeZone, ordersOff, days: [] };
-    const rules = toRules(row);
+    if (ordersOff) return { timeZone: row.timeZone, ordersOff, busyMinutes: null, days: [] };
+    const { wait, added } = await this.waiting(this.prisma, row.tenantId, row.id);
+    const rules = toRules(row, added);
     const days = collectionDays(rules, this.clock.now());
+    // Closed for today: how busy it is now says nothing about the times that are left.
+    const today = localTime(this.clock.now(), row.timeZone).date;
+    const longer = added > 0 && days.at(0)?.date === today ? wait.minutes : null;
     const first = days.at(0)?.slots.at(0);
     const last = days.at(-1)?.slots.at(-1);
-    if (rules.maxOrders === null || !first || !last) return { timeZone: row.timeZone, ordersOff, days };
+    if (rules.maxOrders === null || !first || !last) return { timeZone: row.timeZone, ordersOff, busyMinutes: longer, days };
     const taken = await this.prisma.order.groupBy({
       by: ['collectionAt'],
       where: this.takesPlace(row.tenantId, row.id, new Date(first), slotEnd(new Date(last), rules)),
@@ -224,6 +284,7 @@ export class CollectionService {
     return {
       timeZone: row.timeZone,
       ordersOff,
+      busyMinutes: longer,
       days: withoutFullSlots(days, rules, taken.map((t) => ({ collectionAt: t.collectionAt, orders: t._count }))),
     };
   }
@@ -238,7 +299,9 @@ export class CollectionService {
 
   /** Can this time still be chosen: is it offered, and not full? */
   async isFree(tx: Prisma.TransactionClient, tenantId: string, locationId: string, collectionAt: Date): Promise<boolean> {
-    const rules = toRules(await tx.location.findFirstOrThrow({ where: { tenantId, id: locationId }, select: rulesWithDays(this.clock.now()) }));
+    const { added, step } = await this.waiting(tx, tenantId, locationId);
+    // One step less than what is offered now: an order that came in while this customer was paying must not take their time away.
+    const rules = toRules(await tx.location.findFirstOrThrow({ where: { tenantId, id: locationId }, select: rulesWithDays(this.clock.now()) }), added - step);
     if (!isOfferedSlot(rules, this.clock.now(), collectionAt)) return false;
     if (rules.maxOrders === null) return true;
     const taken = await tx.order.count({ where: this.takesPlace(tenantId, locationId, collectionAt, slotEnd(collectionAt, rules)) });

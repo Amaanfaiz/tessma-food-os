@@ -7,6 +7,7 @@ import { uuid } from '../organisation/organisation.schemas.js';
 import {
   acceptSchema,
   autoAcceptSchema,
+  delaySchema,
   cancelSchema,
   listOrdersSchema,
   paySchema,
@@ -14,6 +15,7 @@ import {
   undoSchema,
   type Accept,
   type AutoAccept,
+  type Delay,
   type Cancel,
   type KitchenBoard,
   type KitchenOrder,
@@ -85,6 +87,17 @@ export class OrdersController {
     @Body({ schema: sendMessageSchema }) body: NewMessage,
   ): Promise<{ data: KitchenOrder }> {
     return { data: await this.orders.messageCustomer(auth, orderId, body) };
+  }
+
+  /** For the kitchen, like messages: a driver can't change what the kitchen promises. */
+  @Roles('admin', 'kitchen')
+  @Put('orders/:orderId/delay')
+  async delay(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: delaySchema }) body: Delay,
+  ): Promise<{ data: KitchenOrder }> {
+    return { data: await this.orders.delay(auth, orderId, body) };
   }
 
   @HttpCode(200)
