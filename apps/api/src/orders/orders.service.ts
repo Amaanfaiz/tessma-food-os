@@ -12,7 +12,7 @@ import { kitchenMessagesSelect, toKitchenMessage } from '../messages/order-messa
 import { PaymentProvider } from '../payments/payment-provider.js';
 import { paymentMethod, tillProvider } from '../payments/till-payment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { lockOrder, setStatus } from './order-status.js';
+import { lockOrder, PROGRESS, setStatus } from './order-status.js';
 import { ORDER_VIEWS, type Accept, type Cancel, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type Pay, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
@@ -75,8 +75,6 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   lines: o.lines.map(toLine),
 });
 
-/** Position in the normal life of an order. A step already passed is not an error (double tap, two screens). */
-const PROGRESS: OrderStatus[] = ['placed', 'accepted', 'preparing', 'ready', 'out_for_delivery', 'completed'];
 const PREP: PrepStatus[] = ['waiting', 'preparing', 'ready'];
 
 /** A handed-over order can come back for this long. Later it is history, not a wrong tap. */

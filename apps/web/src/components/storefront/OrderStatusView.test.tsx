@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { COLLECTED_REFRESH_MS, STATUS_REFRESH_MS } from "@/lib/use-order-status";
@@ -59,7 +59,8 @@ describe("OrderStatusView", () => {
     expect(screen.getByText("You’ll earn 10 points when it arrives.")).toBeTruthy();
     await wait();
     expect(title()).toBe("On its way");
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent).at(-1)).toBe("On its way");
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent).at(-1)).toBe("Delivered");
+    expect(screen.getAllByRole("listitem").find((li) => li.getAttribute("aria-current"))?.textContent).toBe("On its way");
     await wait();
     expect(title()).toBe("Delivered");
     expect(screen.queryByText("Ready to collect")).toBeNull();
@@ -81,6 +82,48 @@ describe("OrderStatusView", () => {
     expect(screen.getByRole("log").textContent).toContain("You · 13:06");
     await wait();
     expect(screen.queryByRole("log")).toBeNull();
+  });
+
+  it("shows the time of each step and what to expect, by the kitchen's clock, without reloading", async () => {
+    const at = (time: string) => `2026-07-15T${time}:00.000Z`; // summer: London is an hour ahead
+    const placed = { status: "placed", at: at("16:58") } as const;
+    const accepted = { status: "accepted", at: at("17:04") } as const;
+    const expected = { from: at("17:30"), until: at("17:30"), late: false };
+    const rows = () => within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem").map((li) => li.textContent);
+    const next = (body: object) => fetchMock.mockResolvedValueOnce(Response.json(body));
+    next({ status: "preparing", steps: [placed, accepted, { status: "preparing", at: at("17:10") }], expected });
+    next({ status: "accepted", steps: [placed, accepted], expected: { ...expected, late: true } }); // undone, and late
+    next({ status: "ready", steps: [placed, accepted, { status: "ready", at: at("17:41") }], expected: null });
+    render(<OrderStatusView locationSlug="town" orderId="order-1" initial="accepted" initialSteps={[placed, accepted]} initialExpected={expected} pointsEarned={0} />);
+    expect(rows()).toEqual(["Order placed (done) 17:58", "Order accepted 18:04", "Being prepared", "Ready to collect"]);
+    expect(screen.getByText("Ready around").parentElement?.textContent).toBe("Ready around 18:30");
+    expect(screen.getByRole("status").textContent).toContain("At 18:04");
+    await wait();
+    expect(rows()[2]).toBe("Being prepared 18:10");
+    expect(screen.getByRole("status").textContent).toContain("Since 18:10");
+    await wait();
+    expect(rows().slice(2)).toEqual(["Being prepared", "Ready to collect"]);
+    expect(screen.queryByText("Ready around")).toBeNull(); // no time that has passed
+    expect(screen.getByRole("status").textContent).toContain("taking longer than planned");
+    await wait();
+    expect(rows().slice(2)).toEqual(["Being prepared (done)", "Ready to collect 18:41"]); // straight to ready
+    expect(screen.getByRole("status").textContent).not.toContain("longer");
+  });
+
+  it("says which day when it isn't today, and gives a delivery its window", () => {
+    const steps = [{ status: "placed", at: "2026-07-15T17:00:00.000Z" }] as const;
+    render(
+      <OrderStatusView
+        locationSlug="town"
+        orderId="order-1"
+        initial="placed"
+        initialSteps={[...steps]}
+        initialExpected={{ from: "2026-07-17T17:30:00.000Z", until: "2026-07-17T17:45:00.000Z", late: false }}
+        isDelivery
+        pointsEarned={0}
+      />,
+    );
+    expect(screen.getByText("With you Friday around").parentElement?.textContent).toBe("With you Friday around 18:30–18:45");
   });
 
   it("asks less often once collected, and notices when the kitchen takes that back", async () => {
@@ -118,19 +161,13 @@ describe("OrderStatusView", () => {
     expect(title()).toBe("Ready to collect");
   });
 
-  it("marks the current step, and moves the code above the steps once ready", async () => {
+  it("marks the current step", async () => {
     fetchMock.mockResolvedValueOnce(answer("ready"));
     show("preparing");
-    const codeIsFirst = () => {
-      const steps = screen.getByRole("list", { name: "Order progress" });
-      return !!(screen.getByText("Code card").compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING);
-    };
     const current = () => screen.getAllByRole("listitem").filter((li) => li.getAttribute("aria-current") === "step");
-    expect(current().map((li) => li.textContent)).toEqual(["Being preparedNow"]);
-    expect(codeIsFirst()).toBe(false);
+    expect(current().map((li) => li.textContent)).toEqual(["Being prepared"]);
     await wait();
     expect(current().map((li) => li.textContent)).toEqual(["Ready to collect"]);
-    expect(codeIsFirst()).toBe(true);
   });
 
   it.each(["pending_payment", "cancelled"] as const)("shows no progress for %s", (status) => {

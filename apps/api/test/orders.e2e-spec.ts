@@ -386,6 +386,46 @@ describe('stations, order management and kitchen display (e2e)', () => {
     });
   });
 
+  describe('the times on the customer’s page', () => {
+    const view = async (id: string) => (await request(app.getHttpServer()).get(`/v1/storefront/${a.tenant.slug}/orders/${id}`).expect(200)).body.data;
+    const names = (order: { steps: { status: string }[] }) => order.steps.map((s) => s.status);
+
+    it('each step has its time; an undone step loses it, and gets a new one when it is done again', async () => {
+      const order = await placeOrder(['burger']);
+      const lineIds = [order.line('burger')];
+      const first = await view(order.id);
+      expect(names(first)).toEqual(['placed']);
+      expect(first.expected).toEqual({ from: first.collectionAt, until: first.collectionAt, late: false });
+      await as(kitchen).post(order.path('accept')).expect(200);
+      await as(kitchen).post(order.path('prep'), { lineIds, to: 'preparing' }).expect(200);
+      const cooking = await view(order.id);
+      expect(names(cooking)).toEqual(['placed', 'accepted', 'preparing']);
+      expect(cooking.steps[0]).toEqual(first.steps[0]);
+      expect(JSON.stringify(cooking.steps)).not.toContain('actor'); // never who did it
+
+      await as(kitchen).post(order.path('undo'), { step: 'prep', from: 'preparing', lines: [{ id: lineIds[0], to: 'waiting' }] }).expect(200);
+      expect((await view(order.id)).steps).toEqual(cooking.steps.slice(0, 2));
+      await as(kitchen).post(order.path('prep'), { lineIds, to: 'ready' }).expect(200);
+      const ready = await view(order.id);
+      expect(names(ready)).toEqual(['placed', 'accepted', 'ready']);
+      expect(ready.expected).toBeNull();
+      await as(kitchen).post(order.path('complete')).expect(200);
+      expect(names(await view(order.id))).toEqual(['placed', 'accepted', 'ready', 'completed']);
+    });
+
+    it('says when it is late by the server’s clock, and when it was cancelled', async () => {
+      const order = await placeOrder(['burger']);
+      const { collectionAt } = await view(order.id);
+      const clock = vi.spyOn(app.get(Clock), 'now').mockReturnValue(new Date(Date.parse(collectionAt) + 1));
+      expect((await view(order.id)).expected.late).toBe(true);
+      clock.mockReturnValue(new Date('2026-12-15T12:00:00Z'));
+      await as(admin).post(order.path('cancel'), { reason: 'sold_out' }).expect(200);
+      const cancelled = await view(order.id);
+      expect(names(cancelled)).toEqual(['placed', 'cancelled']);
+      expect(cancelled.expected).toBeNull();
+    });
+  });
+
   describe('writing to the customer', () => {
     const say = (text = 'About 10 minutes late.', key: string = randomUUID()) => ({ text, key });
     const customer = async (id: string) => (await request(app.getHttpServer()).get(`/v1/storefront/${a.tenant.slug}/orders/${id}`).expect(200)).body.data.kitchenMessages;

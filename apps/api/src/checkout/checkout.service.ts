@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CollectionService } from '../collection/collection.service.js';
 import { orderReference } from '../common/order-reference.js';
+import { Clock } from '../common/clock.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { arrival, arrivalAfter } from '../delivery/delivery-times.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
@@ -10,7 +11,7 @@ import type { KitchenMessageView, MessageView } from '../messages/messages.schem
 import { kitchenMessagesSelect, messagesSelect, openMessages, toKitchenMessage } from '../messages/order-messages.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
-import { autoAccept } from '../orders/order-status.js';
+import { autoAccept, type OrderStep, stepTimes } from '../orders/order-status.js';
 import { ORDER_VIEWS } from '../orders/orders.schemas.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -24,6 +25,10 @@ export interface CustomerOrder {
   /** Short code to say at the counter. */
   reference: string;
   status: OrderStatus;
+  /** When each step was reached, by the server's clock (ADR 0034). Never who did it. */
+  steps: OrderStep[];
+  /** When it should be ready, or arrive: what was promised. null = it is, or it never will be. `late`: that time has passed. */
+  expected: { from: string; until: string; late: boolean } | null;
   /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. */
   cancellation: { reason: CancelReason; refunded: boolean } | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
@@ -66,6 +71,7 @@ const orderSelect = {
   pointsEarned: true,
   totalPence: true,
   vatPence: true,
+  events: { orderBy: { id: 'asc' }, select: { fromStatus: true, toStatus: true, createdAt: true } },
   feedback: { select: { id: true } },
   driverId: true,
   messages: messagesSelect,
@@ -94,6 +100,7 @@ export class CheckoutService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly clock: Clock,
     private readonly baskets: BasketService,
     private readonly collection: CollectionService,
     private readonly payments: PaymentProvider,
@@ -132,10 +139,15 @@ export class CheckoutService {
     const order = await this.prisma.order.findFirst({ where: { id: orderId, channel: 'online', tenant: { slug: tenantSlug } }, select: orderSelect });
     if (!order) throw ApiError.notFound('Order');
     const times = arrival(order);
+    const ready = order.collectionAt.toISOString();
+    const { from, until } = times ?? { from: ready, until: ready };
+    const coming: OrderStatus[] = ['placed', 'accepted', 'preparing', ...(times ? (['ready', 'out_for_delivery'] as const) : [])];
     return {
       id: order.id,
       reference: orderReference(order.id),
       status: order.status,
+      steps: stepTimes(order.events),
+      expected: coming.includes(order.status) ? { from, until, late: this.clock.now() > new Date(until) } : null,
       cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null },
       location: order.location,
       collectionAt: order.collectionAt.toISOString(),

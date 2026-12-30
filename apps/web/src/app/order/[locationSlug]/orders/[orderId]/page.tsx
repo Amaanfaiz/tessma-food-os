@@ -31,6 +31,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
   const order = await getCustomerOrder(orderId);
   if (!order || order.location.slug !== locationSlug) notFound();
   const { location, delivery } = order;
+  const cancelled = order.steps.find((s) => s.status === "cancelled");
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <OrderStatusView
@@ -38,6 +39,8 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         locationSlug={location.slug}
         orderId={order.id}
         initial={order.status}
+        initialSteps={order.steps}
+        initialExpected={order.expected}
         isDelivery={delivery !== null}
         pointsEarned={order.pointsEarned}
         initialMessages={order.driverMessages}
@@ -52,7 +55,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
               {order.cancellation.refunded ? `We’ve refunded ${formatPence(order.totalPence)}.` : `Your refund of ${formatPence(order.totalPence)} is on its way.`}
             </p>
             <p className="text-sm text-ink-muted">
-              Order {order.reference} at {location.name}.
+              Order {order.reference} at {location.name}{cancelled && `, cancelled at ${slotTime(cancelled.at, location.timeZone)}`}.
               {(order.discount || order.rewardsPence > 0) && " Points or a code you used can be used again."}
             </p>
           </Card>

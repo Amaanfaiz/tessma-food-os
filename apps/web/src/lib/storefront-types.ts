@@ -89,6 +89,11 @@ export type OrderDiscount = { code: string; amountPence: number };
 
 export type CollectionSlots = { timeZone: string; days: { date: string; slots: string[] }[] };
 export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "completed" | "cancelled";
+
+/** When the order reached a step of its way, by the server's clock. */
+export type OrderStep = { status: OrderStatus; at: string };
+/** When it should be ready, or arrive. `late` = that time has passed. */
+export type Expected = { from: string; until: string; late: boolean };
 export type CancelReason = "sold_out" | "too_busy" | "kitchen_closed" | "customer_asked" | "other";
 /** The kitchen cancelled a paid order. `refunded: false` = the money is still on its way. */
 export type Cancellation = { reason: CancelReason; refunded: boolean };
@@ -112,6 +117,8 @@ export type CustomerOrder = {
   vatPence: number;
   /** Already rated. */
   feedbackSent: boolean;
+  steps: OrderStep[];
+  expected: Expected | null;
   /** null = no driver to write to. */
   driverMessages: Message[] | null;
   /** From the kitchen. Empty once the order is finished. */

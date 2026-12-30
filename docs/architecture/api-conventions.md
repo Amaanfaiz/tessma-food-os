@@ -172,6 +172,8 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   `POST /v1/orders/:orderId/accept`, `.../prep` with `{ lineIds, to: "preparing" | "ready" }`,
   `.../send-out` (deliveries only, before `complete`), `.../complete`. They answer 200 with the order, also when the step was already done; a step that
   isn't allowed yet is a 409 `conflict`.
+- A customer's order has `steps` (`{ status, at }`, without undone ones) and `expected` (`{ from, until, late }`, or null when there is nothing
+  to wait for) ([ADR 0034](../decisions/0034-order-step-times.md)).
 - The kitchen writes to the customer of an online order ([ADR 0033](../decisions/0033-kitchen-order-menu.md)):
   `POST /v1/orders/:orderId/kitchen-messages` with `{ text, key }`, admins and that kitchen's staff → the order with its `messages`. The
   customer's order has them as `kitchenMessages` until it is finished.

@@ -141,6 +141,9 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await ticket().getByRole("button", { name: /^Collected/ }).click();
     await expect(ticket()).toHaveCount(0);
     await expect(customer.getByRole("heading", { name: "Collected" })).toBeVisible();
+    // Every step has its time, on the kitchen's clock.
+    for (const step of ["Order placed", "Order accepted", "Being prepared", "Ready to collect", "Collected"])
+      await expect(customer.getByRole("list", { name: "Order progress" }).getByRole("listitem").filter({ hasText: step })).toContainText(/\d\d:\d\d$/);
 
     await staff.getByRole("link", { name: "Orders", exact: true }).click();
     await staff.getByRole("link", { name: "Finished and cancelled" }).click();

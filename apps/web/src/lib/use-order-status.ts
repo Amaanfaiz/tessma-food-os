@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KitchenMessage, Message } from "./messages";
-import type { OrderStatus } from "./storefront-types";
+import type { Expected, OrderStatus, OrderStep } from "./storefront-types";
 
 /** Slower than the kitchen's one second: many customers may wait at once, and minutes matter here, not seconds. */
 export const STATUS_REFRESH_MS = 5000;
@@ -10,12 +10,15 @@ export const STATUS_REFRESH_MS = 5000;
 /** The kitchen can still take back a wrong "Collected", so the page keeps looking, but less often. */
 export const COLLECTED_REFRESH_MS = 30_000;
 
+/** Where the order is, since when, and what is expected. They change together. */
+export type OrderTimes = { status: OrderStatus; steps: OrderStep[]; expected: Expected | null };
+
 /**
  * Keeps one order's status, and the messages with its driver, up to date. It slows down once the order is collected, stops if it
  * is cancelled, and rests while the page is out of sight (a phone in a pocket), asking again as soon as the customer looks.
  */
-export function useOrderStatus(locationSlug: string, orderId: string, initial: OrderStatus, initialMessages: Message[] | null = null, initialKitchenMessages: KitchenMessage[] = []) {
-  const [status, setStatus] = useState(initial);
+export function useOrderStatus(locationSlug: string, orderId: string, initial: OrderTimes, initialMessages: Message[] | null = null, initialKitchenMessages: KitchenMessage[] = []) {
+  const [{ status, steps, expected }, setTimes] = useState(initial);
   const [messages, setMessages] = useState(initialMessages);
   const [kitchenMessages, setKitchenMessages] = useState(initialKitchenMessages);
   const sent = useRef(0); // a refresh that began before a message was sent must not hide it
@@ -37,9 +40,9 @@ export function useOrderStatus(locationSlug: string, orderId: string, initial: O
         const path = `/order/${encodeURIComponent(locationSlug)}/orders/${encodeURIComponent(orderId)}/status`;
         const res = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!res.ok) throw new Error(String(res.status));
-        const next = (await res.json()) as { status: OrderStatus; driverMessages?: Message[] | null; kitchenMessages?: KitchenMessage[] };
+        const next = (await res.json()) as OrderTimes & { driverMessages?: Message[] | null; kitchenMessages?: KitchenMessage[] };
         if (stopped) return;
-        setStatus(next.status);
+        setTimes({ status: next.status, steps: next.steps ?? [], expected: next.expected ?? null });
         setKitchenMessages(next.kitchenMessages ?? []);
         if (before === sent.current) setMessages(next.driverMessages ?? null);
         setOffline(false);
@@ -64,5 +67,5 @@ export function useOrderStatus(locationSlug: string, orderId: string, initial: O
     setMessages(next);
   }, []);
 
-  return { status, messages, kitchenMessages, showMessages, offline, finished: finished || status === "completed" };
+  return { status, steps, expected, messages, kitchenMessages, showMessages, offline, finished: finished || status === "completed" };
 }
