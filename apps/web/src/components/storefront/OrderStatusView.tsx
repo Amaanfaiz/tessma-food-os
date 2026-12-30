@@ -10,7 +10,7 @@ import { slotTime } from "@/lib/collection-text";
 import { pointsText } from "@/lib/loyalty";
 import { CUSTOMER_REPLIES, type KitchenMessage, type Message, type NewMessage } from "@/lib/messages";
 import { statusText } from "@/lib/order-status-text";
-import type { OrderStatus } from "@/lib/storefront-types";
+import type { Expected, OrderStatus, OrderStep } from "@/lib/storefront-types";
 import { useOrderStatus } from "@/lib/use-order-status";
 import { OrderProgress } from "./OrderProgress";
 
@@ -18,6 +18,11 @@ type Props = {
   locationSlug: string;
   orderId: string;
   initial: OrderStatus;
+  /** When each step was reached. */
+  initialSteps?: OrderStep[];
+  initialExpected?: Expected | null;
+  /** The day the order is for: a time on another day is shown with its date. */
+  orderFor?: string;
   isDelivery?: boolean;
   /** 0 = none. */
   pointsEarned: number;
@@ -37,8 +42,8 @@ type Props = {
  * The top of the order page. It changes by itself, and screen readers announce each change.
  * Once they have to do something (come to the counter, or the door), the code moves above the progress.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = false, pointsEarned, initialMessages = null, initialKitchenMessages, timeZone = "Europe/London", children, feedback }: Props) {
-  const { status, messages, kitchenMessages, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, initial, initialMessages, initialKitchenMessages);
+export function OrderStatusView({ locationSlug, orderId, initial, initialSteps = [], initialExpected = null, orderFor, isDelivery = false, pointsEarned, initialMessages = null, initialKitchenMessages, timeZone = "Europe/London", children, feedback }: Props) {
+  const { status, steps, expected, messages, kitchenMessages, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, { status: initial, steps: initialSteps, expected: initialExpected }, initialMessages, initialKitchenMessages);
   const router = useRouter();
   const justCancelled = status === "cancelled" && initial !== "cancelled";
   // The reason and the refund are in the part of the page the server makes.
@@ -47,7 +52,7 @@ export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = f
   }, [justCancelled, router]);
   const ready = status === (isDelivery ? "out_for_delivery" : "ready");
   const words = statusText(status, isDelivery);
-  const progress = <OrderProgress key="progress" status={status} isDelivery={isDelivery} />;
+  const progress = <OrderProgress key="progress" status={status} isDelivery={isDelivery} steps={steps} expected={expected} orderFor={orderFor} timeZone={timeZone} />;
   const code = <div key="code">{children}</div>;
   const send = async (message: NewMessage) => {
     const result = await sendMessageAction(orderId, message);
@@ -87,6 +92,7 @@ export function OrderStatusView({ locationSlug, orderId, initial, isDelivery = f
           <div className="flex flex-col gap-1">
             <h1 className="text-3xl font-bold text-ink">{words.title}</h1>
             <p className={ready ? "font-semibold text-success-700" : "text-ink"}>{words.text}</p>
+            {expected?.late && <p className="font-semibold text-ink">It’s taking longer than planned. Sorry about that.</p>}
           </div>
         </div>
         {pointsEarned > 0 && status !== "cancelled" && (

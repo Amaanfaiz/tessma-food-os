@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OrderStatus } from "@/lib/storefront-types";
 import { COLLECTED_REFRESH_MS, STATUS_REFRESH_MS } from "@/lib/use-order-status";
@@ -59,7 +59,8 @@ describe("OrderStatusView", () => {
     expect(screen.getByText("You’ll earn 10 points when it arrives.")).toBeTruthy();
     await wait();
     expect(title()).toBe("On its way");
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent).at(-1)).toBe("On its way");
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent).at(-1)).toBe("Delivered");
+    expect(screen.getAllByRole("listitem").find((li) => li.getAttribute("aria-current"))?.textContent).toBe("On its wayNow");
     await wait();
     expect(title()).toBe("Delivered");
     expect(screen.queryByText("Ready to collect")).toBeNull();
@@ -81,6 +82,28 @@ describe("OrderStatusView", () => {
     expect(screen.getByRole("log").textContent).toContain("You · 13:06");
     await wait();
     expect(screen.queryByRole("log")).toBeNull();
+  });
+
+  it("shows the time of each step and what to expect, by the kitchen's clock, without reloading", async () => {
+    const at = (time: string, day = "2026-07-15") => `${day}T${time}:00.000Z`; // summer: London is an hour ahead
+    const placed = { status: "placed", at: at("20:05", "2026-07-14") } as const;
+    const accepted = { status: "accepted", at: at("17:04") } as const;
+    const expected = { from: at("17:30"), until: at("17:30"), late: false };
+    const rows = () => within(screen.getByRole("list", { name: "Order progress" })).getAllByRole("listitem").map((li) => li.textContent);
+    const next = (body: object) => fetchMock.mockResolvedValueOnce(Response.json(body));
+    next({ status: "preparing", steps: [placed, accepted, { status: "preparing", at: at("17:10") }], expected });
+    next({ status: "accepted", steps: [placed, accepted], expected: { ...expected, late: true } }); // undone, and late
+    next({ status: "ready", steps: [placed, accepted, { status: "ready", at: at("17:41") }], expected: null });
+    render(<OrderStatusView locationSlug="town" orderId="order-1" initial="accepted" initialSteps={[placed, accepted]} initialExpected={expected} orderFor={at("17:30")} pointsEarned={0} />);
+    expect(rows()).toEqual(["Order placed (done)14 Jul, 21:05", "Order acceptedNow18:04", "Being prepared", "Ready to collectaround 18:30"]);
+    await wait();
+    expect(rows()[2]).toBe("Being preparedNow18:10");
+    await wait();
+    expect(rows().slice(2)).toEqual(["Being prepared", "Ready to collect"]); // no time that has passed
+    expect(screen.getByRole("status").textContent).toContain("taking longer than planned");
+    await wait();
+    expect(rows().slice(2)).toEqual(["Being prepared (done)", "Ready to collect18:41"]); // straight to ready
+    expect(screen.getByRole("status").textContent).not.toContain("longer");
   });
 
   it("asks less often once collected, and notices when the kitchen takes that back", async () => {

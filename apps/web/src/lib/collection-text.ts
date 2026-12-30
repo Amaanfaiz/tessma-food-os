@@ -6,6 +6,12 @@ const format = (timeZone: string, options: Intl.DateTimeFormatOptions) =>
 export const slotTime = (iso: string, timeZone: string) =>
   format(timeZone, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
+/** "18:02", or "14 Dec, 18:02" when that isn't the day the order is for. */
+export const stepTime = (iso: string, orderFor: string, timeZone: string) => {
+  const day = (at: string) => format(timeZone, { day: "numeric", month: "short" }).format(new Date(at));
+  return day(iso) === day(orderFor) ? slotTime(iso, timeZone) : `${day(iso)}, ${slotTime(iso, timeZone)}`;
+};
+
 /** "13:10–13:25", or "13:10" when it is one moment. */
 export const arrivalTime = ({ from, until }: { from: string; until: string }, timeZone: string) =>
   from === until ? slotTime(from, timeZone) : `${slotTime(from, timeZone)}–${slotTime(until, timeZone)}`;
