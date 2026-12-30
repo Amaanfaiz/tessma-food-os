@@ -1,15 +1,16 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CollectionSlots } from "@/lib/storefront-types";
 import { CheckoutView } from "./CheckoutView";
 
-const { placeOrder, priceBasket, replace } = vi.hoisted(() => ({ placeOrder: vi.fn(), priceBasket: vi.fn(), replace: vi.fn() }));
+const { placeOrder, priceBasket, replace, refresh } = vi.hoisted(() => ({ refresh: vi.fn(), placeOrder: vi.fn(), priceBasket: vi.fn(), replace: vi.fn() }));
 vi.mock("@/app/order/actions", () => ({ placeOrderAction: placeOrder, priceBasketAction: priceBasket }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 
 const PRODUCT = "00000000-0000-7000-8000-000000000001";
 const BASKET = "tessma.basket.v1.demo";
-const SLOTS = { timeZone: "Europe/London", days: [{ date: "2026-12-15", slots: ["2026-12-15T16:00:00.000Z"] }] };
+const SLOTS: CollectionSlots = { timeZone: "Europe/London", ordersOff: null, days: [{ date: "2026-12-15", slots: ["2026-12-15T16:00:00.000Z"] }] };
 const show = (slots = SLOTS, customer: { name: string; phone: string | null } | null = null) =>
   render(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={slots} customer={customer} />);
 const submit = async () => userEvent.click(await screen.findByRole("button", { name: /Place order/ }));
@@ -30,9 +31,21 @@ describe("CheckoutView", () => {
   });
 
   it("says so when the kitchen has no collection times", () => {
-    show({ timeZone: "Europe/London", days: [] });
+    show({ timeZone: "Europe/London", ordersOff: null, days: [] });
     expect(screen.getByText(/isn’t taking orders right now/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Place order/ })).toBeNull();
+  });
+
+  it("says when to try again while the kitchen takes no orders, also when that starts during the checkout", async () => {
+    const off = { ...SLOTS, ordersOff: { until: "2026-12-15T12:20:00.000Z" }, days: [] };
+    placeOrder.mockResolvedValue({ ok: false, code: "orders_off", message: "Off", fieldErrors: {} });
+    const { rerender } = show();
+    await submit();
+    expect(refresh).toHaveBeenCalled();
+    rerender(<CheckoutView locationSlug="demo" locationName="Demo Kitchen" slots={off} customer={null} />);
+    expect(screen.getByText("Please try again after 12:20. Your basket is saved on this device. You haven’t been charged.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Place order/ })).toBeNull();
+    expect(window.localStorage.getItem(BASKET)).toContain("Fries");
   });
 
   it("fills in a signed-in customer's details, and offers a guest to sign in", async () => {

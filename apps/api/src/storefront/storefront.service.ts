@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ordersOffNow, ordersOffSelect, type OrdersOff } from '../collection/orders-off.js';
 import { ApiError } from '../common/api-error.js';
+import { Clock } from '../common/clock.js';
 import type { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -30,6 +32,9 @@ export interface StorefrontLocation {
   postcode: string;
   /** Whether it is worth asking for a postcode (ADR 0018). */
   delivery: 'on' | 'paused' | 'none';
+  /** Takes no new orders for now; its menus can still be read (ADR 0035). */
+  ordersOff: OrdersOff | null;
+  timeZone: string;
   brands: StorefrontBrandSummary[];
 }
 export interface StorefrontOption {
@@ -70,7 +75,10 @@ const order = [{ sortOrder: 'asc' as const }, { name: 'asc' as const }];
 
 @Injectable()
 export class StorefrontService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly clock: Clock,
+  ) {}
 
   /** The business's name and every location currently taking orders, with its brands. */
   async getStorefront(tenantSlug: string): Promise<StorefrontInfo> {
@@ -86,6 +94,8 @@ export class StorefrontService {
         city: true,
         postcode: true,
         deliveryPaused: true,
+        timeZone: true,
+        ...ordersOffSelect,
         _count: { select: { deliveryAreas: true } },
         brands: {
           where: { isActive: true, brand: { isActive: true } },
@@ -94,10 +104,12 @@ export class StorefrontService {
         },
       },
     });
+    const now = this.clock.now();
     return {
       name: tenant.name,
-      locations: locations.map(({ brands, deliveryPaused, _count, ...l }) => ({
+      locations: locations.map(({ brands, deliveryPaused, ordersOff, ordersOffUntil, _count, ...l }) => ({
         ...l,
+        ordersOff: ordersOffNow({ ordersOff, ordersOffUntil }, now),
         delivery: _count.deliveryAreas === 0 ? 'none' : deliveryPaused ? 'paused' : 'on',
         brands: brands.map((b) => b.brand),
       })),

@@ -4,8 +4,8 @@ import { REFRESH_MS } from "@/lib/use-kitchen-board";
 import type { KitchenBoard, KitchenOrder } from "@/lib/order-types";
 import { KitchenDisplay } from "./KitchenDisplay";
 
-const { step, undo, auto, write } = vi.hoisted(() => ({ step: vi.fn(), undo: vi.fn(), auto: vi.fn(), write: vi.fn() }));
-vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto, messageCustomerAction: write }));
+const { step, undo, auto, online, write } = vi.hoisted(() => ({ step: vi.fn(), online: vi.fn(), undo: vi.fn(), auto: vi.fn(), write: vi.fn() }));
+vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto, setOnlineOrdersAction: online, messageCustomerAction: write }));
 
 const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrder => ({
   id: reference,
@@ -27,7 +27,7 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
 });
 const board = (...orders: KitchenOrder[]): KitchenBoard => ({
   now: "2026-12-15T12:00:00.000Z",
-  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London", autoAccept: false },
+  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London", autoAccept: false, ordersOff: null },
   stations: [{ id: "fryer", name: "Fryer" }],
   orders,
   cancelled: [],
@@ -56,6 +56,30 @@ describe("KitchenDisplay", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("switches online orders off for a while, says until when, and on again", async () => {
+    render(<KitchenDisplay initial={board()} station="all" />);
+    const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+    await press("Switch orders off");
+    expect(online).not.toHaveBeenCalled(); // one wrong tap does nothing
+    online.mockResolvedValueOnce({ ok: false, message: "No connection. Nothing was changed. Try again." });
+    await press("For 1 hour");
+    expect(online).toHaveBeenLastCalledWith("loc", { on: false, minutes: 60 });
+    expect(screen.getByRole("alert").textContent).toContain("Nothing was changed");
+    expect(screen.getByText("Online orders: on")).toBeTruthy();
+
+    online.mockResolvedValueOnce({ ok: true, off: { until: "2026-12-15T12:20:00.000Z" } });
+    await press("Switch orders off");
+    await press("For 20 minutes");
+    expect(online).toHaveBeenLastCalledWith("loc", { on: false, minutes: 20 });
+    expect(screen.getByText("Online orders: off")).toBeTruthy();
+    expect(screen.getByText("They start again by themselves at 12:20.")).toBeTruthy();
+
+    online.mockResolvedValueOnce({ ok: true, off: null });
+    await press("Switch orders on");
+    expect(online).toHaveBeenLastCalledWith("loc", { on: true });
+    expect(screen.getByText("Online orders: on")).toBeTruthy();
   });
 
   it("says what to pack, only when the customer asked", () => {

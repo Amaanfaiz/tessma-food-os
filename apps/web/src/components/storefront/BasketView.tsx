@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,7 +27,7 @@ import { usePricedBasket } from "@/lib/use-priced-basket";
  * The basket, priced by the server every time it changes. Lines the server can't sell (sold out,
  * changed options) are shown with the reason and must be removed before checkout.
  */
-export function BasketView({ locationSlug, locationName, delivers = false }: { locationSlug: string; locationName: string; delivers?: boolean }) {
+export function BasketView({ locationSlug, locationName, delivers = false, offNote }: { locationSlug: string; locationName: string; delivers?: boolean; /** Instead of the checkout, while the kitchen takes no orders. */ offNote?: ReactNode }) {
   const [items, updateBasket] = useBasket(locationSlug);
   const [code, setCode] = useDiscountCode(locationSlug);
   const { current, pending, retry } = usePricedBasket(locationSlug, items, code);
@@ -128,7 +129,9 @@ export function BasketView({ locationSlug, locationName, delivers = false }: { l
             Includes VAT of <Price pence={current.basket.vatPence} weight="normal" />. {delivers ? "Collect it, or choose delivery at the checkout." : "Collection only."}
           </p>
           <PointsNote basket={current.basket} />
-          {current.basket.canCheckout ? (
+          {current.basket.canCheckout && offNote ? (
+            <div className="mt-2">{offNote}</div>
+          ) : current.basket.canCheckout ? (
             <Link href={`/order/${locationSlug}/checkout`} className={`mt-2 ${buttonClass({ size: "lg", fullWidth: true })}`}>
               Go to checkout
             </Link>

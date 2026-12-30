@@ -15,6 +15,7 @@ export type ErrorCode =
   | 'already_ordered'
   | 'table_changed'
   | 'slot_unavailable'
+  | 'orders_off'
   | 'delivery_unavailable'
   | 'allergies_unread'
   | 'payment_failed'

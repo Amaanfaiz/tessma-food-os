@@ -113,6 +113,16 @@ describe('till (e2e)', { timeout: 20_000 }, () => {
     }
   });
 
+  it('keeps working while online orders are switched off', async () => {
+    const where = { id: a.location.id };
+    await prisma.location.update({ where, data: { ordersOff: true } });
+    try {
+      expect((await onScreen(await placed(phone()))).status).toBe('placed');
+    } finally {
+      await prisma.location.update({ where, data: { ordersOff: false } });
+    }
+  });
+
   it('is for admins and that kitchen’s staff only', async () => {
     for (const [token, status] of [[null, 401], [driver, 403], [southKitchen, 404], [adminB, 404]] as const) {
       await call('get', `${till()}/menu`, token).expect(status);

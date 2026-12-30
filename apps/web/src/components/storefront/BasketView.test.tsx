@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BasketView } from "./BasketView";
+import { OrdersOffNote } from "./OrdersOffNote";
 
 const { priceBasket } = vi.hoisted(() => ({ priceBasket: vi.fn() }));
 vi.mock("@/app/order/actions", () => ({ priceBasketAction: priceBasket }));
@@ -32,6 +33,19 @@ describe("BasketView", () => {
     const { container } = show();
     expect([...container.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/pictures/food/fries.svg", "/photos/lamb_biryani-1600.webp"]);
     expect(screen.getByRole("heading", { name: "Soup" })).toBeTruthy();
+  });
+
+  it("keeps the basket but offers no checkout while the kitchen takes no orders", async () => {
+    fill(FRIES);
+    priceBasket.mockResolvedValue({
+      ok: true,
+      basket: { lines: [{ lineTotalPence: 300, problem: null }], subtotalPence: 300, discount: null, discountPence: 0, offer: null, points: null, pointsToEarn: 0, totalPence: 300, vatPence: 50, canCheckout: true },
+    });
+    render(<BasketView locationSlug="demo" locationName="Demo Kitchen" offNote={<OrdersOffNote location={{ ordersOff: { until: null }, timeZone: "Europe/London" }} basket />} />);
+    expect(await screen.findByText("Not taking orders right now")).toBeTruthy();
+    expect(screen.getByText("Please try again later. Your basket is saved on this device.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fries" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Go to checkout" })).toBeNull();
   });
 
   it("groups dishes by brand, says which one is sold out, and stops the checkout", async () => {

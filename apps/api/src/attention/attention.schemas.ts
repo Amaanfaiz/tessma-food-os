@@ -15,6 +15,13 @@ export interface AttentionOrder {
   totalPence: number;
   deliveryProblem: DeliveryProblem | null;
 }
+/** A kitchen that takes no online orders: nobody should forget it like that. `until` null = until someone switches them on. */
+export interface AttentionKitchen {
+  id: string;
+  name: string;
+  timeZone: string;
+  until: string | null;
+}
 export interface AttentionRating {
   id: string;
   reference: string;
@@ -37,4 +44,4 @@ interface Group<K extends string, T> {
   count: number;
   items: T[];
 }
-export type AttentionGroup = Group<OrderKind, AttentionOrder> | Group<'low_rating', AttentionRating> | Group<'quote_answered' | 'new_enquiry', AttentionEnquiry>;
+export type AttentionGroup = Group<'orders_off', AttentionKitchen> | Group<OrderKind, AttentionOrder> | Group<'low_rating', AttentionRating> | Group<'quote_answered' | 'new_enquiry', AttentionEnquiry>;

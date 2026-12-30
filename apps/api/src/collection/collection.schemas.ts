@@ -40,3 +40,10 @@ export interface SpecialDay extends SpecialDayInput {
 }
 
 export type CollectionSettings = z.infer<typeof collectionSettingsSchema>;
+
+/** Online orders on, or off for a while (ADR 0035). `minutes` null = until someone switches them on. Required, so nobody closes a kitchen for good by accident. */
+export const onlineOrdersSchema = z.discriminatedUnion('on', [
+  z.strictObject({ on: z.literal(true) }),
+  z.strictObject({ on: z.literal(false), minutes: whole(5, 24 * 60).nullable() }),
+]);
+export type OnlineOrders = z.infer<typeof onlineOrdersSchema>;

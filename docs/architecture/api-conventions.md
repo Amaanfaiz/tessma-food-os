@@ -53,6 +53,7 @@ Always this shape, whatever went wrong:
 | 409 | `conflict` | A unique value is already used (e.g. a brand slug), or a checkout key is in use for different details |
 | 409 | `basket_changed` | Checkout: the total or an item changed since the customer saw it |
 | 409 | `slot_unavailable` | Checkout: the time is no longer offered |
+| 409 | `orders_off` | Checkout: the kitchen takes no online orders right now |
 | 409 | `allergies_unread` | Accepting an order with an allergy without `allergiesRead: true` |
 | 409 | `delivery_unavailable` | Checkout: we can't deliver this there now; the message says why |
 | 409 | `already_ordered` | Checkout: this key already placed a different order (`details` has its `orderId`) |
@@ -136,7 +137,7 @@ and `POST …/answer` `{ answer: accepted | declined }`; the same answer twice i
 
 ## Needs attention ([ADR 0026](../decisions/0026-needs-attention.md))
 `GET /v1/attention`, admins and kitchen staff → `[{ kind, count, items }]`, most urgent first, without empty kinds and with at most five
-items each. Orders: `refund`, `brought_back`, `not_accepted`, `late_delivery`, `late`. Admins also get `low_rating`, `quote_answered` and `new_enquiry`.
+items each. Orders: `refund`, `brought_back`, `not_accepted`, `late_delivery`, `late`. Kitchens: `orders_off`. Admins also get `low_rating`, `quote_answered` and `new_enquiry`.
 
 ## Customer accounts ([ADR 0015](../decisions/0015-customer-accounts.md))
 Under `/v1/storefront/:tenantSlug/account`. Public: `POST sign-up` `{ name, email, password }` (201) and `POST sign-in`
@@ -179,6 +180,9 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   customer's order has them as `kitchenMessages` until it is finished.
 - Accepting automatically ([ADR 0032](../decisions/0032-accepting-automatically.md)): `PUT /v1/locations/:locationId/auto-accept` with
   `{ on }`, for admins and that kitchen's staff. The kitchen board and the location say `autoAccept`.
+- Online orders off ([ADR 0035](../decisions/0035-switching-online-orders-off.md)): `GET` and `PUT /v1/locations/:locationId/online-orders`
+  with `{ on: true }` or `{ on: false, minutes }` (5 to 1440, or null = until switched on), for admins and that kitchen's staff →
+  `{ ordersOff: { until } | null }`. The kitchen board, the shop's locations and the collection slots (then without days) say `ordersOff` too.
 - Cancel ([ADR 0017](../decisions/0017-cancelling-orders.md)): `POST /v1/orders/:orderId/cancel` with `{ reason }` (`sold_out`,
   `too_busy`, `kitchen_closed`, `customer_asked`, `other`) → the order, with `cancellation: { reason, refunded }`. `refunded: false` =
   the refund failed; sending it again retries only that. Already handed over or not paid yet → 409.

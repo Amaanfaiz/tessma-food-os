@@ -1,3 +1,4 @@
+import type { OrdersOff } from '../collection/orders-off.js';
 import { z } from 'zod';
 import { CancelReason, type DeliveryProblem, type OrderChannel, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
@@ -120,7 +121,7 @@ export interface KitchenOrder extends OrderOrigin {
 export interface KitchenBoard {
   /** The server's time, so a kitchen tablet with a wrong clock still shows the right orders as late. */
   now: string;
-  location: { id: string; name: string; timeZone: string; autoAccept: boolean };
+  location: { id: string; name: string; timeZone: string; autoAccept: boolean; ordersOff: OrdersOff | null };
   stations: { id: string; name: string }[];
   orders: KitchenOrder[];
   /** Cancelled a moment ago while someone may be cooking it: it must not just vanish from the screen. */

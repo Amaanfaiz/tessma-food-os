@@ -75,6 +75,16 @@ describe('needs attention (e2e)', { timeout: 20_000 }, () => {
     await call('get', '/v1/attention', 'driver').expect(403);
   });
 
+  it('names a kitchen that takes no online orders, to its own staff', async () => {
+    const set = (id: string, data: object) => prisma.location.update({ where: { id }, data });
+    await set(south, { ordersOff: true });
+    await set(a.location.id, { ordersOff: true, ordersOffUntil: ago(1) }); // that pause is over
+    expect(await list('admin')).toEqual([{ kind: 'orders_off', count: 1, items: [{ id: south, name: 'South Kitchen', timeZone: 'Europe/London', until: null }] }]);
+    expect(await list('kitchen')).toEqual([]);
+    expect(await list('adminB')).toEqual([]);
+    for (const id of [south, a.location.id]) await set(id, { ordersOff: false, ordersOffUntil: null });
+  });
+
   it('an order nobody accepted leaves the list once it is accepted, and comes back when it is late', async () => {
     const id = await order({ status: 'placed', collectionAt: ago(-5) });
     expect((await list('kitchen'))[0]).toEqual({

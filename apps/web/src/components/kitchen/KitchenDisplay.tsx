@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { messageCustomerAction, orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
 import { AutoAcceptSwitch } from "@/components/staff/AutoAcceptSwitch";
+import { OnlineOrdersSwitch } from "@/components/staff/OnlineOrdersSwitch";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -40,7 +41,7 @@ const PREP_LABEL: Record<PrepStatus, string> = { waiting: "Waiting", preparing: 
 
 /** The screen on the kitchen wall: one station's dishes, or all of them. Big targets, no names or addresses. */
 export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; station: string }) {
-  const { board, offline, signedOut, replace, setAutoAccept } = useKitchenBoard(initial);
+  const { board, offline, signedOut, replace, setLocation } = useKitchenBoard(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** Said to screen readers. */
@@ -139,7 +140,10 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
           {sound === "on" ? "Sound: on" : sound === "off" ? "Sound: off" : "Start the sound"}
         </Button>
       </div>
-      <AutoAcceptSwitch locationId={location.id} on={location.autoAccept} disabled={signedOut} onChanged={setAutoAccept} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <OnlineOrdersSwitch locationId={location.id} timeZone={location.timeZone} off={location.ordersOff} disabled={signedOut} onChanged={(ordersOff) => setLocation({ ordersOff })} />
+        <AutoAcceptSwitch locationId={location.id} on={location.autoAccept} disabled={signedOut} onChanged={(autoAccept) => setLocation({ autoAccept })} />
+      </div>
       <nav aria-label="Stations">
         <ul className="flex flex-wrap gap-2">
           {tabs.map((t) => (

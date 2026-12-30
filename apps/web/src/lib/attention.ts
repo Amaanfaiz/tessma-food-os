@@ -15,6 +15,8 @@ export type AttentionOrder = {
   totalPence: number;
   deliveryProblem: DeliveryProblem | null;
 };
+/** Takes no online orders. `until` null = until someone switches them on. */
+export type AttentionKitchen = { id: string; name: string; timeZone: string; until: string | null };
 export type AttentionRating = { id: string; reference: string; locationName: string; rating: number };
 export type AttentionEnquiry = {
   id: string;
@@ -27,6 +29,7 @@ export type AttentionEnquiry = {
 type Group<K extends string, T> = { kind: K; count: number; items: T[] };
 export type AttentionGroup =
   | Group<"refund" | "brought_back" | "not_accepted" | "late_delivery" | "late", AttentionOrder>
+  | Group<"orders_off", AttentionKitchen>
   | Group<"low_rating", AttentionRating>
   | Group<"quote_answered" | "new_enquiry", AttentionEnquiry>;
 
@@ -55,6 +58,19 @@ export function attentionSections(groups: AttentionGroup[]): AttentionSection[] 
 
 function describe(group: AttentionGroup): { label: string; href: string; lines: AttentionLine[] } {
   switch (group.kind) {
+    case "orders_off":
+      return {
+        label: "Orders off",
+        href: "/staff/locations",
+        lines: group.items.map((k) => ({
+          key: `kitchen-${k.id}`,
+          href: `/staff/kitchen/${k.id}`,
+          label: "Orders off",
+          tone: "warning",
+          title: k.name,
+          detail: k.until ? `No online orders until ${slotTime(k.until, k.timeZone)}` : "No online orders until someone switches them on",
+        })),
+      };
     case "low_rating":
       return {
         label: "Low rating",

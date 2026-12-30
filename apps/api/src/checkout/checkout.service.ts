@@ -208,6 +208,9 @@ export class CheckoutService {
         // The same checkout may have finished while we waited. It has its place already: join it.
         const twin = await this.findByKey(tenantId, request.idempotencyKey, tx);
         if (twin) return twin;
+        if ((await this.collection.getOnlineOrders(tenantId, locationId, tx)).ordersOff) {
+          throw new ApiError(HttpStatus.CONFLICT, 'orders_off', 'This kitchen isn’t taking online orders right now. You haven’t been charged.');
+        }
         if (!(await this.collection.isFree(tx, tenantId, locationId, collectionAt))) {
           throw new ApiError(HttpStatus.CONFLICT, 'slot_unavailable', 'That time is no longer available. Choose another.');
         }

@@ -2,6 +2,8 @@ import type { KitchenMessage, Message } from "./messages";
 
 /** Shapes the public storefront API returns (no internal fields). Safe for client components. */
 export type StorefrontBrand = { slug: string; name: string; description: string; primaryColor: string; /** A drawing (lib/pictures). */ picture: string | null; /** lib/photos */ photo: string | null };
+/** No new online orders for now. `until` null = until the kitchen switches them on. */
+export type OrdersOff = { until: string | null };
 export type StorefrontLocation = {
   slug: string;
   name: string;
@@ -10,6 +12,8 @@ export type StorefrontLocation = {
   postcode: string;
   /** Whether it is worth asking for a postcode. */
   delivery: "on" | "paused" | "none";
+  ordersOff: OrdersOff | null;
+  timeZone: string;
   brands: StorefrontBrand[];
 };
 export type DeliveryAnswer =
@@ -87,7 +91,7 @@ export type Arrival = { from: string; until: string };
 export type OfferKind = "birthday" | "nth_order";
 export type OrderDiscount = { code: string; amountPence: number };
 
-export type CollectionSlots = { timeZone: string; days: { date: string; slots: string[] }[] };
+export type CollectionSlots = { timeZone: string; ordersOff: OrdersOff | null; days: { date: string; slots: string[] }[] };
 export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "completed" | "cancelled";
 
 /** When the order reached a step of its way, by the server's clock. */

@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
+import { ordersOffNow, ordersOffSelect } from '../collection/orders-off.js';
 import { orderReference } from '../common/order-reference.js';
 import { arrival } from '../delivery/delivery-times.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -224,6 +225,7 @@ export class OrdersService {
         name: true,
         timeZone: true,
         autoAccept: true,
+        ...ordersOffSelect,
         stations: { where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } },
       },
     });
@@ -245,10 +247,10 @@ export class OrdersService {
       orderBy: { id: 'desc' },
       select: { orderId: true },
     });
-    const { stations, ...rest } = location;
+    const { stations, ordersOff, ordersOffUntil, ...rest } = location;
     return {
       now: now.toISOString(),
-      location: rest,
+      location: { ...rest, ordersOff: ordersOffNow({ ordersOff, ordersOffUntil }, now) },
       stations,
       orders: orders.map(toKitchenOrder),
       cancelled: cancelled.map(({ orderId }) => ({ id: orderId, reference: orderReference(orderId) })),

@@ -40,6 +40,13 @@ describe("AttentionList", () => {
     expect(links()).toEqual(["/staff/orders/o1", "/staff/orders/o2", "/staff/kitchen/k1", "/staff/orders/o4"]);
   });
 
+  it("names a kitchen that takes no online orders", () => {
+    const off = (id: string, until: string | null) => ({ id, name: "Test Kitchen", timeZone: "Europe/London", until });
+    render(<AttentionList groups={[{ kind: "orders_off", count: 2, items: [off("k1", null), off("k2", "2026-12-15T13:20:00.000Z")] }]} />);
+    expect(rows()).toEqual(["Orders offTest KitchenNo online orders until someone switches them on", "Orders offTest KitchenNo online orders until 13:20"]);
+    expect(links()).toEqual(["/staff/kitchen/k1", "/staff/kitchen/k2"]);
+  });
+
   it("ratings and catering, and how many more there are", () => {
     const groups: AttentionGroup[] = [
       { kind: "low_rating", count: 9, items: [{ id: "o1", reference: "AAA111", locationName: "Test Kitchen", rating: 1 }] },

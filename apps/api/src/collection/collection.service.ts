@@ -6,7 +6,8 @@ import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { collectionDays, isOfferedSlot, localTime, withoutFullSlots, type CollectionDay, type CollectionRules } from './collection-slots.js';
-import { toMinute, toTime, type CollectionSettings, type SpecialDay, type SpecialDayInput } from './collection.schemas.js';
+import { toMinute, toTime, type CollectionSettings, type OnlineOrders, type SpecialDay, type SpecialDayInput } from './collection.schemas.js';
+import { ordersOffNow, ordersOffSelect, type OrdersOff } from './orders-off.js';
 
 /** How long an unfinished payment keeps its place. After that it no longer counts, so abandoned checkouts can't fill a kitchen. */
 export const PENDING_HOLD_MINUTES = 15;
@@ -112,6 +113,30 @@ export class CollectionService {
     });
   }
 
+  async getOnlineOrders(tenantId: string, locationId: string, db: Prisma.TransactionClient = this.prisma): Promise<{ ordersOff: OrdersOff | null }> {
+    const row = await db.location.findFirst({ where: { tenantId, id: locationId }, select: ordersOffSelect });
+    if (!row) throw ApiError.notFound('Location');
+    return { ordersOff: ordersOffNow(row, this.clock.now()) };
+  }
+
+  /** Stops or starts new online orders. Orders that are already placed carry on, and so do the till and the tables. */
+  async setOnlineOrders({ tenantId, userId: actorUserId }: AuthContext, locationId: string, input: OnlineOrders): Promise<{ ordersOff: OrdersOff | null }> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, tenantId, locationId); // an order being placed right now finishes first
+      const before = await this.getOnlineOrders(tenantId, locationId, tx);
+      const until = input.on || input.minutes === null ? null : new Date(this.clock.now().getTime() + input.minutes * 60_000);
+      const after = { ordersOff: input.on ? null : { until: until?.toISOString() ?? null } };
+      await tx.location.updateMany({ where: { tenantId, id: locationId }, data: { ordersOff: !input.on, ordersOffUntil: until } });
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        await this.audit.record(
+          { tenantId, actorUserId, action: input.on ? 'location.orders_on' : 'location.orders_off', entityType: 'location', entityId: locationId, ...(after.ordersOff && { changes: { until: after.ordersOff.until } }) },
+          tx,
+        );
+      }
+      return after;
+    });
+  }
+
   /** Special days from today on (the kitchen's own date), soonest first. */
   async listSpecialDays(tenantId: string, locationId: string, db: Prisma.TransactionClient = this.prisma): Promise<SpecialDay[]> {
     const now = this.clock.now();
@@ -178,17 +203,19 @@ export class CollectionService {
   }
 
   /** What customers can pick right now, without full times. Empty when the kitchen isn't taking orders. */
-  async listSlots(tenantSlug: string, locationSlug: string): Promise<{ timeZone: string; days: CollectionDay[] }> {
+  async listSlots(tenantSlug: string, locationSlug: string): Promise<{ timeZone: string; ordersOff: OrdersOff | null; days: CollectionDay[] }> {
     const row = await this.prisma.location.findFirst({
       where: { slug: locationSlug, isActive: true, tenant: { slug: tenantSlug } },
-      select: rulesWithDays(this.clock.now()),
+      select: { ...rulesWithDays(this.clock.now()), ...ordersOffSelect },
     });
     if (!row) throw ApiError.notFound('Kitchen');
+    const ordersOff = ordersOffNow(row, this.clock.now());
+    if (ordersOff) return { timeZone: row.timeZone, ordersOff, days: [] };
     const rules = toRules(row);
     const days = collectionDays(rules, this.clock.now());
     const first = days.at(0)?.slots.at(0);
     const last = days.at(-1)?.slots.at(-1);
-    if (rules.maxOrders === null || !first || !last) return { timeZone: row.timeZone, days };
+    if (rules.maxOrders === null || !first || !last) return { timeZone: row.timeZone, ordersOff, days };
     const taken = await this.prisma.order.groupBy({
       by: ['collectionAt'],
       where: this.takesPlace(row.tenantId, row.id, new Date(first), slotEnd(new Date(last), rules)),
@@ -196,6 +223,7 @@ export class CollectionService {
     });
     return {
       timeZone: row.timeZone,
+      ordersOff,
       days: withoutFullSlots(days, rules, taken.map((t) => ({ collectionAt: t.collectionAt, orders: t._count }))),
     };
   }

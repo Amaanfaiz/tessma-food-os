@@ -119,31 +119,34 @@ model Brand {
 
 /// A physical kitchen, restaurant or takeaway site.
 model Location {
-  id                    String   @id @default(uuid(7)) @db.Uuid
-  tenantId              String   @map("tenant_id") @db.Uuid
-  companyId             String   @map("company_id") @db.Uuid
-  slug                  String   @db.VarChar(60)
-  name                  String   @db.VarChar(120)
-  addressLine1          String   @map("address_line1") @db.VarChar(160)
-  city                  String   @db.VarChar(80)
-  postcode              String   @db.VarChar(10)
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  companyId             String    @map("company_id") @db.Uuid
+  slug                  String    @db.VarChar(60)
+  name                  String    @db.VarChar(120)
+  addressLine1          String    @map("address_line1") @db.VarChar(160)
+  city                  String    @db.VarChar(80)
+  postcode              String    @db.VarChar(10)
   /// IANA time zone for opening hours and order times.
-  timeZone              String   @default("Europe/London") @map("time_zone") @db.VarChar(60)
+  timeZone              String    @default("Europe/London") @map("time_zone") @db.VarChar(60)
   /// Collection rules (ADR 0005). Opening hours are in `opening_hours`; no hours = no orders.
-  collectionLeadMinutes Int      @default(20) @map("collection_lead_minutes")
-  collectionSlotMinutes Int      @default(15) @map("collection_slot_minutes")
+  collectionLeadMinutes Int       @default(20) @map("collection_lead_minutes")
+  collectionSlotMinutes Int       @default(15) @map("collection_slot_minutes")
   /// 0 = today only, 1 = today and tomorrow, …
-  collectionDaysAhead   Int      @default(1) @map("collection_days_ahead")
+  collectionDaysAhead   Int       @default(1) @map("collection_days_ahead")
   /// Most orders for one collection time (ADR 0007). Null = no limit.
-  collectionMaxOrders   Int?     @map("collection_max_orders")
+  collectionMaxOrders   Int?      @map("collection_max_orders")
   /// New orders are accepted without a tap, except those with an allergy (ADR 0032).
-  autoAccept            Boolean  @default(false) @map("auto_accept")
+  autoAccept            Boolean   @default(false) @map("auto_accept")
+  /// No new online orders (ADR 0035), until the time in `ordersOffUntil`, or until someone switches them on again if that is null.
+  ordersOff             Boolean   @default(false) @map("orders_off")
+  ordersOffUntil        DateTime? @map("orders_off_until") @db.Timestamptz(3)
   /// Stops deliveries for now, without losing the areas (ADR 0018).
-  deliveryPaused        Boolean  @default(false) @map("delivery_paused")
+  deliveryPaused        Boolean   @default(false) @map("delivery_paused")
   /// VAT inside the delivery fee (ADR 0019). 2000 = 20%.
-  deliveryVatRateBps    Int      @default(2000) @map("delivery_vat_rate_bps")
-  isActive              Boolean  @default(true) @map("is_active")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  deliveryVatRateBps    Int       @default(2000) @map("delivery_vat_rate_bps")
+  isActive              Boolean   @default(true) @map("is_active")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant        Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   company       Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)

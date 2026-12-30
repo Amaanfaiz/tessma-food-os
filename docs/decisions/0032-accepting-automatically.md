@@ -18,6 +18,7 @@ After the demo the manager asked for both ways. Staff had to accept every order 
 ## Known limits
 - While it is on, the kitchen can get more than it can cook. The most orders per collection time ([ADR 0007](0007-orders-per-collection-time.md))
   still holds for online orders, and staff can switch to accepting by hand.
-- Accepting by hand slows orders down but doesn't stop them. Switching online orders off is another feature, not built yet.
+- Accepting by hand slows orders down but doesn't stop them. To stop them, switch online orders off
+  ([ADR 0035](0035-switching-online-orders-off.md)).
 - An allergy written only in a dish's note is not recognised, so that order is accepted. The checkout ticks the allergy box when a note
   mentions one; a customer can untick it.
