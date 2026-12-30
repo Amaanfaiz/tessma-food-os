@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CancelReason, type DeliveryProblem, type OrderChannel, type OrderStatus, type PaymentStatus, type PrepStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';
+import type { KitchenMessageView } from '../messages/messages.schemas.js';
 import { TILL_METHODS, type PaymentMethod } from '../payments/till-payment.js';
 
 /** open = not handed over yet; closed = handed over or cancelled; unpaid = payment never finished. */
@@ -44,6 +45,9 @@ export const undoSchema = z.discriminatedUnion('step', [
 /** `allergiesRead`: someone in the kitchen has read what the customer is allergic to (ADR 0021). Nothing sent = no. */
 export const acceptSchema = z.strictObject({ allergiesRead: z.boolean().default(false) }).default({ allergiesRead: false });
 export type Accept = z.infer<typeof acceptSchema>;
+/** Who accepts new orders: `on` = the system, off = staff, one by one (ADR 0032). */
+export const autoAcceptSchema = z.strictObject({ on: z.boolean() });
+export type AutoAccept = z.infer<typeof autoAcceptSchema>;
 export const cancelSchema = z.strictObject({
   reason: z.enum(CancelReason, 'Choose a reason.'),
   /** Staff gave cash or card money back themselves (ADR 0022). Means nothing for an online payment. */
@@ -109,12 +113,14 @@ export interface KitchenOrder extends OrderOrigin {
   driverName: string | null;
   /** Why the last driver brought it back, until it goes out again. */
   deliveryProblem: DeliveryProblem | null;
+  /** What the kitchen wrote to the customer, oldest first (ADR 0033). */
+  messages: KitchenMessageView[];
   lines: KitchenLine[];
 }
 export interface KitchenBoard {
   /** The server's time, so a kitchen tablet with a wrong clock still shows the right orders as late. */
   now: string;
-  location: { id: string; name: string; timeZone: string };
+  location: { id: string; name: string; timeZone: string; autoAccept: boolean };
   stations: { id: string; name: string }[];
   orders: KitchenOrder[];
   /** Cancelled a moment ago while someone may be cooking it: it must not just vanish from the screen. */

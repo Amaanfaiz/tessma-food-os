@@ -1,7 +1,7 @@
 import { ApiError } from '../common/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { MessageSender, OrderStatus } from '../generated/prisma/enums.js';
-import { MAX_MESSAGES, type MessageView, type NewMessage } from './messages.schemas.js';
+import { MAX_MESSAGES, type KitchenMessageView, type MessageView, type NewMessage } from './messages.schemas.js';
 
 /** For a Prisma `select`: an order's messages. Filter on the driver before showing them to anyone but an admin. */
 export const messagesSelect = {
@@ -17,6 +17,10 @@ export function openMessages(order: { status: OrderStatus; driverId: string | nu
   if (order.status !== 'out_for_delivery' || order.driverId === null) return null;
   return order.messages.filter((m) => m.driverId === order.driverId).map(toMessage);
 }
+
+/** For a Prisma `select`: what the kitchen wrote to the customer. */
+export const kitchenMessagesSelect = { select: { id: true, text: true, createdAt: true }, orderBy: { id: 'asc' } } as const satisfies Prisma.Order$kitchenMessagesArgs;
+export const toKitchenMessage = ({ id, text, createdAt }: { id: string; text: string; createdAt: Date }): KitchenMessageView => ({ id, text, at: createdAt.toISOString() });
 
 /** Lock the order first, and check that this driver has it. False = it was already there. */
 export async function addMessage(

@@ -34,6 +34,8 @@ export interface LocationDto {
   postcode: string;
   timeZone: string;
   isActive: boolean;
+  /** Changed by its own endpoint, because kitchen staff may do that too (ADR 0032). */
+  autoAccept: boolean;
   brandIds: string[];
 }
 
@@ -59,6 +61,7 @@ const locationSelect = {
   postcode: true,
   timeZone: true,
   isActive: true,
+  autoAccept: true,
   brands: { where: { isActive: true }, select: { brandId: true }, orderBy: { brandId: 'asc' } },
 } as const satisfies Prisma.LocationSelect;
 

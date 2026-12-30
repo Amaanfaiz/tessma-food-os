@@ -1,16 +1,19 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
-import { CurrentAuth, TenantId } from '../auth/decorators.js';
+import { CurrentAuth, Roles, TenantId } from '../auth/decorators.js';
+import { sendMessageSchema, type NewMessage } from '../messages/messages.schemas.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import {
   acceptSchema,
+  autoAcceptSchema,
   cancelSchema,
   listOrdersSchema,
   paySchema,
   prepSchema,
   undoSchema,
   type Accept,
+  type AutoAccept,
   type Cancel,
   type KitchenBoard,
   type KitchenOrder,
@@ -51,6 +54,17 @@ export class OrdersController {
     return { data: await this.orders.board(tenantId, locationId) };
   }
 
+  /** The kitchen's own staff may switch it too: they see how busy it is (ADR 0032). */
+  @Roles('admin', 'kitchen')
+  @Put('locations/:locationId/auto-accept')
+  async setAutoAccept(
+    @CurrentAuth() auth: AuthContext,
+    @Param('locationId', { schema: uuid }) locationId: string,
+    @Body({ schema: autoAcceptSchema }) { on }: AutoAccept,
+  ): Promise<{ data: { autoAccept: boolean } }> {
+    return { data: await this.orders.setAutoAccept(auth, locationId, on) };
+  }
+
   @HttpCode(200)
   @Post('orders/:orderId/accept')
   async accept(
@@ -59,6 +73,18 @@ export class OrdersController {
     @Body({ schema: acceptSchema }) body: Accept,
   ): Promise<{ data: KitchenOrder }> {
     return { data: await this.orders.accept(auth, orderId, body) };
+  }
+
+  /** Not on /messages: that is the customer and their driver. */
+  @HttpCode(200)
+  @Roles('admin', 'kitchen')
+  @Post('orders/:orderId/kitchen-messages')
+  async messageCustomer(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orderId', { schema: uuid }) orderId: string,
+    @Body({ schema: sendMessageSchema }) body: NewMessage,
+  ): Promise<{ data: KitchenOrder }> {
+    return { data: await this.orders.messageCustomer(auth, orderId, body) };
   }
 
   @HttpCode(200)

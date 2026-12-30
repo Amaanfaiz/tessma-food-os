@@ -6,10 +6,12 @@ import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { arrival, arrivalAfter } from '../delivery/delivery-times.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
-import type { MessageView } from '../messages/messages.schemas.js';
-import { messagesSelect, openMessages } from '../messages/order-messages.js';
+import type { KitchenMessageView, MessageView } from '../messages/messages.schemas.js';
+import { kitchenMessagesSelect, messagesSelect, openMessages, toKitchenMessage } from '../messages/order-messages.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
+import { autoAccept } from '../orders/order-status.js';
+import { ORDER_VIEWS } from '../orders/orders.schemas.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
@@ -42,6 +44,8 @@ export interface CustomerOrder {
   feedbackSent: boolean;
   /** With the driver, only while they have the order (ADR 0025). null = nobody to write to. */
   driverMessages: MessageView[] | null;
+  /** From the kitchen, until the order is finished: the link may be shared (ADR 0033). */
+  kitchenMessages: KitchenMessageView[];
 }
 
 const orderSelect = {
@@ -65,6 +69,7 @@ const orderSelect = {
   feedback: { select: { id: true } },
   driverId: true,
   messages: messagesSelect,
+  kitchenMessages: kitchenMessagesSelect,
   location: { select: { slug: true, name: true, addressLine1: true, city: true, postcode: true, timeZone: true } },
   lines: {
     orderBy: { id: 'asc' },
@@ -150,6 +155,7 @@ export class CheckoutService {
       vatPence: order.vatPence,
       feedbackSent: order.feedback !== null,
       driverMessages: openMessages(order),
+      kitchenMessages: (ORDER_VIEWS.open as readonly OrderStatus[]).includes(order.status) ? order.kitchenMessages.map(toKitchenMessage) : [],
     };
   }
 
@@ -274,6 +280,7 @@ export class CheckoutService {
       await tx.orderStatusEvent.create({
         data: { tenantId, orderId: order.id, fromStatus: 'pending_payment', toStatus, note: paid ? 'Payment succeeded' : 'Payment failed' },
       });
+      if (paid) await autoAccept(tx, tenantId, order.id);
     });
     const now = await this.prisma.order.findFirstOrThrow({ where: { tenantId, id: order.id }, select: { status: true, cancelReason: true } });
     if (isUnpaid(now)) throw paymentFailed();

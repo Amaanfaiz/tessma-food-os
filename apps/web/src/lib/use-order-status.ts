@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Message } from "./messages";
+import type { KitchenMessage, Message } from "./messages";
 import type { OrderStatus } from "./storefront-types";
 
 /** Slower than the kitchen's one second: many customers may wait at once, and minutes matter here, not seconds. */
@@ -14,9 +14,10 @@ export const COLLECTED_REFRESH_MS = 30_000;
  * Keeps one order's status, and the messages with its driver, up to date. It slows down once the order is collected, stops if it
  * is cancelled, and rests while the page is out of sight (a phone in a pocket), asking again as soon as the customer looks.
  */
-export function useOrderStatus(locationSlug: string, orderId: string, initial: OrderStatus, initialMessages: Message[] | null = null) {
+export function useOrderStatus(locationSlug: string, orderId: string, initial: OrderStatus, initialMessages: Message[] | null = null, initialKitchenMessages: KitchenMessage[] = []) {
   const [status, setStatus] = useState(initial);
   const [messages, setMessages] = useState(initialMessages);
+  const [kitchenMessages, setKitchenMessages] = useState(initialKitchenMessages);
   const sent = useRef(0); // a refresh that began before a message was sent must not hide it
   const [offline, setOffline] = useState(false);
   const finished = status === "cancelled";
@@ -36,9 +37,10 @@ export function useOrderStatus(locationSlug: string, orderId: string, initial: O
         const path = `/order/${encodeURIComponent(locationSlug)}/orders/${encodeURIComponent(orderId)}/status`;
         const res = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!res.ok) throw new Error(String(res.status));
-        const next = (await res.json()) as { status: OrderStatus; driverMessages?: Message[] | null };
+        const next = (await res.json()) as { status: OrderStatus; driverMessages?: Message[] | null; kitchenMessages?: KitchenMessage[] };
         if (stopped) return;
         setStatus(next.status);
+        setKitchenMessages(next.kitchenMessages ?? []);
         if (before === sent.current) setMessages(next.driverMessages ?? null);
         setOffline(false);
       } catch {
@@ -62,5 +64,5 @@ export function useOrderStatus(locationSlug: string, orderId: string, initial: O
     setMessages(next);
   }, []);
 
-  return { status, messages, showMessages, offline, finished: finished || status === "completed" };
+  return { status, messages, kitchenMessages, showMessages, offline, finished: finished || status === "completed" };
 }

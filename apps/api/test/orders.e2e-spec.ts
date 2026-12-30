@@ -37,7 +37,7 @@ describe('stations, order management and kitchen display (e2e)', () => {
   const board = async () => (await as(kitchen).get(at(a, 'kitchen-board')).expect(200)).body.data;
 
   /** Places a paid order through the real checkout: burger (grill), wings (fryer), water (no station). */
-  async function placeOrder(products = ['burger', 'wings'], collectionAt = '2026-12-15T13:00:00.000Z', paymentToken = 'test_approve') {
+  async function placeOrder(products = ['burger', 'wings'], collectionAt = '2026-12-15T13:00:00.000Z', paymentToken = 'test_approve', more: object = {}) {
     const prices: Record<string, number> = { burger: 895, wings: 650, water: 120 };
     const res = await request(app.getHttpServer())
       .post(`/v1/storefront/${a.tenant.slug}/locations/main/orders`)
@@ -48,6 +48,7 @@ describe('stations, order management and kitchen display (e2e)', () => {
         lines: products.map((p) => ({ productId: ids[p], optionIds: [], quantity: 1 })),
         expectedTotalPence: products.reduce((sum, p) => sum + prices[p], 0),
         paymentToken,
+        ...more,
       });
     if (paymentToken === 'test_approve' && res.status !== 200) throw new Error(JSON.stringify(res.body));
     const order = await prisma.order.findFirstOrThrow({
@@ -330,6 +331,100 @@ describe('stations, order management and kitchen display (e2e)', () => {
       await as(kitchen).post(order.path('prep'), { lineIds: [other.line('wings')], to: 'ready' }).expect(404);
       await as(kitchen).post(order.path('prep'), { lineIds: [], to: 'ready' }).expect(400);
       await as(kitchen).post(order.path('prep'), { lineIds: [order.line('burger')], to: 'waiting' }).expect(400);
+    });
+  });
+
+  describe('accepting automatically', () => {
+    const path = () => at(a, 'auto-accept');
+    const turn = async (on: boolean, token = kitchen) => expect((await as(token).put(path(), { on }).expect(200)).body.data).toEqual({ autoAccept: on });
+    afterEach(() => prisma.location.updateMany({ where: { tenantId: a.tenant.id }, data: { autoAccept: false } }));
+
+    it('is off at first; the kitchen and admins may switch it, and the log says who did', async () => {
+      expect((await board()).location.autoAccept).toBe(false);
+      await turn(true);
+      await turn(true); // twice is fine, and one line in the log
+      expect((await board()).location.autoAccept).toBe(true);
+      expect((await as(admin).get(`/v1/locations/${a.location.id}`).expect(200)).body.data.autoAccept).toBe(true);
+      await turn(false, admin);
+      const log = await prisma.auditEvent.findMany({ where: { tenantId: a.tenant.id, action: { startsWith: 'location.auto_accept' } }, orderBy: { id: 'asc' }, select: { action: true, entityId: true } });
+      expect(log).toEqual(['on', 'off'].map((s) => ({ action: `location.auto_accept_${s}`, entityId: a.location.id })));
+    });
+
+    it('refuses drivers, staff of another kitchen, other tenants, signed-out callers and bad input', async () => {
+      const { tenant, location } = a;
+      const driver = await signIn(app, await createStaff(prisma, tenant.id, 'driver'));
+      const elsewhere = await signIn(app, await createStaff(prisma, tenant.id, 'kitchen', []));
+      await as(null).put(path(), { on: true }).expect(401);
+      await as(driver).put(path(), { on: true }).expect(403);
+      await as(elsewhere).put(path(), { on: true }).expect(404);
+      await as(adminB).put(path(), { on: true }).expect(404);
+      await as(kitchen).put(path(), {}).expect(400);
+      await as(kitchen).put(path(), { on: 'yes' }).expect(400);
+      expect((await prisma.location.findUniqueOrThrow({ where: { id: location.id } })).autoAccept).toBe(false);
+    });
+
+    it('on: a paid order is accepted at once and can be cooked; off again: the next one waits', async () => {
+      const waiting = await placeOrder(['burger']);
+      await turn(true);
+      const order = await placeOrder(['burger']);
+      expect(await statusOf(order.id)).toBe('accepted');
+      const { history } = (await as(kitchen).get(`/v1/orders/${order.id}`).expect(200)).body.data;
+      expect(history.map((h: { status: string; by: string | null }) => [h.status, h.by])).toEqual([['pending_payment', null], ['placed', null], ['accepted', null]]);
+      await as(kitchen).post(order.path('accept')).expect(200); // a tap that comes too late changes nothing
+      await as(kitchen).post(order.path('prep'), { lineIds: [order.line('burger')], to: 'ready' }).expect(200);
+      expect(await statusOf(waiting.id)).toBe('placed'); // it was there before the switch
+      await turn(false);
+      expect(await statusOf((await placeOrder(['burger'])).id)).toBe('placed');
+    });
+
+    it('an order with an allergy still waits for a person, and a declined one is never accepted', async () => {
+      await turn(true);
+      const order = await placeOrder(['burger'], undefined, undefined, { allergies: 'peanuts' });
+      expect(await statusOf(order.id)).toBe('placed');
+      expect((await as(kitchen).post(order.path('accept')).expect(409)).body.error.code).toBe('allergies_unread');
+      expect(await statusOf((await placeOrder(['burger'], undefined, 'test_decline')).id)).toBe('cancelled');
+    });
+  });
+
+  describe('writing to the customer', () => {
+    const say = (text = 'About 10 minutes late.', key: string = randomUUID()) => ({ text, key });
+    const customer = async (id: string) => (await request(app.getHttpServer()).get(`/v1/storefront/${a.tenant.slug}/orders/${id}`).expect(200)).body.data.kitchenMessages;
+
+    it('shows on the order’s page until the order is finished; a double tap sends one', async () => {
+      const order = await placeOrder(['burger']);
+      const message = say();
+      for (const res of await Promise.all([1, 2, 3].map(() => as(kitchen).post(order.path('kitchen-messages'), message)))) expect(res.status).toBe(200);
+      const shown = { id: expect.any(String), text: message.text, at: '2026-12-15T12:00:00.000Z' };
+      expect(await customer(order.id)).toEqual([shown]);
+      expect((await board()).orders.find((o: { id: string }) => o.id === order.id).messages).toEqual([shown]);
+      await as(kitchen).post(order.path('kitchen-messages'), say('Something else', message.key)).expect(409);
+      const log = await prisma.auditEvent.findMany({ where: { entityId: order.id, action: 'order.kitchen_message_sent' } });
+      expect(log).toHaveLength(1);
+      expect(JSON.stringify(log)).not.toContain('late');
+
+      await as(admin).post(order.path('cancel'), { reason: 'customer_asked' }).expect(200);
+      expect(await customer(order.id)).toEqual([]); // the link may be shared
+      await as(kitchen).post(order.path('kitchen-messages'), say()).expect(409);
+      expect((await as(kitchen).get(`/v1/orders/${order.id}`).expect(200)).body.data.messages).toHaveLength(1); // staff can still look it up
+    });
+
+    it('refuses other tenants, other kitchens, drivers, signed-out callers, bad input, too many, and orders without a page', async () => {
+      const order = await placeOrder(['burger']);
+      const path = order.path('kitchen-messages');
+      const driver = await signIn(app, await createStaff(prisma, a.tenant.id, 'driver'));
+      const elsewhere = await signIn(app, await createStaff(prisma, a.tenant.id, 'kitchen', []));
+      await as(null).post(path, say()).expect(401);
+      await as(driver).post(path, say()).expect(403);
+      await as(elsewhere).post(path, say()).expect(404);
+      await as(adminB).post(path, say()).expect(404);
+      for (const body of [say('   '), say('x'.repeat(301)), say('Hi', 'no-key'), { text: 'Hi' }]) await as(kitchen).post(path, body).expect(400);
+      expect(await customer(order.id)).toEqual([]);
+      const { id: actorUserId } = await prisma.staffUser.findFirstOrThrow({ where: { tenantId: a.tenant.id } });
+      await prisma.kitchenMessage.createMany({ data: Array.from({ length: 20 }, () => ({ ...say(), tenantId: a.tenant.id, orderId: order.id, actorUserId })) });
+      await as(kitchen).post(path, say()).expect(409);
+      await prisma.kitchenMessage.deleteMany({ where: { orderId: order.id } });
+      await prisma.order.update({ where: { id: order.id }, data: { channel: 'phone' } });
+      await as(kitchen).post(path, say()).expect(409);
     });
   });
 

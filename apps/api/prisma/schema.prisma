@@ -58,6 +58,7 @@ model Tenant {
   discounts         Discount[]
   feedback          OrderFeedback[]
   orderMessages     OrderMessage[]
+  kitchenMessages   KitchenMessage[]
   customers         Customer[]
   customerSessions  CustomerSession[]
   offerConsents     OfferConsent[]
@@ -135,6 +136,8 @@ model Location {
   collectionDaysAhead   Int      @default(1) @map("collection_days_ahead")
   /// Most orders for one collection time (ADR 0007). Null = no limit.
   collectionMaxOrders   Int?     @map("collection_max_orders")
+  /// New orders are accepted without a tap, except those with an allergy (ADR 0032).
+  autoAccept            Boolean  @default(false) @map("auto_accept")
   /// Stops deliveries for now, without losing the areas (ADR 0018).
   deliveryPaused        Boolean  @default(false) @map("delivery_paused")
   /// VAT inside the delivery fee (ADR 0019). 2000 = 20%.
@@ -625,16 +628,16 @@ model ModifierGroup {
 }
 
 model Modifier {
-  id              String  @id @default(uuid(7)) @db.Uuid
-  tenantId        String  @map("tenant_id") @db.Uuid
-  groupId         String  @map("group_id") @db.Uuid
-  name            String  @db.VarChar(80)
+  id              String     @id @default(uuid(7)) @db.Uuid
+  tenantId        String     @map("tenant_id") @db.Uuid
+  groupId         String     @map("group_id") @db.Uuid
+  name            String     @db.VarChar(80)
   /// Added to the product price, 0 or more (database check).
-  priceDeltaPence Int     @default(0) @map("price_delta_pence")
+  priceDeltaPence Int        @default(0) @map("price_delta_pence")
   /// What this option adds to the allergens of the dish (ADR 0031).
   allergens       Allergen[] @default([])
-  isAvailable     Boolean @default(true) @map("is_available")
-  sortOrder       Int     @default(0) @map("sort_order")
+  isAvailable     Boolean    @default(true) @map("is_available")
+  sortOrder       Int        @default(0) @map("sort_order")
 
   tenant Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   group  ModifierGroup @relation(fields: [tenantId, groupId], references: [tenantId, id], onDelete: Cascade)
@@ -773,17 +776,18 @@ model Order {
   pointsEarned       Int              @default(0) @map("points_earned")
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  location Location           @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
-  lines    OrderLine[]
-  events   OrderStatusEvent[]
-  payment  Payment?
-  discount Discount?          @relation(fields: [tenantId, discountId], references: [tenantId, id], onDelete: Restrict)
-  feedback OrderFeedback?
-  customer Customer?          @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  bill     TableBill?         @relation(fields: [tenantId, tableBillId], references: [tenantId, id], onDelete: Restrict)
-  driver   StaffUser?         @relation(fields: [tenantId, driverId], references: [tenantId, id], onDelete: Restrict)
-  messages OrderMessage[]
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location        Location           @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  lines           OrderLine[]
+  events          OrderStatusEvent[]
+  payment         Payment?
+  discount        Discount?          @relation(fields: [tenantId, discountId], references: [tenantId, id], onDelete: Restrict)
+  feedback        OrderFeedback?
+  customer        Customer?          @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  bill            TableBill?         @relation(fields: [tenantId, tableBillId], references: [tenantId, id], onDelete: Restrict)
+  driver          StaffUser?         @relation(fields: [tenantId, driverId], references: [tenantId, id], onDelete: Restrict)
+  messages        OrderMessage[]
+  kitchenMessages KitchenMessage[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
@@ -972,6 +976,7 @@ model StaffUser {
   deliveries      Order[]
   closedBills     TableBill[]
   messages        OrderMessage[]
+  kitchenMessages KitchenMessage[]
 
   @@unique([tenantId, id])
   @@map("staff_users")
@@ -1213,6 +1218,25 @@ enum MessageSender {
 }
 
 /// Between a customer and the driver who has their order (ADR 0025). Append-only.
+model KitchenMessage {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  orderId     String   @map("order_id") @db.Uuid
+  actorUserId String   @map("actor_user_id") @db.Uuid
+  text        String   @db.VarChar(300)
+  /// Made by the page: sending the same again adds nothing.
+  key         String   @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order  Order     @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  actor  StaffUser @relation(fields: [tenantId, actorUserId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderId, key])
+  @@map("kitchen_messages")
+}
+
 model OrderMessage {
   id        String        @id @default(uuid(7)) @db.Uuid
   tenantId  String        @map("tenant_id") @db.Uuid

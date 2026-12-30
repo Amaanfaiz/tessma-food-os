@@ -42,6 +42,16 @@ describe("OrderStatusView", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/order/town/orders/order-1/status");
   });
 
+  it("shows what the kitchen wrote, by itself", async () => {
+    fetchMock.mockResolvedValue(Response.json({ status: "accepted", kitchenMessages: [{ id: "1", text: "About 10 minutes late.", at: "2026-12-15T13:05:00.000Z" }] }));
+    show("accepted");
+    expect(screen.queryByText("From the kitchen")).toBeNull();
+    await wait();
+    expect(screen.getByRole("heading", { name: "From the kitchen" })).toBeTruthy();
+    expect(screen.getByText("About 10 minutes late.")).toBeTruthy();
+    expect(screen.getByText("13:05")).toBeTruthy();
+  });
+
   it("a delivery goes on its way before it is there", async () => {
     fetchMock.mockResolvedValueOnce(answer("out_for_delivery")).mockResolvedValueOnce(answer("completed"));
     render(<OrderStatusView locationSlug="town" orderId="order-1" initial="ready" isDelivery pointsEarned={10} />);

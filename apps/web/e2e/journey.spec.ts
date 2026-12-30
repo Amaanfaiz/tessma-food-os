@@ -27,6 +27,9 @@ async function openWindow(browser: Browser) {
   return { page, problems };
 }
 
+/** The three dots of an order on the kitchen's screen. */
+const more = (page: Page, reference: string) => page.getByRole("button", { name: `More for order ${reference}` }).click();
+
 async function signIn(page: Page, email: string, secret: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(secret);
@@ -63,6 +66,10 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await options.getByLabel(/Bacon/).check();
     await options.getByRole("button", { name: /^Add 1/ }).click();
     await expect(basket).toContainText("1 item");
+    await customer.getByRole("link", { name: "BIRYANISM" }).click();
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
+    await expect(options).toBeVisible();
+    await customer.goBack(); // with the dish still open: the page before must work, not be blocked
     await customer.getByRole("link", { name: "BIRYANISM" }).click();
     await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
     await options.getByRole("button", { name: /^Add 1/ }).click();
@@ -113,8 +120,18 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await expect(ticket()).not.toContainText("Classic Smash Burger");
     await ticket().getByRole("button", { name: /^Ready/ }).click();
     await expect(ticket()).toHaveCount(0);
-    await staff.getByRole("button", { name: /^Undo/ }).click();
-    await ticket().getByRole("button", { name: /^Ready/ }).click();
+    await stations.getByRole("link", { name: /^All/ }).click();
+    await ticket().getByRole("button", { name: /^Collected/ }).click();
+    await staff.getByRole("button", { name: /^Handed over/ }).click();
+    await staff.getByRole("button", { name: `Bring back order ${reference}` }).click();
+    await more(staff, reference);
+    await staff.getByRole("button", { name: "Message the customer" }).click();
+    await staff.getByLabel("Your message").fill("Please bring a bag.");
+    await staff.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(staff.getByRole("log")).toContainText("Please bring a bag.");
+    await staff.getByRole("button", { name: "Close" }).click();
+    await expect(text(customer, "Please bring a bag.")).toBeVisible();
+    await stations.getByRole("link", { name: /^Rice/ }).click();
     await expect(ticket()).toHaveCount(0);
   });
 
@@ -128,7 +145,7 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
     await staff.getByRole("link", { name: "Orders", exact: true }).click();
     await staff.getByRole("link", { name: "Finished and cancelled" }).click();
     await staff.getByRole("link", { name: reference }).click();
-    await expect(text(staff, "Undone: back to Preparing")).toBeVisible();
+    await expect(text(staff, "Undone: back to Ready")).toBeVisible();
     await expect(text(staff, "Demo Customer")).toBeVisible();
   });
 
@@ -672,8 +689,8 @@ test("the kitchen cancels an order and the customer gets the money back", async 
   });
 
   await test.step("staff cancel it, after being asked for a reason", async () => {
-    await ticket().getByRole("link", { name: /^Details or cancel/ }).click();
-    await staff.getByRole("button", { name: "Cancel this order…" }).click();
+    await more(staff, reference);
+    await staff.getByRole("link", { name: "Cancel the order…" }).click();
     await staff.getByRole("button", { name: "Cancel and refund £10.95" }).click();
     await expect(text(staff, "Choose a reason.")).toBeVisible();
     await staff.getByLabel("Sold out").check();
@@ -800,7 +817,8 @@ test("a customer has an order delivered", async ({ browser }) => {
   await test.step("the kitchen can send it out itself, and take that back", async () => {
     await ticket().getByRole("button", { name: /^Sent out/ }).click();
     await expect(delivery()).toHaveCount(0);
-    await staff.getByRole("button", { name: /^Undo/ }).click();
+    await more(staff, reference);
+    await staff.getByRole("button", { name: "Undo “sent out”" }).click();
     await expect(delivery()).toBeVisible();
   });
 
@@ -821,7 +839,8 @@ test("a customer has an order delivered", async ({ browser }) => {
   });
 
   await test.step("the driver delivers it, and an admin can still read the messages", async () => {
-    await ticket().getByRole("link", { name: /^Details or cancel/ }).click();
+    await more(staff, reference);
+    await staff.getByRole("link", { name: "See the details" }).click();
     await expect(text(staff, "2 Example Road, Altrincham, WA14 1AB")).toBeVisible();
     await expect(text(staff, "Demo Driver").first()).toBeVisible();
     await expect(text(staff, "The blue door, please")).toBeVisible();
@@ -906,7 +925,7 @@ test("staff take orders on the till: a table in cash, and a phone order paid at 
   const button = (name: string | RegExp) => staff.getByRole("button", { name }).filter({ visible: true });
   const ticket = (reference: string) => staff.getByRole("article", { name: `Order ${reference}` });
   /** Sends the order and gives the code to call out. */
-  const send = async (name: string) => {
+  const send = async (name: string | RegExp) => {
     await button(name).click();
     await expect(text(staff, "Sent to the kitchen")).toBeVisible();
     return (await text(staff, /^[0-9A-F]{6}$/).innerText()).trim();
@@ -954,6 +973,23 @@ test("staff take orders on the till: a table in cash, and a phone order paid at 
   await expect(ticket(phone)).toHaveCount(0);
   await ticket(table).getByRole("button", { name: /^Served/ }).click();
   await expect(ticket(table)).toHaveCount(0);
+
+  // With automatic accepting on, the next order can be cooked without a tap on Accept.
+  await button("Turn on automatic").click();
+  await expect(text(staff, "Accepting: automatic")).toBeVisible();
+  await staff.getByRole("link", { name: "Till", exact: true }).click();
+  await button("New order").click();
+  await button("BIRYANISM").click();
+  await button(/^Cucumber Raita/).click();
+  await staff.getByRole("radio", { name: "Takeaway" }).filter({ visible: true }).check();
+  const automatic = await send(/^Paid £2.50, send$/);
+  await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+  await expect(ticket(automatic)).toContainText("Accepted");
+  await ticket(automatic).getByRole("button", { name: /^Ready/ }).click();
+  await ticket(automatic).getByRole("button", { name: /^Collected/ }).click();
+  await expect(ticket(automatic)).toHaveCount(0);
+  await button("Turn off automatic").click(); // the other tests use this kitchen too
+  await expect(text(staff, "Accepting: by hand")).toBeVisible();
   expect(problems).toEqual([]);
 });
 

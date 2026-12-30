@@ -19,6 +19,7 @@ import type { StorefrontBrand, StorefrontProduct } from "@/lib/storefront-types"
 import { isPhoto } from "@/lib/photos";
 import { choiceRule } from "@/lib/storefront-text";
 import type { Suggestion } from "@/lib/suggestions";
+import { useModal } from "@/components/ui/use-modal";
 import { RemoveDialog } from "./RemoveDialog";
 import { SuggestionList } from "./SuggestionList";
 
@@ -175,7 +176,7 @@ export function OptionsDialog({
   onClose: () => void;
   onAdd: (selections: Selections, quantity: number, note: string, extras: Suggestion[]) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModal();
   const id = useId();
   const [selections, setSelections] = useState<Selections>(() => (again ? selectionsFrom(product.optionGroups, again.optionIds) : defaultSelections(product.optionGroups)));
   const [quantity, setQuantity] = useState(1);
@@ -186,12 +187,6 @@ export function OptionsDialog({
   const unit = unitPricePence(product, selections);
   const extras = suggestions.filter((s) => extraIds.includes(s.id));
   const total = unit * quantity + extras.reduce((sum, s) => sum + s.pricePence, 0);
-
-  // Native modal: traps focus, closes on Escape, returns focus to the "Add" button.
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
 
   function toggle(groupId: string, optionId: string, single: boolean, max: number) {
     setSelections((s) => {
@@ -205,7 +200,7 @@ export function OptionsDialog({
     <dialog
       ref={ref}
       aria-labelledby={`${id}-title`}
-      onClose={onClose}
+      onClose={(e) => !e.currentTarget.open && onClose()}
       // A sheet from the bottom on phones, a centred box on larger screens.
       className="mx-auto mt-auto mb-0 max-h-[calc(100dvh-2rem)] w-full max-w-lg scroll-pb-28 rounded-t-lg bg-surface p-0 text-ink shadow-raised backdrop:bg-black/60 sm:my-auto sm:rounded-lg"
     >

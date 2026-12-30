@@ -34,6 +34,7 @@ export type Location = {
   postcode: string;
   timeZone: string;
   isActive: boolean;
+  autoAccept: boolean;
   brandIds: string[];
 };
 /** Opening hours and slot rules of a location. A weekday that is missing is closed. */

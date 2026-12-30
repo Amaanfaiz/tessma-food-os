@@ -1,29 +1,24 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import { Button } from "@/components/ui/Button";
+import { useModal } from "@/components/ui/use-modal";
 import { itemKey, type BasketItem } from "@/lib/basket";
 
 const describe = (line: BasketItem) => [...line.optionNames, line.note && `“${line.note}”`].filter(Boolean).join(", ") || "No extras";
 
 /** Asks before the last one of a dish leaves the basket, or which one goes when they were chosen differently. */
 export function RemoveDialog({ name, lines, onClose, onRemove }: { name: string; lines: BasketItem[]; onClose: () => void; onRemove: (line: BasketItem) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModal();
   const id = useId();
   const single = lines.length === 1;
-
-  // Native modal: traps focus, closes on Escape, returns focus to the "−" button.
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
 
   return (
     <dialog
       ref={ref}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-text`}
-      onClose={onClose}
+      onClose={(e) => !e.currentTarget.open && onClose()}
       className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-lg bg-surface p-6 text-ink shadow-raised backdrop:bg-black/60"
     >
       <h2 id={`${id}-title`} className="text-2xl font-bold text-ink">

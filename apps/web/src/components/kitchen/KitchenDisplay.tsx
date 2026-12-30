@@ -2,42 +2,62 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
+import { messageCustomerAction, orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
+import { AutoAcceptSwitch } from "@/components/staff/AutoAcceptSwitch";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
+import { Icon } from "@/components/ui/Icon";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import type { NewMessage } from "@/lib/messages";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { packingText } from "@/lib/packing";
 import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
 import { ringNewOrder, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
 import { DELIVERY_PROBLEMS, originText, statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
 import { useKitchenBoard } from "@/lib/use-kitchen-board";
+import { KitchenDialog, OrderMenu } from "./OrderMenu";
 
-type LastTap = { orderId: string; text: string; undo: Undo };
+type LastTap = { orderId: string; reference: string; did: string; undo: Undo; /** The server's time. */ at: string };
 /** What a tap did, and how to take it back. */
-function lastTap(order: KitchenOrder, change: OrderStep): LastTap {
+function lastTap(order: KitchenOrder, change: OrderStep, at: string): LastTap {
   const did = change.step === "prep" ? (change.to === "ready" ? "ready" : "started") : { accept: "accepted", send_out: "sent out", complete: order.isDelivery ? "delivered" : order.tableLabel ? "served" : "collected" }[change.step];
   return {
     orderId: order.id,
-    text: `Order ${order.reference}: ${did}`,
+    reference: order.reference,
+    did,
+    at,
     undo: change.step === "prep" ? undoPrep(order, change.lineIds, change.to) : { step: change.step },
   };
 }
+
+/** The API refuses it later than this. */
+const BRING_BACK_MINUTES = 15;
+/** Enough for a busy hour; older taps can't be undone from here any more. */
+const KEEP_TAPS = 100;
 
 const PREP_LABEL: Record<PrepStatus, string> = { waiting: "Waiting", preparing: "Cooking", ready: "Ready" };
 
 /** The screen on the kitchen wall: one station's dishes, or all of them. Big targets, no names or addresses. */
 export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; station: string }) {
-  const { board, offline, signedOut, replace } = useKitchenBoard(initial);
+  const { board, offline, signedOut, replace, setAutoAccept } = useKitchenBoard(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [last, setLast] = useState<LastTap | null>(null);
+  /** Said to screen readers. */
+  const [said, setSaid] = useState("");
+  /** The last tap on each order at this screen, to take back from its menu. */
+  const [taps, setTaps] = useState<LastTap[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [showHanded, setShowHanded] = useState(false);
   const sound = useKitchenSound();
   const { location, now } = board;
   const tabs = stationTabs(board);
   const view = tickets(board.orders, station);
   const empty = Object.values(view).every((list) => list.length === 0);
+  const menuOrder = board.orders.find((o) => o.id === open);
+  /** Gone from the screen, but a wrong tap can still be taken back. */
+  const since = new Date(Date.parse(now) - BRING_BACK_MINUTES * 60_000).toISOString();
+  const handed = taps.filter((t) => t.undo.step === "complete" && t.at > since && !board.orders.some((o) => o.id === t.orderId)).reverse();
   const unassigned = tabs.find((t) => t.key === NO_STATION);
 
   // Rings for orders this screen hasn't had before, if there is something in them for this station.
@@ -45,7 +65,9 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
   useEffect(() => {
     const before = seen.current;
     seen.current = new Set([...(before ?? []), ...board.orders.map((o) => o.id)]);
-    if (before && tickets(board.orders, station).fresh.some((t) => !before.has(t.order.id))) ringNewOrder();
+    // One that was accepted automatically never shows as new, but the kitchen must hear it all the same.
+    const { fresh, cooking } = tickets(board.orders, station);
+    if (before && [...fresh, ...cooking].some((t) => t.order.status !== "preparing" && !before.has(t.order.id))) ringNewOrder();
   }, [board, station]);
 
   async function send(orderId: string, ask: () => Promise<OrderStepResult>): Promise<OrderStepResult> {
@@ -59,11 +81,22 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
   }
   async function step(order: KitchenOrder, change: OrderStep) {
     const result = await send(order.id, () => orderStepAction(order.id, change));
-    if (result.ok) setLast(lastTap(order, change));
+    if (!result.ok) return;
+    const tap = lastTap(order, change, now);
+    setTaps((all) => [...all.filter((t) => t.orderId !== order.id), tap].slice(-KEEP_TAPS));
+    setSaid(`Order ${tap.reference}: ${tap.did}`);
   }
-  async function takeBack({ orderId, undo }: LastTap) {
+  async function takeBack({ orderId, reference, did, undo }: LastTap) {
+    setOpen(null);
+    setShowHanded(false);
     const result = await send(orderId, () => undoStepAction(orderId, undo));
-    if (result.ok || result.refused) setLast(null); // after a lost connection it stays, to try again
+    if (result.ok) setSaid(`Order ${reference}: “${did}” undone`);
+    if (result.ok || result.refused) setTaps((all) => all.filter((t) => t.orderId !== orderId)); // after a lost connection it stays, to try again
+  }
+  async function write(orderId: string, message: NewMessage): Promise<string | null> {
+    const result = await messageCustomerAction(orderId, message);
+    if (result.ok) replace(result.order);
+    return result.ok ? null : result.message;
   }
 
   const section = (title: string, list: Ticket[]) =>
@@ -82,6 +115,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
                 busy={busy === ticket.order.id}
                 disabled={busy !== null || signedOut}
                 onStep={(change) => step(ticket.order, change)}
+                onMenu={() => setOpen(ticket.order.id)}
               />
             </li>
           ))}
@@ -96,10 +130,16 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
         <p className={cx("text-ink", sound === "blocked" ? "text-sm font-semibold" : "sr-only")} role="status">
           {sound === "blocked" && "Sound paused. Tap anywhere."}
         </p>
+        {handed.length > 0 && (
+          <Button size="lg" variant="secondary" className="shrink-0" disabled={signedOut} onClick={() => setShowHanded(true)}>
+            Handed over ({handed.length})
+          </Button>
+        )}
         <Button size="lg" variant="secondary" className="ml-auto shrink-0" onClick={() => setKitchenSound(sound !== "on")}>
           {sound === "on" ? "Sound: on" : sound === "off" ? "Sound: off" : "Start the sound"}
         </Button>
       </div>
+      <AutoAcceptSwitch locationId={location.id} on={location.autoAccept} disabled={signedOut} onChanged={setAutoAccept} />
       <nav aria-label="Stations">
         <ul className="flex flex-wrap gap-2">
           {tabs.map((t) => (
@@ -155,17 +195,41 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
       {section("Ready for the driver", view.send)}
       {section("Out for delivery", view.out)}
 
-      {/* At the bottom, so it never moves the orders under someone's finger. Always there, so changes are announced. */}
-      <div role="status" className="sticky bottom-2 z-10">
-        {last && !signedOut && !board.cancelled.some((o) => o.id === last.orderId) && (
-          <div className="flex items-center justify-between gap-3 rounded-md border border-border-strong bg-surface py-2 pl-4 pr-2 shadow-raised">
-            <p className="text-lg font-semibold text-ink">{last.text}</p>
-            <Button size="lg" variant="secondary" loading={busy === last.orderId} loadingLabel="Saving…" disabled={busy !== null} aria-label={`Undo. ${last.text}`} onClick={() => takeBack(last)}>
-              Undo
-            </Button>
-          </div>
-        )}
-      </div>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+      {menuOrder && !signedOut && (
+        <OrderMenu
+          key={menuOrder.id}
+          order={menuOrder}
+          timeZone={location.timeZone}
+          undoes={taps.find((t) => t.orderId === menuOrder.id)?.did ?? null}
+          disabled={busy !== null}
+          onUndo={() => {
+            const tap = taps.find((t) => t.orderId === menuOrder.id);
+            if (tap) void takeBack(tap);
+          }}
+          onMessage={(message) => write(menuOrder.id, message)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {showHanded && handed.length > 0 && !signedOut && (
+        <KitchenDialog title="Handed over" onClose={() => setShowHanded(false)}>
+          <p className="text-ink-muted">Tapped by mistake? You can bring an order back for {BRING_BACK_MINUTES} minutes.</p>
+          <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+            {handed.map((tap) => (
+              <li key={tap.orderId} className="flex items-center justify-between gap-3">
+                <span className="text-lg text-ink">
+                  <span className="font-bold tracking-wider">{tap.reference}</span> · {tap.did}
+                </span>
+                <Button size="lg" variant="secondary" disabled={busy !== null} aria-label={`Bring back order ${tap.reference}`} onClick={() => void takeBack(tap)}>
+                  Bring back
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </KitchenDialog>
+      )}
     </div>
   );
 }
@@ -177,6 +241,7 @@ function TicketCard({
   busy,
   disabled,
   onStep,
+  onMenu,
 }: {
   ticket: Ticket;
   now: string;
@@ -184,6 +249,7 @@ function TicketCard({
   busy: boolean;
   disabled: boolean;
   onStep: (change: OrderStep) => void;
+  onMenu: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const day = slotDay(order.collectionAt, timeZone);
@@ -208,7 +274,13 @@ function TicketCard({
             {origin && ` · ${origin}`}
           </p>
         </div>
-        {late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
+        <div className="flex shrink-0 items-center gap-2">
+          {late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
+          {/* In the corner, far from the big button below. */}
+          <button type="button" aria-haspopup="dialog" aria-label={`More for order ${order.reference}: undo, message or cancel`} disabled={disabled} onClick={onMenu} className="-mr-2 -mt-2 inline-flex size-12 items-center justify-center rounded-md border border-border-strong bg-surface text-ink hover:bg-canvas disabled:opacity-60">
+            <Icon name="more" className="size-7 stroke-[4]" />
+          </button>
+        </div>
       </header>
       {/* On every station's screen, until it is handed over. */}
       {order.allergies && (
@@ -242,7 +314,7 @@ function TicketCard({
       )}
       {order.status === "placed" && order.allergies && confirming && (
         <div role="group" aria-label={`Allergy on order ${order.reference}`} className="flex flex-col gap-2">
-          <p className="font-semibold text-ink">Can the kitchen make this safely? If not, open the details and cancel it.</p>
+          <p className="font-semibold text-ink">Can the kitchen make this safely? If not, cancel it with the three dots above.</p>
           {button("Allergy read, accept", { step: "accept", allergiesRead: true })}
           <Button size="lg" fullWidth variant="secondary" disabled={disabled} onClick={() => setConfirming(false)}>
             Back
@@ -263,9 +335,6 @@ function TicketCard({
         </Link>
       )}
       {order.status === "out_for_delivery" && button("Delivered", { step: "complete" })}
-      <Link href={`/staff/orders/${order.id}`} className="inline-flex min-h-11 items-center self-center font-semibold text-ink underline">
-        Details or cancel<span className="sr-only">: order {order.reference}</span>
-      </Link>
     </article>
   );
 }

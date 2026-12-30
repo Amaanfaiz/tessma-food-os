@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AutoAcceptSwitch } from "@/components/staff/AutoAcceptSwitch";
 import { CollectionSettingsForm } from "@/components/staff/CollectionSettingsForm";
 import { DeliverySettingsForm } from "@/components/staff/DeliverySettingsForm";
 import { LocationBrandsForm, LocationForm } from "@/components/staff/LocationForm";
@@ -70,6 +71,12 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
               Opening hours and collection
             </h2>
             <CollectionSettingsForm locationId={location.id} settings={settings} />
+          </section>
+          <section aria-labelledby="accepting-heading" className="flex flex-col gap-4">
+            <h2 id="accepting-heading" className="text-xl font-bold text-ink">
+              Accepting orders
+            </h2>
+            <AutoAcceptSwitch locationId={location.id} on={location.autoAccept} />
           </section>
           <section aria-labelledby="delivery-heading" className="flex flex-col gap-4 lg:order-last">
             <h2 id="delivery-heading" className="text-xl font-bold text-ink">

@@ -6,6 +6,7 @@ import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { autoAccept } from '../orders/order-status.js';
 import { NOT_PAID_YET, tillProvider } from '../payments/till-payment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
@@ -114,6 +115,7 @@ export class TillService {
       { tenantId, actorUserId, action: 'order.taken', entityType: 'order', entityId: placed.id, changes: { kind: order.kind, payment: order.payment, totalPence: placed.totalPence } },
       tx,
     );
+    await autoAccept(tx, tenantId, placed.id);
     return placed;
   }
 

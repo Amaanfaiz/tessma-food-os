@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { apiRequest } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
+import type { NewMessage } from "@/lib/messages";
 import type { KitchenOrder, OrderDetail, Undo } from "@/lib/order-types";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
@@ -27,11 +28,28 @@ export async function undoStepAction(orderId: string, undo: Undo): Promise<Order
   return send(await tokenOrSignIn(), orderId, "undo", undo);
 }
 
+/** Shows a message on the customer's order page. Safe to repeat with the same key. */
+export async function messageCustomerAction(orderId: string, input: NewMessage): Promise<OrderStepResult> {
+  return send(await tokenOrSignIn(), orderId, "kitchen-messages", { text: input?.text, key: input?.key });
+}
+
 async function send(token: string, orderId: string, path: string, body?: object): Promise<OrderStepResult> {
   const result = await apiRequest<KitchenOrder>(`/v1/orders/${encodeURIComponent(orderId)}/${path}`, { method: "POST", token, body });
   if (result.ok) return { ok: true, order: result.data };
   if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
   return { ok: false, message: result.status === 0 ? "No connection. Try again: repeating a step is safe." : result.message, refused: result.status === 409 };
+}
+
+/** Who accepts new orders in a kitchen: the system (`on`) or its staff. Admins and that kitchen's own staff may (the API checks). */
+export async function setAutoAcceptAction(locationId: string, on: boolean): Promise<{ ok: true } | { ok: false; message: string }> {
+  const token = await tokenOrSignIn();
+  const result = await apiRequest(`/v1/locations/${encodeURIComponent(locationId)}/auto-accept`, { method: "PUT", token, body: { on } });
+  if (result.ok) {
+    refresh();
+    return { ok: true };
+  }
+  if (result.status === 401) return { ok: false, message: "You’ve been signed out. Sign in again." };
+  return { ok: false, message: result.status === 0 ? "No connection. Nothing was changed. Try again." : result.message };
 }
 
 /** Cancels an order and refunds it. Sent again, it only retries a refund that failed. */

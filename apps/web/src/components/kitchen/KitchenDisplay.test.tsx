@@ -4,8 +4,8 @@ import { REFRESH_MS } from "@/lib/use-kitchen-board";
 import type { KitchenBoard, KitchenOrder } from "@/lib/order-types";
 import { KitchenDisplay } from "./KitchenDisplay";
 
-const { step, undo } = vi.hoisted(() => ({ step: vi.fn(), undo: vi.fn() }));
-vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo }));
+const { step, undo, auto, write } = vi.hoisted(() => ({ step: vi.fn(), undo: vi.fn(), auto: vi.fn(), write: vi.fn() }));
+vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto, messageCustomerAction: write }));
 
 const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrder => ({
   id: reference,
@@ -21,12 +21,13 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   napkins: false,
   driverName: null,
   deliveryProblem: null,
+  messages: [],
   lines: [{ id: `${reference}-1`, name: "Fries", brandName: "B", options: [], quantity: 1, note: null, stationId: "fryer", prepStatus: "waiting" }],
   ...over,
 });
 const board = (...orders: KitchenOrder[]): KitchenBoard => ({
   now: "2026-12-15T12:00:00.000Z",
-  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London" },
+  location: { id: "loc", name: "Kitchen", timeZone: "Europe/London", autoAccept: false },
   stations: [{ id: "fryer", name: "Fryer" }],
   orders,
   cancelled: [],
@@ -42,6 +43,15 @@ describe("KitchenDisplay", () => {
     fetchMock.mockReset();
     step.mockReset();
     undo.mockReset();
+    write.mockReset();
+    // jsdom has no modal dialogs
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -69,6 +79,22 @@ describe("KitchenDisplay", () => {
     expect(screen.getByText("Allergy: peanuts")).toBeTruthy(); // still there while cooking
   });
 
+  it("switches between accepting by hand and automatically, and stays put when that fails", async () => {
+    const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+    auto.mockResolvedValueOnce({ ok: false, message: "No connection. Nothing was changed. Try again." }).mockResolvedValue({ ok: true });
+    render(<KitchenDisplay initial={board()} station="all" />);
+    expect(screen.getByText("Accepting: by hand")).toBeTruthy();
+    await press("Turn on automatic");
+    expect(screen.getByRole("alert").textContent).toContain("Nothing was changed");
+    expect(screen.getByText("Accepting: by hand")).toBeTruthy();
+    await press("Turn on automatic");
+    expect(auto).toHaveBeenLastCalledWith("loc", true);
+    expect(screen.getByText("Accepting: automatic")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await press("Turn off automatic");
+    expect(auto).toHaveBeenLastCalledWith("loc", false);
+  });
+
   it("shows the table, and asks for the money before a phone order is handed over", () => {
     const table = order("AAA111", { status: "ready", channel: "counter", tableLabel: "12" });
     const phone = order("BBB222", { status: "ready", channel: "phone", unpaid: true });
@@ -76,7 +102,7 @@ describe("KitchenDisplay", () => {
     expect(screen.getByText(/· Table 12/)).toBeTruthy();
     expect(screen.getByText(/· Phone order/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Served: order AAA111" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /BBB222/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Collected.*BBB222/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Take the payment: order BBB222" }).getAttribute("href")).toBe("/staff/orders/BBB222");
   });
 
@@ -86,6 +112,26 @@ describe("KitchenDisplay", () => {
     render(<KitchenDisplay initial={board(out, back)} station="all" />);
     expect(screen.getByText("Driver: Demo Driver")).toBeTruthy();
     expect(screen.getByText("Brought back: Nobody came to the door")).toBeTruthy();
+  });
+
+  it("keeps messages, details and cancelling behind the three dots", async () => {
+    const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+    const placed = order("AAA111");
+    render(<KitchenDisplay initial={board(placed, order("BBB222", { channel: "counter" }))} station="all" />);
+    expect(screen.queryByRole("link", { name: /Cancel|details/i })).toBeNull();
+    await press(/^More for order AAA111/);
+    expect(screen.getByRole("link", { name: "Cancel the order…" }).getAttribute("href")).toBe("/staff/orders/AAA111?cancel=1");
+    await press("Message the customer");
+    write.mockResolvedValueOnce({ ok: false, message: "No connection." });
+    await press("We’ll call you in a moment.");
+    expect(screen.getByRole("alert").textContent).toContain("No connection.");
+    write.mockImplementationOnce(async (_id: string, m: { text: string }) => ({ ok: true, order: { ...placed, messages: [{ id: "m1", text: m.text, at: placed.collectionAt }] } }));
+    await press("We’ll call you in a moment.");
+    expect(write.mock.calls[1]).toEqual(write.mock.calls[0]); // the same key, so it can't arrive twice
+    expect(screen.getByRole("log").textContent).toContain("We’ll call you in a moment.");
+    await press("Close");
+    await press(/^More for order BBB222/); // taken at the till: no page to read it on
+    expect(screen.queryByRole("button", { name: "Message the customer" })).toBeNull();
   });
 
   it("shows new orders by itself (AC-06)", async () => {
@@ -120,6 +166,7 @@ describe("KitchenDisplay", () => {
 
   describe("undo", () => {
     const tap = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+    const menu = (reference: string) => tap(`More for order ${reference}: undo, message or cancel`);
     const line = (id: string, prepStatus: "waiting" | "preparing") => ({ ...order("X").lines[0], id, prepStatus });
 
     it("takes back a wrong Ready: each dish returns to what it was", async () => {
@@ -130,13 +177,17 @@ describe("KitchenDisplay", () => {
       expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
       await tap("Ready: order AAA111");
       expect(screen.getByText("Order AAA111: ready")).toBeTruthy();
-      await tap(/^Undo/);
+      expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull(); // nothing to hit by accident
+      await menu("AAA111");
+      await tap("Undo “ready”");
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(undo).toHaveBeenCalledWith("AAA111", {
         step: "prep",
         from: "ready",
         lines: [{ id: "l1", to: "preparing" }, { id: "l2", to: "waiting" }],
       });
       expect(screen.getByText("Preparing")).toBeTruthy();
+      await menu("AAA111");
       expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
     });
 
@@ -147,8 +198,10 @@ describe("KitchenDisplay", () => {
       render(<KitchenDisplay initial={board(ready, order("BBB222", { status: "ready" }))} station="all" />);
       await tap("Collected: order AAA111");
       expect(screen.queryByText("AAA111")).toBeNull();
-      await tap(/^Undo/);
+      await tap("Handed over (1)");
+      await tap("Bring back order AAA111");
       expect(undo).toHaveBeenCalledWith("AAA111", { step: "complete" });
+      expect(screen.queryByRole("button", { name: /^Handed over/ })).toBeNull();
       expect(screen.getAllByRole("article").map((a) => a.getAttribute("aria-label"))).toEqual(["Order AAA111", "Order BBB222"]);
     });
 
@@ -166,7 +219,8 @@ describe("KitchenDisplay", () => {
       expect(screen.getByText("Order AAA111: sent out")).toBeTruthy();
       await tap("Delivered: order AAA111");
       expect(screen.queryByText("AAA111")).toBeNull();
-      await tap("Undo. Order AAA111: delivered");
+      await tap("Handed over (1)");
+      await tap("Bring back order AAA111");
       expect(undo).toHaveBeenCalledWith("AAA111", { step: "complete" });
       expect(screen.getByRole("region", { name: "Out for delivery" })).toBeTruthy();
     });
@@ -176,10 +230,13 @@ describe("KitchenDisplay", () => {
       undo.mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce({ ok: false, message: "This order has moved on.", refused: true });
       render(<KitchenDisplay initial={board(order("AAA111"))} station="all" />);
       await tap("Accept: order AAA111");
-      await tap(/^Undo/);
+      await menu("AAA111");
+      await tap("Undo “accepted”");
       expect(screen.getByRole("alert").textContent).toContain("No connection");
-      await tap(/^Undo/);
+      await menu("AAA111");
+      await tap("Undo “accepted”");
       expect(screen.getByRole("alert").textContent).toContain("moved on");
+      await menu("AAA111");
       expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
     });
   });
@@ -237,6 +294,16 @@ describe("KitchenDisplay", () => {
       expect(notes).toHaveBeenCalledTimes(CHIME);
     });
 
+    it("rings for an order that was accepted automatically", async () => {
+      render(<KitchenDisplay initial={board()} station="all" />);
+      await tap("Sound: off");
+      notes.mockReset();
+      fetchMock.mockImplementation(async () => answer(board(order("AAA111", { status: "accepted" }))));
+      await refresh();
+      await refresh();
+      expect(notes).toHaveBeenCalledTimes(CHIME);
+    });
+
     it("a station's screen rings only for its own dishes", async () => {
       render(<KitchenDisplay initial={board()} station="fryer" />);
       await tap("Sound: off");
@@ -273,6 +340,7 @@ describe("KitchenDisplay", () => {
     fetchMock.mockResolvedValue(answer({ ...board(), cancelled: [{ id: "AAA111", reference: "AAA111" }] }));
     render(<KitchenDisplay initial={board(order("AAA111"))} station="all" />);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Accept: order AAA111" })));
+    fireEvent.click(screen.getByRole("button", { name: /^More for order AAA111/ }));
     expect(screen.getByRole("button", { name: /^Undo/ })).toBeTruthy();
     await refresh();
     expect(screen.getByRole("alert").textContent).toContain("Cancelled, stop cooking: AAA111");

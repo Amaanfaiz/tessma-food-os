@@ -101,6 +101,18 @@ describe('till (e2e)', { timeout: 20_000 }, () => {
     expect(menus[0].categories[0].products[0]).toMatchObject({ name: 'Burger', pricePence: 600, optionGroups: [{ options: [{ id: large }] }] });
   });
 
+  it('a kitchen that accepts automatically does that for these orders too, except with an allergy', async () => {
+    const where = { id: a.location.id };
+    await prisma.location.update({ where, data: { autoAccept: true } });
+    try {
+      expect((await onScreen(await placed())).status).toBe('accepted');
+      expect((await onScreen(await placed(phone()))).status).toBe('accepted');
+      expect((await onScreen(await placed(order({ allergies: 'milk' })))).status).toBe('placed');
+    } finally {
+      await prisma.location.update({ where, data: { autoAccept: false } });
+    }
+  });
+
   it('is for admins and that kitchen’s staff only', async () => {
     for (const [token, status] of [[null, 401], [driver, 403], [southKitchen, 404], [adminB, 404]] as const) {
       await call('get', `${till()}/menu`, token).expect(status);

@@ -1,0 +1,82 @@
+"use client";
+
+import Link from "next/link";
+import { useId, useState, type ReactNode } from "react";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { Messages } from "@/components/ui/Messages";
+import { useModal } from "@/components/ui/use-modal";
+import { KITCHEN_REPLIES, type NewMessage } from "@/lib/messages";
+import type { KitchenOrder } from "@/lib/order-types";
+
+/** A window over the kitchen's screen. Native modal: traps focus, closes on Escape, and gives the focus back. */
+export function KitchenDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useModal();
+  const id = useId();
+  return (
+    <dialog ref={ref} aria-labelledby={id} onClose={(e) => !e.currentTarget.open && onClose()} className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-lg bg-surface p-6 text-ink shadow-raised backdrop:bg-black/60">
+      <div className="flex flex-col gap-4">
+        <h2 id={id} className="text-2xl font-bold text-ink">
+          {title}
+        </h2>
+        {children}
+        <Button size="lg" variant="secondary" fullWidth onClick={() => ref.current?.close()}>
+          Close
+        </Button>
+      </div>
+    </dialog>
+  );
+}
+
+type Props = {
+  order: KitchenOrder;
+  timeZone: string;
+  /** What this screen did last with the order: "ready". Null = nothing to take back. */
+  undoes: string | null;
+  disabled: boolean;
+  onUndo: () => void;
+  onMessage: (message: NewMessage) => Promise<string | null>;
+  onClose: () => void;
+};
+
+/** Everything that isn't the next step of an order, away from the big buttons, so nobody hits it by accident. */
+export function OrderMenu({ order, timeZone, undoes, disabled, onUndo, onMessage, onClose }: Props) {
+  const [writing, setWriting] = useState(false);
+  const page = `/staff/orders/${order.id}`;
+  const link = buttonClass({ size: "lg", variant: "secondary", fullWidth: true });
+  return (
+    <KitchenDialog title={`Order ${order.reference}`} onClose={onClose}>
+      {writing ? (
+        <Messages
+          messages={order.messages.map((m) => ({ ...m, from: "kitchen" }))}
+          me="kitchen"
+          otherName="Customer"
+          label="Messages to the customer"
+          hint="It shows on the customer’s order page. They can’t answer there."
+          timeZone={timeZone}
+          replies={KITCHEN_REPLIES}
+          onSend={onMessage}
+        />
+      ) : (
+        <>
+          {undoes && (
+            <Button size="lg" variant="secondary" fullWidth disabled={disabled} onClick={onUndo}>
+              Undo “{undoes}”
+            </Button>
+          )}
+          {/* Only an online order has a page where the customer can read it. */}
+          {order.channel === "online" && (
+            <Button size="lg" variant="secondary" fullWidth disabled={disabled} onClick={() => setWriting(true)}>
+              Message the customer
+            </Button>
+          )}
+          <Link href={page} className={link} onClick={onClose}>
+            See the details
+          </Link>
+          <Link href={`${page}?cancel=1`} className={link} onClick={onClose}>
+            Cancel the order…
+          </Link>
+        </>
+      )}
+    </KitchenDialog>
+  );
+}

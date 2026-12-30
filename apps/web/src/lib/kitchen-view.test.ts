@@ -7,7 +7,7 @@ const order = (id: string, status: OrderStatus, lines: [station: string | null, 
   id,
   reference: id,
   status,
-  isDelivery: false, channel: "online", tableLabel: null, unpaid: false, allergies: null, cutlerySets: 0, napkins: false, driverName: null, deliveryProblem: null, collectionAt: "2026-12-15T13:00:00.000Z",
+  isDelivery: false, channel: "online", tableLabel: null, unpaid: false, allergies: null, cutlerySets: 0, napkins: false, driverName: null, deliveryProblem: null, messages: [], collectionAt: "2026-12-15T13:00:00.000Z",
   lines: lines.map(([stationId, prepStatus], i) => ({
     id: `${id}-${i}`, name: "Dish", brandName: "B", options: [], quantity: 1, note: null, stationId, prepStatus,
   })),
@@ -36,7 +36,7 @@ describe("kitchen view", () => {
   });
 
   it("dishes without a station get their own tab, only when there are some", () => {
-    const board = { now: "", location: { id: "l", name: "L", timeZone: "Europe/London" }, stations: [{ id: "grill", name: "Grill" }], cancelled: [], orders };
+    const board = { now: "", location: { id: "l", name: "L", timeZone: "Europe/London", autoAccept: false }, stations: [{ id: "grill", name: "Grill" }], cancelled: [], orders };
     expect(stationTabs(board).map((t) => [t.key, t.count])).toEqual([[ALL, 4], ["grill", 1], [NO_STATION, 1]]);
     expect(stationTabs({ ...board, orders: orders.slice(0, 3) }).map((t) => t.key)).toEqual([ALL, "grill"]);
   });
