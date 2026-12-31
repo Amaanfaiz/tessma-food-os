@@ -94,6 +94,7 @@ describe('staff accounts and kitchen access (e2e)', { timeout: 20_000 }, () => {
       isActive: true,
       mustChangePassword: true,
       locationIds: [north],
+      brand: null,
     });
     expect(temporaryPassword).toMatch(/^([a-z2-9]{4}-){3}[a-z2-9]{4}$/);
 

@@ -9,7 +9,7 @@ const actions = vi.hoisted(() => ({ setSoldOutAction: vi.fn(), askPriceAction: v
 vi.mock("@/app/staff/dish-actions", () => actions);
 
 const dish: KitchenDish = { id: "d1", name: "Burger", photo: null, pricePence: 900, brandPricePence: 900, soldOut: false, soldOutEverywhere: false, next: null, asked: null, declined: null };
-const row = (over: Partial<KitchenDish> = {}, isAdmin = false) => render(<KitchenDishRow locationId="k1" dish={{ ...dish, ...over }} isAdmin={isAdmin} />);
+const row = (over: Partial<KitchenDish> = {}, pricing: "set" | "ask" | "view" = "ask") => render(<KitchenDishRow locationId="k1" dish={{ ...dish, ...over }} pricing={pricing} />);
 const button = (name: string | RegExp) => screen.queryByRole("button", { name });
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
 const request: PriceRequest = {
@@ -53,12 +53,18 @@ describe("a dish in one kitchen", () => {
 
   it("goes back to the brand’s price, and an admin asks nobody", async () => {
     actions.askPriceAction.mockResolvedValueOnce({ status: "saved", attempt: 1 });
-    row({ pricePence: 1050 }, true);
+    row({ pricePence: 1050 }, "set");
     expect(screen.getByText(/brand price £9.00/)).toBeTruthy();
     await press("Change price: Burger");
     expect(button("Save price")).toBeTruthy();
     await press("Use the brand’s £9.00");
     expect((actions.askPriceAction.mock.calls[0][3] as FormData).get("use")).toBe("brand");
+  });
+
+  it("a brand manager marks it sold out, and only sees the price", () => {
+    row({ asked: { pricePence: 1100, by: "Mo" } }, "view");
+    expect(screen.getByText("Mo asked for £11.00.")).toBeTruthy();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Mark sold out"]);
   });
 
   it("a question that is still open can be taken back", async () => {

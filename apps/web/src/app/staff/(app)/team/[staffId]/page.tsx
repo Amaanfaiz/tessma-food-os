@@ -4,9 +4,10 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/staff/PageHeader";
 import { EditStaffForm, ResetPasswordForm } from "@/components/staff/TeamForms";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import type { Location, StaffAccount } from "@/lib/api";
+import type { StaffAccount } from "@/lib/api";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 import { runsKitchens } from "@/lib/staff-roles";
+import { teamKitchens } from "@/lib/team-kitchens";
 
 export default function StaffMemberPage({ params }: PageProps<"/staff/team/[staffId]">) {
   return (
@@ -20,13 +21,12 @@ async function StaffMember({ params }: { params: Promise<{ staffId: string }> })
   const { staffId } = await params;
   const { me } = await requireStaff();
   if (!runsKitchens(me.user.role)) return <ErrorState title="Only admins and managers can see the team." />;
-  const [result, locations] = await Promise.all([
+  const [result, kitchens] = await Promise.all([
     staffGet<StaffAccount>(`/v1/staff/${encodeURIComponent(staffId)}`),
-    staffGet<Location[]>("/v1/locations"),
+    teamKitchens(),
   ]);
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const staff = unwrap(result);
-  const kitchens = unwrap(locations).map(({ id, name }) => ({ id, name }));
   const isSelf = staff.id === me.user.id;
   const isAdmin = me.user.role === "admin";
   if (!staff.canChange) {

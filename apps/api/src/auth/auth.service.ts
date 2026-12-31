@@ -18,6 +18,8 @@ export interface SignInResult {
 export interface MeDto {
   user: StaffUserDto & { mustChangePassword: boolean };
   tenant: { id: string; name: string };
+  /** What a brand manager looks after; null for everyone else. */
+  looksAfter: { kitchen: { id: string; name: string }; brand: { id: string; name: string } } | null;
 }
 
 const INVALID = () =>
@@ -25,6 +27,8 @@ const INVALID = () =>
 
 const invalidField = (path: string, message: string) =>
   new ApiError(HttpStatus.BAD_REQUEST, 'validation_failed', 'Some values are not valid.', [{ path, message }]);
+
+const looksAfterSelect = { brand: { select: { id: true, name: true } }, locations: { select: { location: { select: { id: true, name: true } } }, take: 1 } } as const;
 
 export const normaliseEmail = (email: string) => email.trim().toLowerCase();
 
@@ -84,16 +88,17 @@ export class AuthService {
   async resolveSession(token: string): Promise<AuthContext | null> {
     const session = await this.prisma.staffSession.findUnique({
       where: { tokenHash: hashSessionToken(token) },
-      select: { id: true, tenantId: true, expiresAt: true, user: { select: { id: true, role: true, isActive: true, mustChangePassword: true, locations: { select: { locationId: true } } } } },
+      select: { id: true, tenantId: true, expiresAt: true, user: { select: { id: true, role: true, brandId: true, isActive: true, mustChangePassword: true, locations: { select: { locationId: true } } } } },
     });
     if (!session || session.expiresAt <= new Date() || !session.user.isActive) return null;
-    const { id, role, mustChangePassword, locations } = session.user;
+    const { id, role, brandId, mustChangePassword, locations } = session.user;
     return {
       sessionId: session.id,
       tenantId: session.tenantId,
       userId: id,
       role,
       locationIds: role === 'admin' ? null : locations.map((l) => l.locationId),
+      brandId,
       mustChangePassword,
     };
   }
@@ -139,9 +144,9 @@ export class AuthService {
   async me(auth: AuthContext): Promise<MeDto> {
     const user = await this.prisma.staffUser.findFirstOrThrow({
       where: { tenantId: auth.tenantId, id: auth.userId },
-      select: { id: true, name: true, email: true, role: true, mustChangePassword: true, tenant: { select: { id: true, name: true } } },
+      select: { id: true, name: true, email: true, role: true, mustChangePassword: true, ...looksAfterSelect, tenant: { select: { id: true, name: true } } },
     });
-    const { tenant, ...rest } = user;
-    return { user: rest, tenant };
+    const { tenant, brand, locations: [first], ...rest } = user;
+    return { user: rest, tenant, looksAfter: brand && first ? { kitchen: first.location, brand } : null };
   }
 }

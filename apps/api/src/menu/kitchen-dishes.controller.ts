@@ -18,7 +18,7 @@ import {
 import { KitchenDishesService } from './kitchen-dishes.service.js';
 import { uuid } from './menu.schemas.js';
 
-/** A kitchen's own dishes, for admins and its managers. Every change answers with the dish as it is now. */
+/** A kitchen's own dishes, for admins and its managers. A brand manager: only their brand's, and never the prices (ADR 0045). Every change answers with the dish as it is now. */
 @ApiTags('kitchen dishes')
 @ApiBearerAuth()
 @Roles('admin', 'manager')
@@ -26,15 +26,17 @@ import { uuid } from './menu.schemas.js';
 export class KitchenDishesController {
   constructor(private readonly dishes: KitchenDishesService) {}
 
+  @Roles('admin', 'manager', 'brand_manager')
   @Get()
   async list(
-    @TenantId() tenantId: string,
+    @CurrentAuth() auth: AuthContext,
     @Param('locationId', { schema: uuid }) locationId: string,
     @Query({ schema: listDishesSchema }) query: ListDishes,
   ): Promise<{ data: KitchenDishes }> {
-    return { data: await this.dishes.list(tenantId, locationId, query) };
+    return { data: await this.dishes.list(auth, locationId, query) };
   }
 
+  @Roles('admin', 'manager', 'brand_manager')
   @Put(':productId/sold-out')
   async soldOut(
     @CurrentAuth() auth: AuthContext,

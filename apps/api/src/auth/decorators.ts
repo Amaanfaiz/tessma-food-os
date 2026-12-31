@@ -9,7 +9,7 @@ export const TEMPORARY_PASSWORD_OK = 'tessma:temporaryPasswordOk';
 /** Lets a route run without sign-in. Every other route requires a signed-in member of staff. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
-/** Limits a route (or controller) to these roles. Without it, admins, managers and kitchen staff may call it, but never drivers. */
+/** Limits a route (or controller) to these roles. Without it, admins, managers and kitchen staff may call it, but never drivers or brand managers. Naming brand managers? Then also check `auth.brandId`. */
 export const Roles = (...roles: StaffRole[]) => SetMetadata(ROLES, roles);
 
 /** About your own account: open to every role, also with a temporary password. Every other route waits until they choose their own. */

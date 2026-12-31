@@ -12,7 +12,7 @@ export type SalesReportQuery = z.infer<typeof salesReportSchema>;
 
 export interface SalesTotals {
   orders: number;
-  /** What customers paid, VAT included. */
+  /** What customers paid, VAT included. For a brand manager only for their brand's dishes, here and below. */
   salesPence: number;
   vatPence: number;
   /** What discount codes, loyalty offers and points took off. Already left out of salesPence. */

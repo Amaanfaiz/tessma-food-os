@@ -26,6 +26,7 @@ describe("staff navigation", () => {
     render(<RowNav links={ROW_LINKS.kitchen} />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Orders", "Kitchen", "Till", "Tables", "Brands", "Locations"]);
     expect(ROW_LINKS.driver.map((l) => l.label)).toEqual(["Deliveries"]);
+    expect(ROW_LINKS.brand_manager.map((l) => l.label)).toEqual(["Sold out", "Sales"]);
   });
 
   it("a manager gets the pages of a kitchen, and none about the whole business", () => {

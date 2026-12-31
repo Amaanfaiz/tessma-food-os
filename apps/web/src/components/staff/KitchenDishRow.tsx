@@ -14,8 +14,11 @@ import { formatPence, penceToInput } from "@/lib/money";
 
 const OFFLINE = { ok: false as const, message: "No connection. Check the page and try again." };
 
-/** A dish in one kitchen: sold out at once, and its own price. A manager asks for a price; an admin sets it. */
-export function KitchenDishRow({ locationId, dish, isAdmin }: { locationId: string; dish: KitchenDish; isAdmin: boolean }) {
+/** What this person may do with prices: an admin sets them, a manager asks an admin, a brand manager only sees them. */
+type Pricing = "set" | "ask" | "view";
+
+/** A dish in one kitchen: sold out at once, and its own price. */
+export function KitchenDishRow({ locationId, dish, pricing }: { locationId: string; dish: KitchenDish; pricing: Pricing }) {
   const [busy, setBusy] = useState<"sold-out" | "price" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -55,16 +58,18 @@ export function KitchenDishRow({ locationId, dish, isAdmin }: { locationId: stri
               {dish.soldOut ? "Back on the menu" : "Mark sold out"}
             </Button>
           )}
-          <Button ref={priceButton} variant="ghost" aria-label={`Change price: ${dish.name}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-            Change price
-          </Button>
+          {pricing !== "view" && (
+            <Button ref={priceButton} variant="ghost" aria-label={`Change price: ${dish.name}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+              Change price
+            </Button>
+          )}
         </div>
       </div>
       {news && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Badge tone={news.tone}>{news.label}</Badge>
           <p className="text-sm text-ink">{news.text}</p>
-          {dish.asked && (
+          {dish.asked && pricing !== "view" && (
             <Button variant="ghost" aria-label={`Take it back: the new price of ${dish.name}`} loading={busy === "price"} loadingLabel="Saving…" onClick={() => run("price", () => withdrawPriceAction(locationId, dish.id))}>
               Take it back
             </Button>
@@ -72,7 +77,7 @@ export function KitchenDishRow({ locationId, dish, isAdmin }: { locationId: stri
         </div>
       )}
       {problem && <ErrorState title={problem} />}
-      {open && <PriceForm locationId={locationId} dish={dish} isAdmin={isAdmin} onDone={close} />}
+      {open && <PriceForm locationId={locationId} dish={dish} isAdmin={pricing === "set"} onDone={close} />}
     </div>
   );
 }

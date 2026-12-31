@@ -6,11 +6,13 @@ import "server-only";
  */
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
-export type StaffRole = "admin" | "manager" | "kitchen" | "driver";
+export type StaffRole = "admin" | "manager" | "brand_manager" | "kitchen" | "driver";
 export type StaffUser = { id: string; name: string; email: string; role: StaffRole };
-export type Me = { user: StaffUser & { mustChangePassword: boolean }; tenant: { id: string; name: string } };
+export type Named = { id: string; name: string };
+/** `looksAfter`: what a brand manager has; null for everyone else. */
+export type Me = { user: StaffUser & { mustChangePassword: boolean }; tenant: Named; looksAfter: { kitchen: Named; brand: Named } | null };
 /** An account on the staff screen. `locationIds` is empty for admins, who may open every kitchen. `canChange` false: they also work in a kitchen that isn't yours. */
-export type StaffAccount = StaffUser & { isActive: boolean; mustChangePassword: boolean; locationIds: string[]; canChange: boolean };
+export type StaffAccount = StaffUser & { isActive: boolean; mustChangePassword: boolean; locationIds: string[]; brand: Named | null; canChange: boolean };
 export type IssuedPassword = { staff: StaffAccount; temporaryPassword: string };
 export type Company = { id: string; name: string };
 export type Brand = {

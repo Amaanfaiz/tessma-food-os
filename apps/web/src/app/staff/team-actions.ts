@@ -9,19 +9,25 @@ import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 export type IssuedState = FormState & { issued?: { name: string; email: string; temporaryPassword: string } };
 
 const accountValues = (formData: FormData) => ({
-  ...textValues(formData, ["name", "email", "role", "isActive"]),
+  ...textValues(formData, ["name", "email", "role", "isActive", "brandId"]),
   locationIds: formData.getAll("locationIds").map(String).join(","),
-}) as Record<"name" | "email" | "role" | "isActive" | "locationIds", string>;
+}) as Record<"name" | "email" | "role" | "isActive" | "brandId" | "locationIds", string>;
 const ids = (text: string) => text.split(",").filter(Boolean);
+/** What the role gives access to. Admins have every kitchen; only a brand manager has a brand. */
+const access = ({ role, locationIds, brandId }: ReturnType<typeof accountValues>) => ({
+  role,
+  locationIds: role === "admin" ? [] : ids(locationIds),
+  brandId: role === "brand_manager" ? brandId || null : null,
+});
 
 export async function createStaffAction(prev: IssuedState, formData: FormData): Promise<IssuedState> {
   const token = await tokenOrSignIn();
   const values = accountValues(formData);
-  const { name, email, role } = values;
+  const { name, email } = values;
   const result = await apiRequest<IssuedPassword>("/v1/staff", {
     method: "POST",
     token,
-    body: { name, email, role, locationIds: role === "admin" ? [] : ids(values.locationIds) },
+    body: { name, email, ...access(values) },
   });
   if (!result.ok) return conflictOn("email", failedState(result, values, prev));
   return issued(result.data, "Account created.", prev);
@@ -30,11 +36,10 @@ export async function createStaffAction(prev: IssuedState, formData: FormData): 
 export async function updateStaffAction(staffId: string, prev: FormState, formData: FormData): Promise<FormState> {
   const token = await tokenOrSignIn();
   const values = accountValues(formData);
-  const { name, role } = values;
   const result = await apiRequest<StaffAccount>(`/v1/staff/${encodeURIComponent(staffId)}`, {
     method: "PUT",
     token,
-    body: { name, role, isActive: values.isActive === "on", locationIds: role === "admin" ? [] : ids(values.locationIds) },
+    body: { name: values.name, isActive: values.isActive === "on", ...access(values) },
   });
   if (!result.ok) return conflictOn(null, failedState(result, values, prev));
   redirect("/staff/team");

@@ -42,11 +42,11 @@ export interface TestStaff {
 }
 
 /** A member of staff with a random password (synthetic, never reused). Kitchen staff and drivers get every kitchen the tenant has, unless told. */
-export async function createStaff(prisma: PrismaService, tenantId: string, role: StaffRole, locationIds?: string[]): Promise<TestStaff> {
+export async function createStaff(prisma: PrismaService, tenantId: string, role: StaffRole, locationIds?: string[], brandId?: string): Promise<TestStaff> {
   const email = `${role}-${randomUUID().slice(0, 8)}@example.test`;
   const password = randomBytes(18).toString('base64url');
   const user = await prisma.staffUser.create({
-    data: { tenantId, email, name: `Test ${role}`, role, passwordHash: await hashPassword(password) },
+    data: { tenantId, email, name: `Test ${role}`, role, brandId, passwordHash: await hashPassword(password) },
   });
   if (role !== 'admin') {
     const ids = locationIds ?? (await prisma.location.findMany({ where: { tenantId }, select: { id: true } })).map((l) => l.id);

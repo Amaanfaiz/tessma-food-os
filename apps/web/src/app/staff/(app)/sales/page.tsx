@@ -25,18 +25,24 @@ export default function SalesPage(props: Props) {
 }
 
 async function Sales({ searchParams }: Props) {
-  const { me } = await requireStaff();
-  if (!runsKitchens(me.user.role)) return <ErrorState title="Only admins and managers can see sales." />;
+  const { me } = await requireStaff({ brandManagers: true });
+  const { looksAfter } = me;
+  if (!runsKitchens(me.user.role) && !looksAfter) return <ErrorState title="Only admins and managers can see sales." />;
   const query = await searchParams;
   const period = PERIODS.find((p) => String(p.days) === query.days) ?? PERIODS[1];
-  const locations = unwrap(await staffGet<Location[]>("/v1/locations"));
+  const locations = looksAfter ? [] : unwrap(await staffGet<Location[]>("/v1/locations"));
   const location = locations.find((l) => l.id === query.kitchen); // unknown: all kitchens
-  const report = unwrap(await staffGet<SalesReport>(`/v1/reports/sales?days=${period.days}${location ? `&locationId=${location.id}` : ""}`));
+  const report = unwrap(await staffGet<SalesReport>(`/v1/reports/sales?days=${period.days}${location ? `&locationId=${location.id}` : ""}`, { brandManagers: true }));
   const { totals, previous } = report;
   const href = (days: number, kitchen?: string) => `/staff/sales?days=${days}${kitchen ? `&kitchen=${kitchen}` : ""}`;
 
   return (
     <>
+      {looksAfter && (
+        <p className="text-ink">
+          Only the dishes of <strong>{looksAfter.brand.name}</strong> at {looksAfter.kitchen.name}, without delivery fees.
+        </p>
+      )}
       <div className="flex flex-wrap gap-x-8 gap-y-3">
         <Tabs label="Period" tabs={PERIODS.map((p) => ({ label: p.label, href: href(p.days, location?.id), current: p === period }))} />
         {locations.length > 1 && (
@@ -75,9 +81,11 @@ async function Sales({ searchParams }: Props) {
             </Panel>
           )}
           <div className="grid items-start gap-4 md:grid-cols-2">
-            <Panel title="By brand">
-              <Bars rows={report.brands} />
-            </Panel>
+            {!looksAfter && (
+              <Panel title="By brand">
+                <Bars rows={report.brands} />
+              </Panel>
+            )}
             {locations.length > 1 && !location && (
               <Panel title="By kitchen">
                 <Bars rows={report.locations} />

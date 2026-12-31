@@ -55,10 +55,10 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `campaigns` | An offer to everyone who said yes: its words, an optional discount code, when it goes, and how many people got it ([ADR 0038](../decisions/0038-bulk-offers.md)). |
 | `marketing_messages` | Messages prepared for customers, word for word, one per customer and occasion (for an offer: the campaign's id). **Never sent.** Deleted with the account. |
 | `customer_sessions` | A signed-in customer: SHA-256 hash of the token, expiry. Separate from staff sessions. |
-| `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `manager`, `kitchen` or `driver`), active flag, and whether the password is still temporary. |
+| `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `manager`, `brand_manager`, `kitchen` or `driver`), the brand of a `brand_manager` and of nobody else ([ADR 0045](../decisions/0045-brand-sub-managers.md)), active flag, and whether the password is still temporary. |
 | `kitchen_sold_out` | A dish that is sold out at one kitchen; no row = on sale there ([ADR 0044](../decisions/0044-dishes-per-kitchen.md)). |
 | `kitchen_prices` | Prices kitchens asked for: waiting, approved with a first day, declined or withdrawn. The newest approved one that has started counts, otherwise the product's own; null = back to that (ADR 0044). |
-| `staff_locations` | The kitchens a manager runs, a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
+| `staff_locations` | The kitchens a manager runs, the one kitchen of a brand sub-manager, a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |
 | `audit_events` | Who changed what and when: action, record, new values. Append-only. |
 

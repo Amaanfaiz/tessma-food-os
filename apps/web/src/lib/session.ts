@@ -12,6 +12,7 @@ export const SESSION_COOKIE = "tessma_staff_session";
 export const SIGN_IN_PATH = "/staff/sign-in";
 export const PASSWORD_PATH = "/staff/password";
 export const DRIVER_PATH = "/staff/deliveries";
+const BRAND_PATH = "/staff/dishes";
 
 export async function getSessionToken(): Promise<string | undefined> {
   return (await cookies()).get(SESSION_COOKIE)?.value;
@@ -52,10 +53,14 @@ export async function requireAnyRole(): Promise<{ me: Me; token: string }> {
   return session;
 }
 
-/** Admins and kitchen staff. A driver has one page only, and is sent there (the API refuses them the rest, ADR 0020). */
-export async function requireStaff(): Promise<{ me: Me; token: string }> {
+/** For the few pages a brand manager has too (ADR 0045). */
+type Who = { brandManagers?: boolean };
+
+/** Admins, managers and kitchen staff. Drivers and brand managers are sent to their own pages (the API refuses them the rest). */
+export async function requireStaff({ brandManagers = false }: Who = {}): Promise<{ me: Me; token: string }> {
   const session = await requireAnyRole();
   if (session.me.user.role === "driver") redirect(DRIVER_PATH);
+  if (session.me.user.role === "brand_manager" && !brandManagers) redirect(BRAND_PATH);
   return session;
 }
 
@@ -67,7 +72,7 @@ export function unwrap<T>(result: ApiResult<T>): T {
 }
 
 /** GET with the signed-in user's token. Not for the driver page. */
-export async function staffGet<T>(path: string): Promise<ApiResult<T>> {
-  const { token } = await requireStaff();
+export async function staffGet<T>(path: string, who?: Who): Promise<ApiResult<T>> {
+  const { token } = await requireStaff(who);
   return apiRequest<T>(path, { token });
 }
