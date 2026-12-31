@@ -115,6 +115,7 @@ model Brand {
   products       Product[]
   modifierGroups ModifierGroup[]
   orderLines     OrderLine[]
+  managers       StaffUser[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, slug])
@@ -1045,6 +1046,8 @@ enum StaffRole {
   admin
   /// Runs their own kitchens (ADR 0043).
   manager
+  /// Looks after one brand in one kitchen: its sold-out dishes and its sales (ADR 0045).
+  brand_manager
   /// Sees and progresses orders on the kitchen display.
   kitchen
   /// Takes deliveries to customers, and sees nothing else (ADR 0020).
@@ -1063,12 +1066,15 @@ model StaffUser {
   /// scrypt hash with its parameters and salt (never the password).
   passwordHash       String    @map("password_hash") @db.VarChar(255)
   role               StaffRole
+  /// Only for a brand manager, and always then (database check).
+  brandId            String?   @map("brand_id") @db.Uuid
   isActive           Boolean   @default(true) @map("is_active")
   /// Signed in with a temporary password: nothing else works until they choose their own (ADR 0009).
   mustChangePassword Boolean   @default(false) @map("must_change_password")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  brand           Brand?                 @relation(fields: [tenantId, brandId], references: [tenantId, id], onDelete: Restrict)
   sessions        StaffSession[]
   locations       StaffLocation[]
   auditEvents     AuditEvent[]
@@ -1086,6 +1092,7 @@ model StaffUser {
   pricesDecided   KitchenPrice[]         @relation("KitchenPriceDecided")
 
   @@unique([tenantId, id])
+  @@index([tenantId, brandId])
   @@map("staff_users")
 }
 

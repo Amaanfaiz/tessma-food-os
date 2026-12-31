@@ -28,6 +28,7 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
   every query by it. A record belonging to another tenant is answered exactly like a missing one
   (`404 not_found`), so other businesses' ids can't be probed.
 
+- **A brand sub-manager is refused everywhere except where `@Roles` names them.** Such a route must also keep to `auth.brandId`: no other brand, and no figure that includes one ([ADR 0045](../decisions/0045-brand-sub-managers.md)).
 - **Never read a price or "available" straight from `products` for a customer or an order**: use `kitchenMenu()`, which knows what differs at that kitchen ([ADR 0044](../decisions/0044-dishes-per-kitchen.md)).
 
 ## Responses

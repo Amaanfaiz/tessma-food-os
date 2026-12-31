@@ -28,5 +28,5 @@ rating of every kitchen waits for an admin, who can't watch them all.
 ## Known limits
 - "Sold out" and prices are the same in all kitchens of a brand, so managers can't change them yet.
   Done since: [ADR 0044](0044-dishes-per-kitchen.md).
-- A manager of one brand in one kitchen comes after that.
+- A manager of one brand in one kitchen comes after that. Done since: [ADR 0045](0045-brand-sub-managers.md).
 - "This email already has an account" tells a manager that the address is in use.

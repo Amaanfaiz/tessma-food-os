@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ChooseKitchen } from "@/components/staff/ChooseKitchen";
 import { PageHeader } from "@/components/staff/PageHeader";
@@ -16,7 +17,8 @@ export default function DishesPage() {
 }
 
 async function Dishes() {
-  const { me } = await requireStaff();
+  const { me } = await requireStaff({ brandManagers: true });
+  if (me.looksAfter) redirect(`/staff/dishes/${me.looksAfter.kitchen.id}`);
   if (!runsKitchens(me.user.role)) return <EmptyState title="Only admins and managers can change dishes and prices." />;
   if (me.user.role !== "admin") return <ChooseKitchen screen="dishes" />;
   const requests = unwrap(await staffGet<PriceRequest[]>("/v1/price-requests"));

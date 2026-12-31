@@ -15,13 +15,14 @@ const staffSelect = {
   role: true,
   isActive: true,
   mustChangePassword: true,
+  brand: { select: { id: true, name: true } },
   locations: { select: { locationId: true }, orderBy: { locationId: 'asc' } },
 } as const satisfies Prisma.StaffUserSelect;
 
 /** Whose accounts someone may see: null = everyone's (admins), else those in these kitchens (managers). */
 type Scope = string[] | null;
 /** Managers hire for their kitchens. Only an admin makes managers and admins. */
-const MANAGED_ROLES: StaffRole[] = ['kitchen', 'driver'];
+const MANAGED_ROLES: StaffRole[] = ['brand_manager', 'kitchen', 'driver'];
 
 const forbidden = (message: string) => new ApiError(HttpStatus.FORBIDDEN, 'forbidden', message);
 const mayGive = (scope: Scope, role: StaffRole) => {
@@ -51,7 +52,7 @@ export class StaffService {
     return this.find(this.prisma, tenantId, locationIds, staffId);
   }
 
-  async create(auth: AuthContext, { name, email, role, locationIds }: CreateStaff): Promise<IssuedPassword> {
+  async create(auth: AuthContext, { name, email, role, locationIds, brandId }: CreateStaff): Promise<IssuedPassword> {
     const { tenantId } = auth;
     const password = temporaryPassword();
     const passwordHash = await hashPassword(password);
@@ -59,12 +60,13 @@ export class StaffService {
       () =>
         this.change(auth, async (tx, scope) => {
           mayGive(scope, role);
+          const brand = role === 'brand_manager' ? await this.brandAt(tx, tenantId, scope, brandId, locationIds) : null;
           const { id } = await tx.staffUser.create({
-            data: { tenantId, name, email, role, passwordHash, mustChangePassword: true },
+            data: { tenantId, name, email, role, brandId: brand?.id ?? null, passwordHash, mustChangePassword: true },
             select: { id: true },
           });
           const kitchens = await this.setKitchens(tx, tenantId, scope, id, role === 'admin' ? [] : locationIds);
-          await this.record(tx, auth, 'staff.created', id, { role, locationIds: kitchens });
+          await this.record(tx, auth, 'staff.created', id, { role, locationIds: kitchens, ...(brand && { brand: brand.name }) });
           return this.find(tx, tenantId, scope, id);
         }),
       { notFound: 'Staff account', conflict: 'This email already has an account.' },
@@ -72,7 +74,7 @@ export class StaffService {
     return { staff, temporaryPassword: password };
   }
 
-  async update(auth: AuthContext, staffId: string, { name, role, isActive, locationIds }: UpdateStaff): Promise<StaffAccount> {
+  async update(auth: AuthContext, staffId: string, { name, role, isActive, locationIds, brandId }: UpdateStaff): Promise<StaffAccount> {
     const { tenantId } = auth;
     return this.change(auth, async (tx, scope) => {
       const before = await this.changeable(tx, tenantId, scope, staffId);
@@ -80,12 +82,13 @@ export class StaffService {
         throw ApiError.conflict('You can’t remove your own admin access. Ask another admin.');
       }
       mayGive(scope, role);
-      await tx.staffUser.update({ where: { tenantId_id: { tenantId, id: staffId } }, data: { name, role, isActive } });
+      const brand = role === 'brand_manager' ? await this.brandAt(tx, tenantId, scope, brandId, locationIds) : null;
+      await tx.staffUser.update({ where: { tenantId_id: { tenantId, id: staffId } }, data: { name, role, brandId: brand?.id ?? null, isActive } });
       const kitchens = await this.setKitchens(tx, tenantId, scope, staffId, role === 'admin' ? [] : locationIds);
       // Otherwise an old session would work again once the account is switched back on.
       if (!isActive) await tx.staffSession.deleteMany({ where: { tenantId, userId: staffId } });
       // The names themselves stay out of the append-only log.
-      await this.record(tx, auth, 'staff.updated', staffId, { role, isActive, locationIds: kitchens, nameChanged: name !== before.name });
+      await this.record(tx, auth, 'staff.updated', staffId, { role, isActive, locationIds: kitchens, ...(brand && { brand: brand.name }), nameChanged: name !== before.name });
       return this.find(tx, tenantId, scope, staffId);
     });
   }
@@ -146,6 +149,17 @@ export class StaffService {
     await tx.staffLocation.deleteMany({ where: { tenantId, userId } });
     await tx.staffLocation.createMany({ data: locationIds.map((locationId) => ({ tenantId, userId, locationId })) });
     return locationIds;
+  }
+
+  /** The brand of a brand manager has to trade at their kitchen. A kitchen that isn't yours has no brands for you. */
+  private async brandAt(tx: Prisma.TransactionClient, tenantId: string, scope: Scope, brandId: string | null, locationIds: string[]) {
+    const [locationId] = locationIds;
+    const link =
+      brandId && (!scope || scope.includes(locationId))
+        ? await tx.brandLocation.findFirst({ where: { tenantId, brandId, locationId }, select: { brand: { select: { id: true, name: true } } } })
+        : null;
+    if (!link) throw ApiError.notFound('Brand in this kitchen');
+    return link.brand;
   }
 
   private record(tx: Prisma.TransactionClient, auth: AuthContext, action: string, entityId: string, changes?: Prisma.InputJsonObject) {

@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ForgetOnLeave } from "@/components/ui/ForgetOnLeave";
 import { FormAlert } from "@/components/ui/FormAlert";
+import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
-import type { StaffAccount, StaffRole } from "@/lib/api";
+import type { Named, StaffAccount, StaffRole } from "@/lib/api";
 import { initialFormState, type FormState } from "@/lib/forms";
 import { MANAGED_ROLES, STAFF_ROLES } from "@/lib/staff-roles";
 
-type Kitchen = { id: string; name: string };
+/** `brands`: those that trade there. */
+type Kitchen = Named & { brands: Named[] };
 /** `isAdmin`: may also make managers and admins. */
 type FormProps = { kitchens: Kitchen[]; isAdmin: boolean };
 
@@ -124,7 +126,8 @@ function Access({ state, kitchens, isAdmin, staff }: FormProps & { state: FormSt
           </label>
         ))}
       </fieldset>
-      {role !== "admin" && (
+      {role === "brand_manager" && <OneBrand state={state} kitchens={kitchens} staff={staff} />}
+      {role !== "admin" && role !== "brand_manager" && (
         <fieldset className="flex flex-col gap-1" aria-describedby={e.locationIds ? "kitchens-error" : undefined}>
           <legend className="mb-1 font-semibold text-ink">{role === "driver" ? "Kitchens they deliver for" : role === "manager" ? "Kitchens they run" : "Kitchens they can open"}</legend>
           <FieldError id="kitchens-error" message={e.locationIds} />
@@ -134,6 +137,32 @@ function Access({ state, kitchens, isAdmin, staff }: FormProps & { state: FormSt
           ))}
         </fieldset>
       )}
+    </>
+  );
+}
+
+/** One kitchen, and one of the brands that trade there. */
+function OneBrand({ state: { values: v, fieldErrors: e = {} }, kitchens, staff }: { state: FormState; kitchens: Kitchen[]; staff?: StaffAccount }) {
+  const [kitchenId, setKitchenId] = useState(v?.locationIds.split(",")[0] || staff?.locationIds[0] || (kitchens.length === 1 ? kitchens[0].id : ""));
+  const kitchen = kitchens.find((k) => k.id === kitchenId);
+  return (
+    <>
+      <SelectField label="Kitchen" name="locationIds" value={kitchenId} onChange={(event) => setKitchenId(event.target.value)} error={e.locationIds}>
+        {!kitchen && <option value="">Choose a kitchen</option>}
+        {kitchens.map((k) => (
+          <option key={k.id} value={k.id}>
+            {k.name}
+          </option>
+        ))}
+      </SelectField>
+      <SelectField key={kitchenId} label="Brand" name="brandId" defaultValue={v?.brandId || staff?.brand?.id || ""} error={e.brandId}>
+        <option value="">{kitchen?.brands.length === 0 ? "No brand trades here yet" : "Choose a brand"}</option>
+        {kitchen?.brands.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.name}
+          </option>
+        ))}
+      </SelectField>
     </>
   );
 }

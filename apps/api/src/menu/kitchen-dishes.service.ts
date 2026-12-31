@@ -23,10 +23,10 @@ export class KitchenDishesService {
     private readonly clock: Clock,
   ) {}
 
-  async list(tenantId: string, locationId: string, { brandId }: ListDishes): Promise<KitchenDishes> {
+  async list({ tenantId, brandId: onlyBrand }: AuthContext, locationId: string, { brandId }: ListDishes): Promise<KitchenDishes> {
     const { name, ...kitchen } = await this.kitchen(this.prisma, tenantId, locationId);
     const links = await this.prisma.brandLocation.findMany({
-      where: { tenantId, locationId, isActive: true, brand: { isActive: true } },
+      where: { tenantId, locationId, isActive: true, brand: { isActive: true, ...(onlyBrand && { id: onlyBrand }) } },
       select: { brand: { select: { id: true, name: true } } },
       orderBy: { brand: { name: 'asc' } },
     });
@@ -209,13 +209,13 @@ export class KitchenDishesService {
     productId: string,
     work: (tx: Prisma.TransactionClient, kitchen: Kitchen, dish: KitchenDish) => Promise<{ action: string; changes?: Prisma.InputJsonObject } | null>,
   ): Promise<KitchenDish> {
-    const { tenantId } = auth;
+    const { tenantId, brandId } = auth;
     return withWriteErrors(
       () =>
         this.prisma.$transaction(async (tx) => {
           const { name: kitchenName, ...kitchen } = await this.kitchen(tx, tenantId, locationId);
           const row = await tx.product.findFirst({
-            where: { tenantId, id: productId, brand: { locations: { some: { tenantId, locationId, isActive: true } } } },
+            where: { tenantId, id: productId, ...(brandId && { brandId }), brand: { locations: { some: { tenantId, locationId, isActive: true } } } },
             select: dishSelect,
           });
           if (!row) throw ApiError.notFound('Dish');

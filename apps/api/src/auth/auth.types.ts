@@ -10,6 +10,8 @@ export interface AuthContext {
   role: StaffRole;
   /** The kitchens this person may open; null = all of the tenant's (admins only). */
   locationIds: string[] | null;
+  /** The only brand this person may see, in their one kitchen; null = every brand (all but brand managers). */
+  brandId: string | null;
   /** Signed in with a temporary password: only choosing their own is allowed. */
   mustChangePassword: boolean;
 }

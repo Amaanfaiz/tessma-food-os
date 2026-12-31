@@ -474,7 +474,7 @@ test("a manager runs their own kitchen and hires for it, but sees nothing of the
   await expect(manager.getByRole("link", { name: "Demo Kitchen" })).toBeVisible();
   await expect(manager.getByRole("link", { name: /Demo Admin|Mo Example/ })).toHaveCount(0);
   await manager.getByRole("link", { name: "Add someone" }).click();
-  await expect(manager.getByRole("radio").filter({ visible: true })).toHaveCount(2);
+  await expect(manager.getByRole("radio").filter({ visible: true })).toHaveCount(3);
   await field(manager, "Name").fill("Dee Example");
   await field(manager, "Email").fill("dee@tessma.example.test");
   await manager.getByRole("radio", { name: /^Driver/ }).check();
@@ -497,6 +497,61 @@ test("a manager runs their own kitchen and hires for it, but sees nothing of the
   await expect(admin.getByRole("list", { name: "Activity, newest first" })).toContainText("Dee Example");
 
   expect([...adminProblems, ...managerProblems, ...customerProblems, ...approverProblems]).toEqual([]);
+});
+
+test("a brand sub-manager looks after one brand in one kitchen, and has two pages", async ({ browser }) => {
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const { page: bea, problems: beaProblems } = await openWindow(browser);
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+
+  await admin.goto("/staff/sign-in");
+  await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+  await admin.getByRole("link", { name: "Team", exact: true }).click();
+  await admin.getByRole("link", { name: "Add someone" }).click();
+  await field(admin, "Name").fill("Bea Example");
+  await field(admin, "Email").fill("bea@tessma.example.test");
+  await admin.getByRole("radio", { name: /^Brand sub-manager/ }).check();
+  await expect(field(admin, "Kitchen")).toHaveValue(/.+/); // there is only one
+  await admin.getByRole("button", { name: "Create account" }).click();
+  await expect(text(admin, "Choose a brand.")).toBeVisible();
+  await expect(admin.getByRole("radio", { name: /^Brand sub-manager/ })).toBeChecked();
+  await field(admin, "Brand").selectOption({ label: "BUNMOB" });
+  await admin.getByRole("button", { name: "Create account" }).click();
+  const temporary = (await text(admin, /^([a-z2-9]{4}-){3}[a-z2-9]{4}$/).textContent()) ?? "";
+  await admin.getByRole("link", { name: "Back to the team" }).click();
+  await expect(text(admin, "Altrincham Kitchen · BUNMOB")).toBeVisible();
+
+  await bea.goto("/staff/sign-in");
+  await signIn(bea, "bea@tessma.example.test", temporary);
+  const own = `own-${temporary}`;
+  await field(bea, "Current password").fill(temporary);
+  await field(bea, "New password").fill(own);
+  await field(bea, "New password again").fill(own);
+  await bea.getByRole("button", { name: "Save password" }).click();
+  await expect(bea.getByRole("heading", { name: "BUNMOB · Altrincham Kitchen" })).toBeVisible();
+  await expect(bea.getByRole("navigation", { name: "Staff" }).getByRole("link")).toHaveText(["Sold out", "Sales"]);
+  await expect(bea.getByRole("button", { name: /price/i }).filter({ visible: true })).toHaveCount(0);
+
+  await bea.getByRole("button", { name: "Mark sold out: Classic Smash Burger" }).click();
+  await expect(bea.getByRole("button", { name: "Back on the menu: Classic Smash Burger" })).toBeVisible();
+  await customer.goto("/order/altrincham/bunmob");
+  await expect(customer.getByRole("button", { name: "Add Classic Smash Burger" })).toHaveCount(0);
+  await bea.getByRole("button", { name: "Back on the menu: Classic Smash Burger" }).click();
+  await expect(bea.getByRole("button", { name: "Mark sold out: Classic Smash Burger" })).toBeVisible();
+  await customer.reload();
+  await expect(customer.getByRole("button", { name: "Add Classic Smash Burger" })).toBeVisible();
+
+  await bea.getByRole("link", { name: "Sales", exact: true }).click();
+  await expect(text(bea, "Only the dishes of BUNMOB at Altrincham Kitchen, without delivery fees.")).toBeVisible();
+  await expect(bea.getByRole("heading", { name: "By brand" })).toHaveCount(0);
+
+  // Every other page leads back to their own.
+  for (const path of ["/staff", "/staff/orders", "/staff/kitchen", "/staff/team", "/staff/customers", "/staff/deliveries"]) {
+    await bea.goto(path);
+    await expect(bea.getByRole("heading", { name: "BUNMOB · Altrincham Kitchen" })).toBeVisible();
+  }
+
+  expect([...adminProblems, ...beaProblems, ...customerProblems]).toEqual([]);
 });
 
 test("a customer asks for catering and an admin follows it up", async ({ browser }) => {

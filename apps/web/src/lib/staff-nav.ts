@@ -69,6 +69,10 @@ export const GROUPS = { admin: ADMIN_GROUPS, manager: MANAGER_GROUPS };
 /** Few enough for one row. */
 export const ROW_LINKS: Record<Exclude<StaffRole, keyof typeof GROUPS>, NavLink[]> = {
   kitchen: [OVERVIEW, ...DAILY, ...KITCHENS],
+  brand_manager: [
+    { href: "/staff/dishes", label: "Sold out" },
+    { href: "/staff/sales", label: "Sales" },
+  ],
   driver: [{ href: "/staff/deliveries", label: "Deliveries" }],
 };
 

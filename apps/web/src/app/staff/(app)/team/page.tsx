@@ -16,7 +16,7 @@ export default function TeamPage() {
   );
 }
 
-/** Admins see everyone; managers the kitchen staff and drivers of their own kitchens. */
+/** Admins see everyone; managers the people of their own kitchens. */
 async function Team() {
   const { me } = await requireStaff();
   if (!runsKitchens(me.user.role)) return <ErrorState title="Only admins and managers can see the team." />;
@@ -47,6 +47,7 @@ async function Team() {
               <p className="break-words text-ink-muted">{s.email}</p>
               <p className="text-sm text-ink">
                 {s.role === "admin" ? "All kitchens" : s.locationIds.map((id) => kitchenName.get(id) ?? "Unknown").join(", ") || "No kitchen"}
+                {s.brand && ` · ${s.brand.name}`}
                 {!s.canChange && ", and another kitchen"}
               </p>
             </Card>
