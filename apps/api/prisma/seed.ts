@@ -113,6 +113,7 @@ async function main() {
         addressLine1: '1 Example Street', // synthetic address
         city: 'Altrincham',
         postcode: 'WA14 0ZZ',
+        phone: '0161 496 0100', // Ofcom keeps these numbers for made-up use: nobody has them
         busyOrders: 3, // an example, until the kitchen knows its own numbers
         busyMinutes: 5,
       },

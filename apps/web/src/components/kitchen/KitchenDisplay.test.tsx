@@ -4,8 +4,8 @@ import { REFRESH_MS } from "@/lib/use-kitchen-board";
 import type { KitchenBoard, KitchenOrder } from "@/lib/order-types";
 import { KitchenDisplay } from "./KitchenDisplay";
 
-const { step, undo, auto, online, write, extra, delay } = vi.hoisted(() => ({ extra: vi.fn(), delay: vi.fn(), step: vi.fn(), online: vi.fn(), undo: vi.fn(), auto: vi.fn(), write: vi.fn() }));
-vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto, setOnlineOrdersAction: online, messageCustomerAction: write, setExtraTimeAction: extra, delayOrderAction: delay }));
+const { step, undo, auto, online, write, extra, delay, answered } = vi.hoisted(() => ({ answered: vi.fn(), extra: vi.fn(), delay: vi.fn(), step: vi.fn(), online: vi.fn(), undo: vi.fn(), auto: vi.fn(), write: vi.fn() }));
+vi.mock("@/app/staff/order-actions", () => ({ orderStepAction: step, undoStepAction: undo, setAutoAcceptAction: auto, setOnlineOrdersAction: online, messageCustomerAction: write, setExtraTimeAction: extra, delayOrderAction: delay, answerCancelAction: answered }));
 
 const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrder => ({
   id: reference,
@@ -24,6 +24,7 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   driverName: null,
   deliveryProblem: null,
   messages: [],
+  cancelRequest: null,
   lines: [{ id: `${reference}-1`, name: "Fries", brandName: "B", options: [], quantity: 1, note: null, stationId: "fryer", prepStatus: "waiting" }],
   ...over,
 });
@@ -58,6 +59,29 @@ describe("KitchenDisplay", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("asks the kitchen when a customer wants to cancel, and goes on after the answer", async () => {
+    const asked = (declined: boolean) => ({ cancelRequest: { reason: "Wrong day", at: "2026-12-15T12:01:00.000Z", declined } });
+    render(<KitchenDisplay initial={board(order("AAA", { status: "accepted" }), order("BBB", { status: "accepted" }))} station="all" />);
+    expect(screen.queryByText(/wants to cancel/)).toBeNull();
+    fetchMock.mockImplementation(async () => answer(board(order("AAA", { status: "accepted", ...asked(false) }), order("BBB", { status: "accepted", ...asked(false) }))));
+    await refresh();
+    expect(screen.getAllByText("Customer wants to cancel: “Wrong day”")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Answer: order AAA" }));
+    expect(answered).not.toHaveBeenCalled();
+    answered.mockResolvedValueOnce({ ok: true, order: order("AAA", { status: "accepted", ...asked(true) }) });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "No, keep the order" })));
+    expect(answered).toHaveBeenLastCalledWith("AAA", false);
+    expect(screen.getAllByText(/wants to cancel/)).toHaveLength(1);
+    expect(screen.getByRole("article", { name: "Order AAA" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Answer: order BBB" }));
+    answered.mockResolvedValueOnce({ ok: true, order: order("BBB", { status: "cancelled", ...asked(false) }) });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Yes, cancel and refund" })));
+    expect(answered).toHaveBeenLastCalledWith("BBB", true);
+    expect(screen.queryByRole("article", { name: "Order BBB" })).toBeNull();
   });
 
   it("switches online orders off for a while, says until when, and on again", async () => {

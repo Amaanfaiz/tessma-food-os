@@ -48,10 +48,13 @@ export async function autoAccept(tx: Prisma.TransactionClient, tenantId: string,
   await tx.orderStatusEvent.create({ data: { tenantId, orderId, fromStatus: 'placed', toStatus: 'accepted', note: 'Accepted automatically' } });
 }
 
+/** Who does it. null = the customer, or the system. */
+export type Actor = Pick<AuthContext, 'tenantId'> & { userId: string | null };
+
 /** The new status and its line in the order's history. `also`: what changes with it. */
 export async function setStatus(
   tx: Prisma.TransactionClient,
-  { tenantId, userId }: AuthContext,
+  { tenantId, userId }: Actor,
   orderId: string,
   from: OrderStatus,
   to: OrderStatus,

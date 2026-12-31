@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../auth/password.js';
-import { customerName, ukPhone } from '../checkout/checkout.schemas.js';
+import { customerName } from '../checkout/checkout.schemas.js';
+import { ukPhone } from '../common/uk-phone.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 
 const email = z.string().trim().max(254, 'Email is too long.').pipe(z.email('Enter a valid email address.'));

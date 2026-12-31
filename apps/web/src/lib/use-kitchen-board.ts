@@ -54,7 +54,7 @@ export function useKitchenBoard(initial: KitchenBoard) {
       const others = b.orders.filter((o) => o.id !== order.id);
       // Same order as the API: what is due first. Both values sort as text.
       const key = (o: KitchenOrder) => `${o.collectionAt} ${o.id}`;
-      return { ...b, orders: order.status === "completed" ? others : [...others, order].sort((x, y) => (key(x) < key(y) ? -1 : 1)) };
+      return { ...b, orders: order.status === "completed" || order.status === "cancelled" ? others : [...others, order].sort((x, y) => (key(x) < key(y) ? -1 : 1)) };
     });
   }, []);
 

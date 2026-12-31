@@ -144,6 +144,14 @@ export class OrdersController {
     return { data: await this.orders.cancel(auth, orderId, body) };
   }
 
+  /** Says no to a customer who asked to cancel (ADR 0041). Saying yes is cancelling the order. */
+  @Roles('admin', 'kitchen')
+  @HttpCode(200)
+  @Post('orders/:orderId/cancel-request/decline')
+  async declineCancel(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {
+    return { data: await this.orders.declineCancel(auth, orderId) };
+  }
+
   @HttpCode(200)
   @Post('orders/:orderId/undo')
   async undo(

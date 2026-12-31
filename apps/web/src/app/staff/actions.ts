@@ -58,7 +58,7 @@ export async function saveBrandAction(brandId: string | null, prev: FormState, f
   redirect("/staff/brands");
 }
 
-const LOCATION_FIELDS = ["companyId", "name", "slug", "addressLine1", "city", "postcode", "timeZone"] as const;
+const LOCATION_FIELDS = ["companyId", "name", "slug", "addressLine1", "city", "postcode", "phone", "timeZone"] as const;
 
 /** Creates a location (locationId null) or updates one. */
 export async function saveLocationAction(locationId: string | null, prev: FormState, formData: FormData): Promise<FormState> {

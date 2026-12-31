@@ -28,6 +28,8 @@ export function originText({ channel, tableLabel }: Pick<OrderOrigin, "channel" 
   if (tableLabel) return `Table ${tableLabel}`;
   return { online: null, counter: "Takeaway", phone: "Phone order" }[channel];
 }
+/** `declined`: the kitchen said no. */
+export type CancelRequest = { reason: string; at: string; declined: boolean };
 /** Why a driver brought an order back. */
 export type DeliveryProblem = "nobody_home" | "wrong_address" | "refused" | "other";
 export type KitchenOrder = OrderOrigin & {
@@ -51,6 +53,8 @@ export type KitchenOrder = OrderOrigin & {
   deliveryProblem: DeliveryProblem | null;
   /** What the kitchen wrote to the customer. */
   messages: KitchenMessage[];
+  /** The customer wants to cancel it, after the kitchen accepted. */
+  cancelRequest: CancelRequest | null;
   lines: KitchenLine[];
 };
 /** Takes back one tap. It names the tap, so pressing it twice can't take back anything else. */
@@ -112,6 +116,7 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   driverName: string | null;
   deliveryProblem: DeliveryProblem | null;
   messages: KitchenMessage[];
+  cancelRequest: CancelRequest | null;
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];
 };
 export type StationSetup = {

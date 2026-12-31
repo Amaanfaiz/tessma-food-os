@@ -13,10 +13,12 @@ import { CANCEL_REASONS, canCancel, type OrderDetail } from "@/lib/order-types";
 type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation" | "paymentMethod" | "paymentSimulated"> & {
   /** Ask for the reason straight away: they chose "Cancel" in the kitchen. */
   startOpen?: boolean;
+  /** The customer asked, so that is the likely reason. */
+  asked?: boolean;
 };
 
 /** Cancelling an order, and how that went. Nothing for an order that was handed over or never paid. */
-export function CancelOrder({ id, status, totalPence, customerPhone, cancellation, paymentMethod, paymentSimulated, startOpen = false }: Props) {
+export function CancelOrder({ id, status, totalPence, customerPhone, cancellation, paymentMethod, paymentSimulated, startOpen = false, asked = false }: Props) {
   const [state, action, pending] = useActionState(cancelOrderAction.bind(null, id), initialFormState);
   const [open, setOpen] = useState(startOpen);
   const amount = formatPence(totalPence);
@@ -91,7 +93,7 @@ export function CancelOrder({ id, status, totalPence, customerPhone, cancellatio
             </p>
           )}
           {Object.entries(CANCEL_REASONS).map(([value, label], i) => (
-            <ChoiceRow key={value} type="radio" name="reason" value={value} label={label} invalid={!!reasonError} defaultChecked={state.values?.reason === value} autoFocus={i === 0} />
+            <ChoiceRow key={value} type="radio" name="reason" value={value} label={label} invalid={!!reasonError} defaultChecked={(state.values?.reason ?? (asked ? "customer_asked" : undefined)) === value} autoFocus={i === 0} />
           ))}
         </fieldset>
         <div className="flex flex-wrap gap-3">

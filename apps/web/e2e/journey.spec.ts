@@ -741,6 +741,83 @@ test("the kitchen cancels an order and the customer gets the money back", async 
   expect([...staffProblems, ...customerProblems]).toEqual([]);
 });
 
+test("a customer cancels an order themselves, and asks the kitchen once it is accepted", async ({ browser }) => {
+  const { page: customer, problems } = await openWindow(browser);
+  const { page: friend } = await openWindow(browser);
+  const { page: staff, problems: staffProblems } = await openWindow(browser);
+  let reference = "";
+  const ticket = () => staff.getByRole("article", { name: `Order ${reference}` });
+  const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).filter({ visible: true });
+  const order = async () => {
+    await customer.goto("/order/altrincham/biryanism");
+    await customer.getByRole("button", { name: "Add Chicken Dum Biryani" }).click();
+    await customer.getByRole("dialog").getByRole("button", { name: /^Add 1/ }).click();
+    await expect(customer.getByRole("link", { name: /View basket/ })).toContainText("1 item");
+    await customer.goto("/order/altrincham/checkout");
+    await customer.getByLabel("Name").fill("Demo Customer");
+    await customer.getByLabel("Phone number").fill("07700 900123");
+    const times = customer.getByLabel(/^Collect from/);
+    await times.selectOption((await times.locator("option").last().getAttribute("value")) ?? "");
+    await customer.getByRole("button", { name: /^Place order/ }).click();
+    await expect(customer.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    reference = (await text(customer, /^[0-9A-F]{6}$/).textContent()) ?? "";
+  };
+
+  await staff.goto("/staff/kitchen");
+  await signIn(staff, "kitchen@tessma.example.test", password("BROWSER_TEST_KITCHEN_PASSWORD"));
+  await staff.getByRole("link", { name: "Kitchen", exact: true }).click();
+  await expect(staff.getByRole("navigation", { name: "Stations" })).toBeVisible();
+
+  await test.step("before the kitchen accepts, one tap and a yes cancel it", async () => {
+    await order();
+    await expect(ticket()).toBeVisible();
+    await button(customer, "Cancel my order").click();
+    await button(customer, "Keep my order").click();
+    await button(customer, "Cancel my order").click();
+    await button(customer, "Yes, cancel my order").click();
+    await expect(customer.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
+    await expect(text(customer, /^We’ve refunded £/)).toBeVisible();
+    await expect(ticket()).toHaveCount(0);
+  });
+
+  await test.step("a friend with the link can look, but not cancel", async () => {
+    await order();
+    await friend.goto(customer.url());
+    await expect(friend.getByRole("heading", { name: "Order placed" })).toBeVisible();
+    await expect(button(customer, "Cancel my order")).toBeVisible();
+    await expect(button(friend, "Cancel my order")).toHaveCount(0);
+  });
+
+  await test.step("once accepted they ask, and the kitchen says no", async () => {
+    await ticket().getByRole("button", { name: /^Accept/ }).click();
+    await expect(customer.getByRole("link", { name: "Call 0161 496 0100, the kitchen" })).toBeVisible();
+    await button(customer, "Ask to cancel").click();
+    await button(customer, "Ask the kitchen").click();
+    await expect(text(customer, "Tell the kitchen why.")).toBeVisible();
+    await field(customer, "Why do you want to cancel?").fill("I chose the wrong day.");
+    await button(customer, "Ask the kitchen").click();
+    await expect(customer.getByRole("heading", { name: "You asked to cancel" })).toBeVisible();
+    await expect(ticket()).toContainText("I chose the wrong day.");
+    await ticket().getByRole("button", { name: /^Answer/ }).click();
+    await button(staff, "No, keep the order").click();
+    await expect(customer.getByRole("heading", { name: "Your order goes on" })).toBeVisible();
+    await expect(ticket()).not.toContainText("wants to cancel");
+  });
+
+  await test.step("the next time the kitchen says yes", async () => {
+    await order();
+    await ticket().getByRole("button", { name: /^Accept/ }).click();
+    await button(customer, "Ask to cancel").click();
+    await field(customer, "Why do you want to cancel?").fill("Ordered twice by mistake.");
+    await button(customer, "Ask the kitchen").click();
+    await ticket().getByRole("button", { name: /^Answer/ }).click();
+    await button(staff, "Yes, cancel and refund").click();
+    await expect(customer.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
+    await expect(text(customer, /^It was cancelled because you asked us to/)).toBeVisible();
+  });
+  expect([...problems, ...staffProblems]).toEqual([]);
+});
+
 test("a customer has an order delivered", async ({ browser }) => {
   const { page: staff, problems: staffProblems } = await openWindow(browser);
   const { page: customer, problems: customerProblems } = await openWindow(browser);

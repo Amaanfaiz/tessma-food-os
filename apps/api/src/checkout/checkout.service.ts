@@ -17,6 +17,7 @@ import { ORDER_VIEWS } from '../orders/orders.schemas.js';
 import { OrderPaymentsService } from '../payments/order-payments.service.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NOBODY, placedBy, toOwnOrder, type OrderVisitor, type OwnOrder } from '../orders/order-owner.js';
 import { BasketService } from '../storefront/basket.service.js';
 import { toOrderLines } from '../storefront/order-lines.js';
 import type { CheckoutRequest } from './checkout.schemas.js';
@@ -31,9 +32,9 @@ export interface CustomerOrder {
   steps: OrderStep[];
   /** When it should be ready, or arrive (ADR 0036). null = it is, or it never will be. */
   expected: ExpectedTime | null;
-  /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. `heldOnly`: it was never taken (ADR 0040). */
+  /** The kitchen cancelled it (ADR 0017), or the customer did in time (ADR 0041). `refunded: false` = the money is still on its way. `heldOnly`: it was never taken (ADR 0040). */
   cancellation: { reason: CancelReason; refunded: boolean; heldOnly: boolean } | null;
-  location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
+  location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string; /** null = none to show. */ phone: string | null };
   collectionAt: string;
   /** null = collected. */
   delivery: { postcode: string; from: string; until: string; feePence: number } | null;
@@ -53,6 +54,8 @@ export interface CustomerOrder {
   driverMessages: MessageView[] | null;
   /** From the kitchen, until the order is finished: the link may be shared (ADR 0033). */
   kitchenMessages: KitchenMessageView[];
+  /** What they may still do with it. null = someone else with the link (ADR 0041). */
+  yours: OwnOrder | null;
 }
 
 /** For Stripe's own window in the browser that ordered. Never on the order's page: whoever has it can finish the payment. */
@@ -63,6 +66,9 @@ export type CheckoutResult = CustomerOrder & { bankCheck?: BankCheck };
 
 const orderSelect = {
   id: true,
+  idempotencyKey: true,
+  customerId: true,
+  cancelRequest: { select: { declinedAt: true } },
   status: true,
   cancelReason: true,
   payment: { select: { refundedAt: true, status: true } },
@@ -85,7 +91,7 @@ const orderSelect = {
   driverId: true,
   messages: messagesSelect,
   kitchenMessages: kitchenMessagesSelect,
-  location: { select: { slug: true, name: true, addressLine1: true, city: true, postcode: true, timeZone: true } },
+  location: { select: { slug: true, name: true, addressLine1: true, city: true, postcode: true, timeZone: true, phone: true } },
   lines: {
     orderBy: { id: 'asc' },
     select: { productName: true, quantity: true, lineTotalPence: true, modifiers: true, brand: { select: { name: true } } },
@@ -155,7 +161,7 @@ export class CheckoutService {
   }
 
   /** Public: anyone holding the (unguessable) order id, in the right shop. */
-  async getOrder(tenantSlug: string, orderId: string): Promise<CustomerOrder> {
+  async getOrder(tenantSlug: string, orderId: string, visitor: OrderVisitor = NOBODY): Promise<CustomerOrder> {
     const order = await this.prisma.order.findFirst({ where: { id: orderId, channel: 'online', tenant: { slug: tenantSlug } }, select: orderSelect });
     if (!order) throw ApiError.notFound('Order');
     const times = arrival(order);
@@ -186,6 +192,7 @@ export class CheckoutService {
       feedbackSent: order.feedback !== null,
       driverMessages: openMessages(order),
       kitchenMessages: (ORDER_VIEWS.open as readonly OrderStatus[]).includes(order.status) ? order.kitchenMessages.map(toKitchenMessage) : [],
+      yours: placedBy(order, visitor) ? toOwnOrder(order.status, order.cancelRequest) : null,
     };
   }
 

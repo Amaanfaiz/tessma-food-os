@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { delayOrderAction, messageCustomerAction, orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
+import { answerCancelAction, delayOrderAction, messageCustomerAction, orderStepAction, undoStepAction, type OrderStep, type OrderStepResult } from "@/app/staff/order-actions";
 import { AutoAcceptSwitch } from "@/components/staff/AutoAcceptSwitch";
 import { OnlineOrdersSwitch } from "@/components/staff/OnlineOrdersSwitch";
 import { Badge } from "@/components/ui/Badge";
@@ -38,6 +38,9 @@ const BRING_BACK_MINUTES = 15;
 /** Enough for a busy hour; older taps can't be undone from here any more. */
 const KEEP_TAPS = 100;
 
+/** They asked, and nobody has answered yet (ADR 0041). */
+const wantsToCancel = ({ cancelRequest }: KitchenOrder) => cancelRequest?.declined === false;
+
 const PREP_LABEL: Record<PrepStatus, string> = { waiting: "Waiting", preparing: "Cooking", ready: "Ready" };
 
 /** The screen on the kitchen wall: one station's dishes, or all of them. Big targets, no names or addresses. */
@@ -50,6 +53,8 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
   /** The last tap on each order at this screen, to take back from its menu. */
   const [taps, setTaps] = useState<LastTap[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  /** The open order's window shows the customer's question, not the menu. */
+  const [answering, setAnswering] = useState(false);
   const [showHanded, setShowHanded] = useState(false);
   const sound = useKitchenSound();
   const { location, now } = board;
@@ -71,6 +76,15 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
     const { fresh, cooking } = tickets(board.orders, station);
     if (before && [...fresh, ...cooking].some((t) => t.order.status !== "preparing" && !before.has(t.order.id))) ringNewOrder();
   }, [board, station]);
+
+  // And when a customer asks to cancel: every minute counts, they may be cooking it.
+  const asked = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const before = asked.current;
+    const now = board.orders.filter(wantsToCancel).map((o) => o.id);
+    asked.current = new Set([...(before ?? []), ...now]);
+    if (before && now.some((id) => !before.has(id))) ringNewOrder();
+  }, [board]);
 
   // On every station's screen: nobody may be at the one it belongs to.
   const waiting = unanswered(board);
@@ -107,6 +121,11 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
     const result = await send(id, () => delayOrderAction(id, minutes));
     if (result.ok) setSaid(`Order ${reference}: ready at ${slotTime(result.order.collectionAt, location.timeZone)}`);
   }
+  async function answer({ id, reference }: KitchenOrder, yes: boolean) {
+    setOpen(null);
+    const result = await send(id, () => answerCancelAction(id, yes));
+    if (result.ok) setSaid(`Order ${reference}: ${yes ? "cancelled" : "not cancelled"}`);
+  }
   async function write(orderId: string, message: NewMessage): Promise<string | null> {
     const result = await messageCustomerAction(orderId, message);
     if (result.ok) replace(result.order);
@@ -129,7 +148,10 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
                 busy={busy === ticket.order.id}
                 disabled={busy !== null || signedOut}
                 onStep={(change) => step(ticket.order, change)}
-                onMenu={() => setOpen(ticket.order.id)}
+                onMenu={(question) => {
+                  setAnswering(question);
+                  setOpen(ticket.order.id);
+                }}
               />
             </li>
           ))}
@@ -232,6 +254,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
         <OrderMenu
           key={menuOrder.id}
           order={menuOrder}
+          answering={answering}
           timeZone={location.timeZone}
           undoes={taps.find((t) => t.orderId === menuOrder.id)?.did ?? null}
           disabled={busy !== null}
@@ -241,6 +264,7 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
           }}
           now={now}
           onDelay={(minutes) => void delay(menuOrder, minutes)}
+          onAnswer={(yes) => void answer(menuOrder, yes)}
           onMessage={(message) => write(menuOrder.id, message)}
           onClose={() => setOpen(null)}
         />
@@ -281,7 +305,7 @@ function TicketCard({
   busy: boolean;
   disabled: boolean;
   onStep: (change: OrderStep) => void;
-  onMenu: () => void;
+  onMenu: (question: boolean) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const day = slotDay(order.collectionAt, timeZone);
@@ -309,11 +333,19 @@ function TicketCard({
         <div className="flex shrink-0 items-center gap-2">
           {isUnanswered(order, now) ? <Badge tone="danger">Not accepted</Badge> : late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
           {/* In the corner, far from the big button below. */}
-          <button type="button" aria-haspopup="dialog" aria-label={`More for order ${order.reference}: undo, message or cancel`} disabled={disabled} onClick={onMenu} className="-mr-2 -mt-2 inline-flex size-12 items-center justify-center rounded-md border border-border-strong bg-surface text-ink hover:bg-canvas disabled:opacity-60">
+          <button type="button" aria-haspopup="dialog" aria-label={`More for order ${order.reference}: undo, message or cancel`} disabled={disabled} onClick={() => onMenu(false)} className="-mr-2 -mt-2 inline-flex size-12 items-center justify-center rounded-md border border-border-strong bg-surface text-ink hover:bg-canvas disabled:opacity-60">
             <Icon name="more" className="size-7 stroke-[4]" />
           </button>
         </div>
       </header>
+      {wantsToCancel(order) && (
+        <div className="flex flex-col gap-2 rounded-md border-2 border-warning-800 bg-warning-50 p-3">
+          <p className="break-words text-lg font-bold text-warning-800">Customer wants to cancel: “{order.cancelRequest?.reason}”</p>
+          <Button size="lg" variant="secondary" fullWidth disabled={disabled} aria-label={`Answer: order ${order.reference}`} onClick={() => onMenu(true)}>
+            Answer
+          </Button>
+        </div>
+      )}
       {/* On every station's screen, until it is handed over. */}
       {order.allergies && (
         <p className="break-words rounded-md border-2 border-danger-600 bg-danger-50 px-3 py-2 text-lg font-bold text-danger-700">Allergy: {order.allergies}</p>

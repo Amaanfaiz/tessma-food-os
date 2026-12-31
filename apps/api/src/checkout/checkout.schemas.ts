@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ukPhone } from '../common/uk-phone.js';
 import { ukPostcode } from '../delivery/delivery.schemas.js';
 import { basketSchema, shortText } from '../storefront/storefront.schemas.js';
 import { TEST_TOKENS } from '../payments/payment-provider.js';
@@ -6,10 +7,6 @@ import { STRIPE_TOKEN } from '../payments/stripe-provider.js';
 
 /** Who to call. Also used by the catering form. */
 export const customerName = z.string().trim().min(1, 'Enter your name.').max(80, 'Use 80 characters or fewer.');
-export const ukPhone = z
-  .string()
-  .transform((p) => p.replace(/[\s()-]/g, ''))
-  .pipe(z.string().regex(/^(?:\+44|0)\d{9,10}$/, 'Enter a UK phone number, like 07700 900123.'));
 
 export const checkoutSchema = basketSchema.extend({
   /** Made once per checkout by the browser; a retry sends the same one. */

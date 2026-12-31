@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ukPhone } from '../checkout/checkout.schemas.js';
+import { ukPhone } from '../common/uk-phone.js';
 import { TILL_METHODS } from '../payments/till-payment.js';
 import type { StorefrontMenu } from '../storefront/storefront.service.js';
 import { basketSchema, shortText } from '../storefront/storefront.schemas.js';

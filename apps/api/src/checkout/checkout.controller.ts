@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/c
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators.js';
 import { CustomersService } from '../customers/customers.service.js';
+import { ORDER_KEY_HEADER } from '../orders/order-owner.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { slug } from '../storefront/storefront.schemas.js';
 import { checkoutSchema, type CheckoutRequest } from './checkout.schemas.js';
@@ -33,11 +34,15 @@ export class CheckoutController {
     return { data: await this.checkoutService.checkout(tenantSlug, locationSlug, body, customer?.customerId ?? null) };
   }
 
+  /** With the checkout's key, or the session of the account that ordered, it also says what they may still do (ADR 0041). */
   @Get('orders/:orderId')
   async getOrder(
     @Param('tenantSlug', { schema: slug }) tenantSlug: string,
     @Param('orderId', { schema: uuid }) orderId: string,
+    @Headers(ORDER_KEY_HEADER) key?: string,
+    @Headers('authorization') authorization?: string,
   ): Promise<{ data: CustomerOrder }> {
-    return { data: await this.checkoutService.getOrder(tenantSlug, orderId) };
+    const customer = await this.customers.resolve(tenantSlug, authorization);
+    return { data: await this.checkoutService.getOrder(tenantSlug, orderId, { key: key ?? null, customerId: customer?.customerId ?? null }) };
   }
 }
