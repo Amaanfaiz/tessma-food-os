@@ -26,6 +26,7 @@ async function Checkout({ params }: { params: Promise<{ locationSlug: string }> 
       locationName={found.location.name}
       slots={slots}
       delivery={found.location.delivery}
+      stripeKey={process.env.STRIPE_PUBLISHABLE_KEY || null} // made to be public; without it payments are simulated
       customer={customer && { name: customer.name, phone: customer.phone }}
     />
   );

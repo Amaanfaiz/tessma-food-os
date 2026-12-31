@@ -12,8 +12,9 @@ import { kitchenMessagesSelect, messagesSelect, openMessages, toKitchenMessage }
 import type { Prisma } from '../generated/prisma/client.js';
 import type { CancelReason, OrderStatus } from '../generated/prisma/enums.js';
 import { expectedTime, type ExpectedTime } from '../orders/expected-time.js';
-import { autoAccept, type OrderStep, stepTimes } from '../orders/order-status.js';
+import { type OrderStep, stepTimes } from '../orders/order-status.js';
 import { ORDER_VIEWS } from '../orders/orders.schemas.js';
+import { OrderPaymentsService } from '../payments/order-payments.service.js';
 import { PaymentProvider, type ChargeResult } from '../payments/payment-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BasketService } from '../storefront/basket.service.js';
@@ -30,8 +31,8 @@ export interface CustomerOrder {
   steps: OrderStep[];
   /** When it should be ready, or arrive (ADR 0036). null = it is, or it never will be. */
   expected: ExpectedTime | null;
-  /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. */
-  cancellation: { reason: CancelReason; refunded: boolean } | null;
+  /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. `heldOnly`: it was never taken (ADR 0040). */
+  cancellation: { reason: CancelReason; refunded: boolean; heldOnly: boolean } | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
   /** null = collected. */
@@ -54,11 +55,17 @@ export interface CustomerOrder {
   kitchenMessages: KitchenMessageView[];
 }
 
+/** For Stripe's own window in the browser that ordered. Never on the order's page: whoever has it can finish the payment. */
+export interface BankCheck {
+  clientSecret: string;
+}
+export type CheckoutResult = CustomerOrder & { bankCheck?: BankCheck };
+
 const orderSelect = {
   id: true,
   status: true,
   cancelReason: true,
-  payment: { select: { refundedAt: true } },
+  payment: { select: { refundedAt: true, status: true } },
   collectionAt: true,
   promisedAt: true,
   deliverFrom: true,
@@ -93,8 +100,9 @@ type Existing = { id: string; status: OrderStatus; cancelReason: CancelReason | 
  * one order and one charge, whatever fails in between.
  *   1. in one transaction: re-price, check the slot, store the order as `pending_payment`;
  *   2. charge, using the order id as the provider's idempotency key;
- *   3. `placed` if paid, `cancelled` if declined.
- * If we stop between 1 and 3, the same request sent again carries on from where it was.
+ *   3. `placed` if paid or held, `cancelled` if declined (OrderPaymentsService).
+ * If we stop between 1 and 3, the same request sent again carries on from where it was. If nobody does, the payment's
+ * own follow-up finishes it (ADR 0040).
  */
 @Injectable()
 export class CheckoutService {
@@ -106,25 +114,35 @@ export class CheckoutService {
     private readonly baskets: BasketService,
     private readonly collection: CollectionService,
     private readonly payments: PaymentProvider,
+    private readonly orderPayments: OrderPaymentsService,
     private readonly discounts: DiscountsService,
     private readonly loyalty: LoyaltyService,
   ) {}
 
-  async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest, customerId: string | null): Promise<CustomerOrder> {
+  async checkout(tenantSlug: string, locationSlug: string, request: CheckoutRequest, customerId: string | null): Promise<CheckoutResult> {
     const tenant = await this.prisma.tenant.findUnique({ where: { slug: tenantSlug }, select: { id: true } });
     if (!tenant) throw ApiError.notFound('Kitchen');
     const tenantId = tenant.id;
     const requestHash = hashRequest(locationSlug, request);
 
-    const order =
+    let order =
       (await this.findByKey(tenantId, request.idempotencyKey)) ??
       (await this.createPending(tenantId, tenantSlug, locationSlug, request, requestHash, customerId));
 
+    if (order.status === 'pending_payment' && order.requestHash !== requestHash) {
+      await this.orderPayments.close(tenantId, order.id).catch((error: unknown) => {
+        this.logger.error(`Couldn’t end the payment of order ${order.id}`, error);
+        throw paymentUnavailable();
+      });
+      order = (await this.findByKey(tenantId, request.idempotencyKey)) ?? order;
+      if (isUnpaid(order)) throw unfinished();
+    }
+    let bankCheck: BankCheck | null = null;
     if (order.status === 'pending_payment') {
       if (order.requestHash !== requestHash) {
-        throw ApiError.conflict('An earlier attempt with different details hasn’t finished. Check your order and try again.');
+        throw unfinished();
       }
-      await this.pay(tenantId, order, request.paymentToken);
+      bankCheck = await this.pay(tenantId, order, request.paymentToken);
     } else if (isUnpaid(order)) {
       throw paymentFailed();
     } else if (order.requestHash !== requestHash) {
@@ -133,7 +151,7 @@ export class CheckoutService {
         { path: 'orderId', message: order.id },
       ]);
     }
-    return this.getOrder(tenantSlug, order.id);
+    return { ...(await this.getOrder(tenantSlug, order.id)), ...(bankCheck && { bankCheck }) };
   }
 
   /** Public: anyone holding the (unguessable) order id, in the right shop. */
@@ -148,7 +166,7 @@ export class CheckoutService {
       status: order.status,
       steps,
       expected: expectedTime({ ...order, arrival: times, readyAt: steps.find((s) => s.status === 'ready')?.at ?? null }, this.clock.now()),
-      cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null },
+      cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null, heldOnly: order.payment?.status === 'authorized' },
       location: order.location,
       collectionAt: order.collectionAt.toISOString(),
       delivery: times && { postcode: order.deliveryPostcode ?? '', ...times, feePence: order.deliveryFeePence },
@@ -269,42 +287,37 @@ export class CheckoutService {
     }
   }
 
-  private async pay(tenantId: string, order: Existing, paymentToken: string): Promise<void> {
+  /** null = done. Otherwise the customer's bank wants them to approve it; the same checkout sent again then finishes the order. */
+  private async pay(tenantId: string, order: Existing, paymentToken: string): Promise<BankCheck | null> {
+    const where = { tenantId_orderId: { tenantId, orderId: order.id } };
     let result: ChargeResult;
     try {
-      result = await this.payments.charge({ idempotencyKey: order.id, amountPence: order.totalPence, paymentToken });
+      const { provider, providerReference } = await this.prisma.payment.findUniqueOrThrow({ where, select: { provider: true, providerReference: true } });
+      if (provider !== this.payments.name) throw new Error(`Started with ${provider}, which is not connected any more`);
+      const amountPence = order.totalPence;
+      const chargeReference = providerReference ?? (await this.payments.open({ orderId: order.id, amountPence }));
+      // Kept before any money moves, so the payment can be found again whatever happens next.
+      if (chargeReference !== providerReference) await this.prisma.payment.update({ where, data: { providerReference: chargeReference } });
+      result = await this.payments.charge({ idempotencyKey: order.id, amountPence, paymentToken, chargeReference });
+      if (result.status === 'open') throw new Error('The payment is still open');
     } catch (error) {
       // Unknown outcome: leave the order pending, so a retry asks the provider again with the same key.
       this.logger.error(`Payment provider failed for order ${order.id}`, error instanceof Error ? error.stack : undefined);
-      throw new ApiError(HttpStatus.BAD_GATEWAY, 'payment_unavailable', 'We couldn’t reach the payment service. Try again.');
+      throw paymentUnavailable();
     }
-
-    const paid = result.status === 'succeeded';
-    const toStatus = paid ? 'placed' : 'cancelled';
-    await this.prisma.$transaction(async (tx) => {
-      // Only the first request to get here changes anything; a parallel retry finds nothing to update.
-      const { count } = await tx.order.updateMany({
-        where: { tenantId, id: order.id, status: 'pending_payment' },
-        data: { status: toStatus },
-      });
-      if (count === 0) return;
-      await tx.payment.update({
-        where: { tenantId_orderId: { tenantId, orderId: order.id } },
-        data: { status: result.status, providerReference: result.reference },
-      });
-      await tx.orderStatusEvent.create({
-        data: { tenantId, orderId: order.id, fromStatus: 'pending_payment', toStatus, note: paid ? 'Payment succeeded' : 'Payment failed' },
-      });
-      if (paid) await autoAccept(tx, tenantId, order.id);
-    });
+    if (result.status === 'action_required') return { clientSecret: result.clientSecret };
+    await this.orderPayments.record(tenantId, order.id, { status: result.status, reference: result.reference });
     const now = await this.prisma.order.findFirstOrThrow({ where: { tenantId, id: order.id }, select: { status: true, cancelReason: true } });
     if (isUnpaid(now)) throw paymentFailed();
+    return null;
   }
 }
 
 /** Declined. An order the kitchen cancelled later has a reason: that one was paid, and its page tells the customer. */
 const isUnpaid = ({ status, cancelReason }: Pick<Existing, 'status' | 'cancelReason'>) => status === 'cancelled' && cancelReason === null;
 
+const unfinished = () => ApiError.conflict('An earlier attempt with different details hasn’t finished. Check your order and try again.');
+const paymentUnavailable = () => new ApiError(HttpStatus.BAD_GATEWAY, 'payment_unavailable', 'We couldn’t reach the payment service. Try again.');
 const paymentFailed = () =>
   new ApiError(HttpStatus.PAYMENT_REQUIRED, 'payment_failed', 'The payment didn’t go through. You haven’t been charged and nothing was ordered.');
 

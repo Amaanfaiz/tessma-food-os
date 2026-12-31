@@ -900,6 +900,8 @@ model OrderLine {
 
 enum PaymentStatus {
   pending
+  /// Held on the card, not taken yet (ADR 0040).
+  authorized
   succeeded
   failed
 
@@ -926,6 +928,7 @@ model Payment {
   order  Order  @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, orderId])
+  @@index([providerReference])
   @@map("payments")
 }
 

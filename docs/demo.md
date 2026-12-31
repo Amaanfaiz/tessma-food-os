@@ -56,7 +56,7 @@ anyone with the link and the password can place (simulated) orders. Never share 
 - **After 22:00**, the first collection times are tomorrow's. The demo still works.
 
 ## Say this honestly
-- The payment is simulated. Stripe needs an account and approval.
+- Payments are simulated, or in Stripe's test mode when its test keys are in `.env` ([ADR 0040](decisions/0040-stripe-test-payments.md)). No real money moves.
 - It runs on this computer only; it isn't hosted.
 - Stations, opening hours and menus are examples.
 

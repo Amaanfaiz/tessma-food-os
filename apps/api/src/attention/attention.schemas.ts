@@ -1,7 +1,7 @@
 import type { CateringEventType, DeliveryProblem, QuoteAnswer } from '../generated/prisma/enums.js';
 
 /** Most urgent first; an order is only ever in the first one that fits. */
-export const ORDER_KINDS = ['refund', 'brought_back', 'not_accepted', 'late_delivery', 'late'] as const;
+export const ORDER_KINDS = ['refund', 'payment_lost', 'brought_back', 'not_accepted', 'late_delivery', 'late'] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];
 
 export interface AttentionOrder {

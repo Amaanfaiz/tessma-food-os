@@ -16,14 +16,16 @@ import { canCancel, DELIVERY_PROBLEMS, originText, statusLabel, type OrderDetail
 import type { StaffMessage } from "@/lib/messages";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
-/** "Paid in cash", "Refunded (simulated)", "Not paid yet" */
-function paymentText({ paymentStatus, paymentMethod, cancellation, openTable }: OrderDetail): string {
+/** "Paid in cash", "Refunded (simulated)", "Not paid yet", "Held on the card until accepted" */
+function paymentText({ paymentStatus, paymentMethod, paymentSimulated, cancellation, openTable }: OrderDetail): string {
   if (paymentStatus === "pending" && paymentMethod === null) {
     if (cancellation) return "Never paid";
     return openTable ? "On the table’s bill" : "Not paid yet";
   }
-  if (paymentStatus !== "succeeded") return paymentStatus === null ? "None" : { pending: "Not finished", failed: "Declined" }[paymentStatus];
-  return `${cancellation?.refunded ? "Refunded" : "Paid"} ${{ online: "(simulated)", cash: "in cash", card: "on the card machine" }[paymentMethod ?? "online"]}`;
+  if (paymentStatus === "authorized" && !cancellation) return "Held on the card until accepted";
+  if (paymentStatus === "authorized" && cancellation?.refunded) return "Released: it was only held on the card";
+  if (paymentStatus !== "succeeded" && paymentStatus !== "authorized") return paymentStatus === null ? "None" : { pending: "Not finished", failed: "Declined" }[paymentStatus];
+  return `${cancellation?.refunded ? "Refunded" : "Paid"} ${{ online: paymentSimulated ? "(simulated)" : "by card, online", cash: "in cash", card: "on the card machine" }[paymentMethod ?? "online"]}`;
 }
 
 export default function StaffOrderPage({ params, searchParams }: PageProps<"/staff/orders/[orderId]">) {
@@ -177,7 +179,7 @@ async function Order({ params, searchParams }: Pick<PageProps<"/staff/orders/[or
         totalPence={order.totalPence}
         customerPhone={order.customerPhone}
         cancellation={order.cancellation}
-        paymentMethod={order.paymentMethod} startOpen={cancel === "1"} />
+        paymentMethod={order.paymentMethod} paymentSimulated={order.paymentSimulated} startOpen={cancel === "1"} />
     </>
   );
 }

@@ -23,7 +23,8 @@ export const answerBy = (o: Pick<WatchedOrder, 'createdAt' | 'collectionAt' | 'l
 
 /** Why somebody should look at this order now, or null (ADR 0026). */
 export function orderAttention(o: WatchedOrder, now: Date): OrderKind | null {
-  if (o.status === 'cancelled') return o.payment?.status === 'succeeded' && !o.payment.refundedAt ? 'refund' : null;
+  if (o.status === 'cancelled') return (o.payment?.status === 'succeeded' || o.payment?.status === 'authorized') && !o.payment.refundedAt ? 'refund' : null;
+  if (o.payment?.status === 'failed') return 'payment_lost'; // the bank let go of the money before we took it
   if (o.status === 'ready' && o.deliveryProblem) return 'brought_back';
   if (o.status === 'placed' && answerBy(o) <= now) return 'not_accepted';
   if (['accepted', 'preparing', 'ready', 'out_for_delivery'].includes(o.status) && o.deliverUntil && o.deliverUntil < now) return 'late_delivery';

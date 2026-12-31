@@ -1,4 +1,4 @@
-import type { CancelReason, OrderStatus } from "./storefront-types";
+import type { Cancellation, CancelReason, OrderStatus } from "./storefront-types";
 
 const COLLECTION_TEXT: Record<OrderStatus, { title: string; text: string }> = {
   pending_payment: { title: "Waiting for payment", text: "We haven’t confirmed the payment yet." },
@@ -27,3 +27,9 @@ export const CANCELLED_TEXT: Record<CancelReason, string> = {
   customer_asked: "It was cancelled because you asked us to.",
   other: "Sorry, the kitchen couldn’t make this order.",
 };
+
+/** What happens to the money of a cancelled order. Nobody should wait for a refund of money that never left. */
+export function refundText({ refunded, heldOnly }: Cancellation, amount: string): string {
+  if (heldOnly) return refunded ? `You haven’t paid anything: we only held ${amount} on your card, and have let go of it.` : `You won’t pay anything: we are letting go of the ${amount} we held on your card.`;
+  return refunded ? `We’ve refunded ${amount}.` : `Your refund of ${amount} is on its way.`;
+}

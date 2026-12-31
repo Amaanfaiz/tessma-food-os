@@ -14,6 +14,7 @@ import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { TextField } from "@/components/ui/TextField";
 import { BackLink } from "./BackLink";
+import { CardPayment, type CardHandle } from "./CardPayment";
 import { EmptyCard } from "./EmptyCard";
 import { tryAgainText } from "./OrdersOffNote";
 import { mentionsAllergy } from "@/lib/basket";
@@ -35,6 +36,8 @@ type Props = {
   delivery?: StorefrontLocation["delivery"];
   /** Signed in: fills in the form. null = guest. */
   customer: { name: string; phone: string | null } | null;
+  /** null = no payment company is connected: the payment is simulated. */
+  stripeKey?: string | null;
 };
 
 const PAYMENTS = [
@@ -43,10 +46,10 @@ const PAYMENTS = [
 ];
 
 /**
- * Checkout, as a guest or signed in: name, phone, collection or delivery, a time, simulated payment. The details typed
+ * Checkout, as a guest or signed in: name, phone, collection or delivery, a time and a payment. The details typed
  * here are sent with the order only, never kept in the browser. The order button is safe to press again.
  */
-export function CheckoutView({ locationSlug, locationName, slots, delivery = "none", customer }: Props) {
+export function CheckoutView({ locationSlug, locationName, slots, delivery = "none", customer, stripeKey = null }: Props) {
   const router = useRouter();
   const slotId = useId();
   const [items, updateBasket] = useBasket(locationSlug);
@@ -63,6 +66,8 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
   const [failure, setFailure] = useState<Extract<CheckoutResult, { ok: false }> | null>(null);
   const [sending, setSending] = useState(false);
   const [placed, setPlaced] = useState(false);
+  const card = useRef<CardHandle>(null);
+  const [cardReady, setCardReady] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   // The button is below the fields: bring the first problem into view and into focus.
@@ -120,6 +125,7 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
     );
   }
   const basket = current?.ok ? current.basket : null;
+  const priced = basket ?? (last?.ok ? last.basket : null);
   const points = basket?.points ?? (last?.ok ? last.basket.points : null);
   // Known once the postcode is whole and the server has answered.
   const quote = isDelivery ? (basket ?? (last?.ok ? last.basket : null))?.delivery : null;
@@ -138,12 +144,23 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
     setSending(true);
     let result: CheckoutResult;
     try {
-      result = await placeOrderAction(locationSlug, {
+      let paymentToken = text("paymentToken");
+      if (stripeKey) {
+        const paid = await card.current?.token();
+        if (!paid?.ok) {
+          // Stripe says what is wrong next to the field itself.
+          setFailure({ ok: false, code: "card", message: paid?.message ?? "The card form isn’t ready yet. Try again.", fieldErrors: {} });
+          setSending(false);
+          return;
+        }
+        paymentToken = paid.token;
+      }
+      const order = {
         idempotencyKey: checkoutKey(locationSlug),
         name: text("name"),
         phone: text("phone"),
         collectionAt: text("collectionAt"),
-        paymentToken: text("paymentToken"),
+        paymentToken,
         expectedTotalPence: basket.totalPence,
         lines: toLines(items),
         discountCode: code,
@@ -152,7 +169,14 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
         allergies: form.has("allergies") ? text("allergies") : undefined,
         cutlerySets,
         napkins,
-      });
+      };
+      result = await placeOrderAction(locationSlug, order);
+      if (result.ok && result.bankSecret) {
+        await card.current?.askBank(result.bankSecret);
+        // The same order again: the server asks Stripe what the bank said.
+        result = await placeOrderAction(locationSlug, order);
+        if (result.ok && result.bankSecret) result = { ok: false, code: "bank_waiting", message: "Your bank hasn’t approved the payment yet. Try again.", fieldErrors: {} };
+      }
     } catch {
       // The connection dropped, so the order may exist: keep the key and let them press again.
       result = { ok: false, code: "unreachable", message: "We couldn’t confirm your order. Try again: you won’t be charged twice.", fieldErrors: {} };
@@ -325,17 +349,32 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
         <ChoiceRow type="checkbox" name="napkins" label="Add napkins" checked={napkins} onChange={(event) => setNapkins(event.target.checked)} />
       </Card>
 
-      <Card>
-        <fieldset aria-describedby="payment-hint" className="flex flex-col gap-2">
-          <legend className="mb-1 font-heading text-xl font-bold text-ink">Test payment</legend>
-          <p id="payment-hint" className="mb-2 text-sm text-ink-muted">
-            No card and no money: choose what the payment should do.
+      {stripeKey ? (
+        <Card role="group" aria-labelledby="payment-title" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id="payment-title" className="text-xl font-bold text-ink">
+              Payment
+            </h2>
+            <p className="text-ink-muted">Your money is only held now. It is taken when the kitchen accepts your order.</p>
+          </div>
+          <p className="rounded-md bg-info-50 p-3 text-info-700">
+            This is a demo, so never type a real card. Use 4242 4242 4242 4242, any later date and any 3 digits.
           </p>
-          {PAYMENTS.map((p, i) => (
-            <ChoiceRow key={p.token} type="radio" name="paymentToken" value={p.token} label={p.label} defaultChecked={i === 0} />
-          ))}
-        </fieldset>
-      </Card>
+          <CardPayment ref={card} stripeKey={stripeKey} amountPence={priced?.totalPence || 100} onReady={setCardReady} />
+        </Card>
+      ) : (
+        <Card>
+          <fieldset aria-describedby="payment-hint" className="flex flex-col gap-2">
+            <legend className="mb-1 font-heading text-xl font-bold text-ink">Test payment</legend>
+            <p id="payment-hint" className="mb-2 text-sm text-ink-muted">
+              No card and no money: choose what the payment should do.
+            </p>
+            {PAYMENTS.map((p, i) => (
+              <ChoiceRow key={p.token} type="radio" name="paymentToken" value={p.token} label={p.label} defaultChecked={i === 0} />
+            ))}
+          </fieldset>
+        </Card>
+      )}
 
       <Card role="group" aria-labelledby="summary-title" className="flex flex-col gap-3">
         <h2 id="summary-title" className="text-xl font-bold text-ink">
@@ -384,7 +423,7 @@ export function CheckoutView({ locationSlug, locationName, slots, delivery = "no
           <p className="font-medium text-danger-700">Some items can’t be ordered any more. Go back to your basket to remove them.</p>
         )}
       </Card>
-      <Button type="submit" size="lg" fullWidth loading={sending} loadingLabel="Placing your order…" disabled={!basket?.canCheckout}>
+      <Button type="submit" size="lg" fullWidth loading={sending} loadingLabel="Placing your order…" disabled={!basket?.canCheckout || (stripeKey !== null && !cardReady)}>
         {basket && (!isDelivery || quote) ? `Place order · ${formatPence(basket.totalPence)}` : "Place order"}
       </Button>
     </form>,

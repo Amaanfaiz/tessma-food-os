@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ukPostcode } from '../delivery/delivery.schemas.js';
 import { basketSchema, shortText } from '../storefront/storefront.schemas.js';
 import { TEST_TOKENS } from '../payments/payment-provider.js';
+import { STRIPE_TOKEN } from '../payments/stripe-provider.js';
 
 /** Who to call. Also used by the catering form. */
 export const customerName = z.string().trim().min(1, 'Enter your name.').max(80, 'Use 80 characters or fewer.');
@@ -36,6 +37,7 @@ export const checkoutSchema = basketSchema.extend({
   collectionAt: z.iso.datetime('Choose a time.'),
   /** The total the customer saw. If it is no longer right, nothing is ordered or charged. */
   expectedTotalPence: z.int().min(0),
-  paymentToken: z.enum(TEST_TOKENS, 'Choose a test payment.'),
+  /** From Stripe's card form, or a simulated payment. Each provider refuses the other's. */
+  paymentToken: z.union([z.enum(TEST_TOKENS), z.string().regex(STRIPE_TOKEN)], 'Choose how to pay.'),
 });
 export type CheckoutRequest = z.infer<typeof checkoutSchema>;

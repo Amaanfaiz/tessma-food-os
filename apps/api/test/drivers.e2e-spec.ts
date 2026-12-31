@@ -115,6 +115,7 @@ describe('drivers (e2e)', { timeout: 20_000 }, () => {
       'post /v1/driver/orders/:orderId/messages',
       'post /v1/driver/orders/:orderId/return',
       'post /v1/driver/orders/:orderId/take',
+      'post /v1/payments/stripe/events', // public: Stripe's signature decides, not a sign-in (stripe-payments.e2e-spec.ts)
     ]);
     expect(refused).toBeGreaterThan(40);
   });

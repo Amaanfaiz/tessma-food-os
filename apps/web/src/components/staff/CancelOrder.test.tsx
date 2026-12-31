@@ -6,7 +6,7 @@ import { CancelOrder } from "./CancelOrder";
 const { cancel } = vi.hoisted(() => ({ cancel: vi.fn() }));
 vi.mock("@/app/staff/order-actions", () => ({ cancelOrderAction: cancel }));
 
-const order = { id: "o1", status: "accepted", totalPence: 1095, customerPhone: "07700900123", cancellation: null, paymentMethod: "online" } as const;
+const order = { id: "o1", status: "accepted", totalPence: 1095, customerPhone: "07700900123", cancellation: null, paymentMethod: "online", paymentSimulated: true } as const;
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
 
 describe("CancelOrder", () => {
@@ -40,6 +40,10 @@ describe("CancelOrder", () => {
     expect(screen.getByRole("button", { name: "Try the refund again" })).toBeTruthy();
     rerender(<CancelOrder {...order} status="cancelled" cancellation={{ reason: "sold_out", refunded: true }} />);
     expect(screen.getByRole("status").textContent).toContain("£10.95 refunded (simulated).");
+    rerender(<CancelOrder {...order} status="cancelled" paymentSimulated={false} cancellation={{ reason: "sold_out", refunded: true }} />);
+    expect(screen.getByRole("status").textContent).toContain("£10.95 refunded to their card.");
+    rerender(<CancelOrder {...order} status="cancelled" paymentSimulated={false} cancellation={{ reason: "sold_out", refunded: true, heldOnly: true }} />);
+    expect(screen.getByRole("status").textContent).toContain("£10.95 was only held on their card, and is released.");
     expect(screen.queryByRole("button")).toBeNull();
   });
 
