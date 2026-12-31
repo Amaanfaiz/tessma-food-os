@@ -13,6 +13,7 @@ export interface DiscountTerms {
   fromMinute: number | null;
   untilMinute: number | null;
   maxUses: number | null;
+  maxUsesPerCustomer: number | null;
   /** Empty = all. */
   kitchens: string[];
 }
@@ -29,6 +30,7 @@ export function termsText(t: DiscountTerms, today: string): string {
     t.kitchens.length > 0 && `Only at ${list(t.kitchens)}.`,
     t.fromMinute !== null && t.untilMinute !== null && `Order between ${toTime(t.fromMinute)} and ${toTime(t.untilMinute)}.`,
     starts && t.lastDay ? `From ${day(starts)} to ${day(t.lastDay)}.` : starts ? `From ${day(starts)}.` : t.lastDay && `Last day: ${day(t.lastDay)}.`,
+    t.maxUsesPerCustomer !== null && `You can use it ${t.maxUsesPerCustomer === 1 ? 'once' : `${t.maxUsesPerCustomer} times`}, when you are signed in.`,
     t.maxUses !== null && `For the first ${t.maxUses.toLocaleString('en-GB')} orders.`,
   ]
     .filter(Boolean)

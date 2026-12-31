@@ -20,5 +20,5 @@ async function NewDiscount() {
   const { me } = await requireStaff();
   if (me.user.role !== "admin") return <ErrorState title="Only admins can add discount codes." />;
   const kitchens = unwrap(await staffGet<Location[]>("/v1/locations"));
-  return <DiscountForm kitchens={kitchens.map(({ id, name }) => ({ id, name }))} initial={{ code: "", kind: "percent", value: "", minSpend: "", firstDay: "", lastDay: "", maxUses: "", from: "", until: "", locationIds: "" }} />;
+  return <DiscountForm kitchens={kitchens.map(({ id, name }) => ({ id, name }))} initial={{ code: "", kind: "percent", value: "", minSpend: "", firstDay: "", lastDay: "", maxUses: "", from: "", until: "", locationIds: "", often: "once", times: "" }} />;
 }

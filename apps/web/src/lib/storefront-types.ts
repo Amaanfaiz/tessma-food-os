@@ -62,7 +62,7 @@ export type PricedBasket = {
   itemCount: number;
   subtotalPence: number;
   /** The code the customer typed. With a problem it takes nothing off. */
-  discount: { code: string; problem: string | null } | null;
+  discount: { code: string; problem: string | null; /** It would work after signing in. */ needsAccount?: boolean } | null;
   discountPence: number;
   /** An automatic loyalty offer. */
   offer: { kind: OfferKind; percent: number; amountPence: number } | null;

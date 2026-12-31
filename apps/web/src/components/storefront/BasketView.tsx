@@ -13,6 +13,7 @@ import { DiscountLines } from "@/components/ui/DiscountLines";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { itemKey, setNote, setQuantity } from "@/lib/basket";
 import { useBasket } from "@/lib/basket-store";
+import { CUSTOMER_SIGN_IN_PATH, withNext } from "@/lib/customer";
 import { useDiscountCode } from "@/lib/discount-code";
 import { BackLink } from "./BackLink";
 import { DiscountCode } from "./DiscountCode";
@@ -106,7 +107,7 @@ export function BasketView({ locationSlug, locationName, delivers = false, offNo
         </BrandTheme>
       ))}
 
-      <DiscountCode code={code} discount={current?.ok ? current.basket.discount : undefined} onChange={setCode} />
+      <DiscountCode code={code} signInHref={withNext(CUSTOMER_SIGN_IN_PATH, `/order/${locationSlug}/basket`)} discount={current?.ok ? current.basket.discount : undefined} onChange={setCode} />
 
       {current === null ? (
         <LoadingState label="Checking prices…" rows={1} />

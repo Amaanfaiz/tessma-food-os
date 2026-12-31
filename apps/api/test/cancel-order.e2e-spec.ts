@@ -169,7 +169,7 @@ describe('cancelling an order (e2e)', () => {
     await prisma.loyaltySettings.create({
       data: { tenantId, isActive: true, pointsPerPound: 10, rewardPoints: 100, rewardPence: 50, birthdayPercent: 0, birthdayDaysAround: 0, nthOrder: 5, nthOrderPercent: 0 },
     });
-    await call('post', '/v1/discounts', admin, { code: 'ONCE', kind: 'amount', value: 100, minSpendPence: 500, firstDay: '2026-01-01', lastDay: null, maxUses: 1, hours: null, locationIds: [], isActive: true }).expect(201);
+    await call('post', '/v1/discounts', admin, { code: 'ONCE', kind: 'amount', value: 100, minSpendPence: 500, firstDay: '2026-01-01', lastDay: null, maxUses: 1, maxUsesPerCustomer: null, hours: null, locationIds: [], isActive: true }).expect(201);
     const who = { name: 'Test Customer', email: `c-${randomUUID().slice(0, 8)}@example.test`, password: randomBytes(18).toString('base64url') };
     const token = (await call('post', `${shop()}/account/sign-up`, null, who).expect(201)).body.data.token as string;
     const balance = async () => (await call('get', `${shop()}/account/rewards`, token).expect(200)).body.data.balance;

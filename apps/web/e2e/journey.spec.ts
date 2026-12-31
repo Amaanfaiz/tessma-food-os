@@ -427,9 +427,17 @@ test("an admin makes a discount code, and it works until it is switched off", as
     await expect(field(admin, "Code")).toHaveValue("test10");
     await field(admin, "Kind of discount").selectOption({ label: "Percentage" });
     await field(admin, "Percent off").fill("10");
+    await field(admin, "Each customer may use it").selectOption({ label: "As often as they like" });
     await admin.getByRole("button", { name: "Create code" }).click();
     await expect(admin.getByRole("link", { name: "TEST10" }).filter({ visible: true })).toBeVisible();
     await expect(text(admin, "10% off orders from £5.00")).toBeVisible();
+    // A new code can be used once per customer, unless the admin chooses otherwise.
+    await admin.getByRole("link", { name: "Add a code" }).click();
+    await field(admin, "Code").fill("once20");
+    await field(admin, "Percent off").fill("20");
+    await field(admin, "First day").fill("2026-01-01");
+    await admin.getByRole("button", { name: "Create code" }).click();
+    await expect(text(admin, "Once per customer, signed in")).toBeVisible();
   });
 
   const total = customer.getByRole("button", { name: /^Place order/ });
@@ -441,6 +449,9 @@ test("an admin makes a discount code, and it works until it is switched off", as
     await field(customer, "Discount code").fill("wrong");
     await customer.getByRole("button", { name: "Use code" }).click();
     await expect(field(customer, "Discount code")).toHaveAttribute("aria-invalid", "true");
+    await field(customer, "Discount code").fill("once20");
+    await customer.getByRole("button", { name: "Use code" }).click();
+    await expect(customer.getByRole("main").getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute("href", /sign-in\?next=.*basket/);
     await field(customer, "Discount code").fill("test10");
     await customer.getByRole("button", { name: "Use code" }).click();
     await expect(customer.getByRole("button", { name: "Remove code TEST10" })).toBeFocused();

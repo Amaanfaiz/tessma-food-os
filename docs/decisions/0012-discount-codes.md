@@ -25,7 +25,7 @@ branch, product, customer and channel. This is the first part: a code that custo
 - **Admins only**, with an audit event for each change.
 
 ## Known limits
-- No limit per customer: guests have no account, so one person can use a code many times.
+- No limit per customer: guests have no account, so one person can use a code many times. Since 31 Dec there is one ([ADR 0039](0039-codes-per-customer.md)).
 - Codes can be guessed until the public endpoints have rate limiting (backlog 4). Set a number of uses.
 - No approval step. The blueprint wants a manager's approval for big discounts; now any admin can create one.
 - No automatic offers, and no rules per brand, kitchen, dish or time of day.

@@ -29,7 +29,7 @@ Amaan's choices, 30 Dec: everyone who said yes gets it, one shared code, no week
 - No push notifications: they need permission from each customer, and a service.
 - No groups: always everyone who said yes. No test message to yourself, only the example on the page.
 - No decent-hours rule: the admin chose the time, and can choose midnight.
-- Someone can use a shared code more than once, and pass it on.
+- A shared code can be passed on. How often one customer can use it: [ADR 0039](0039-codes-per-customer.md).
 - Hours are the same every day, end before midnight, and there is no choice of weekdays.
 - A code that is changed after the offer went out no longer matches the message.
 - An offer that became a draft again doesn't warn anyone; its page only says so when the code is the reason.

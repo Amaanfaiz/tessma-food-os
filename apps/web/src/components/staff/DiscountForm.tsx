@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextField } from "@/components/ui/TextField";
-import type { DiscountForm as Values } from "@/lib/discounts";
+import { OFTEN, type DiscountForm as Values } from "@/lib/discounts";
 import { initialFormState } from "@/lib/forms";
 
 type Props = { /** Left out for a new code. */ saved?: { id: string; isActive: boolean }; initial: Values; kitchens: { id: string; name: string }[] };
@@ -15,6 +15,7 @@ type Props = { /** Left out for a new code. */ saved?: { id: string; isActive: b
 export function DiscountForm({ saved, initial, kitchens }: Props) {
   const [state, action, pending] = useActionState(saved ? updateDiscountAction.bind(null, saved.id) : createDiscountAction, initialFormState);
   const [kind, setKind] = useState(initial.kind);
+  const [often, setOften] = useState(initial.often);
   const { fieldErrors: e = {} } = state;
   const v = (state.values as (Values & { isActive?: string }) | undefined) ?? initial;
   return (
@@ -79,6 +80,19 @@ export function DiscountForm({ saved, initial, kitchens }: Props) {
           ))}
         </fieldset>
       )}
+      <div className="flex flex-col gap-2">
+        <div className="grid items-end gap-5 sm:grid-cols-2">
+          <SelectField label="Each customer may use it" name="often" defaultValue={v.often} onChange={(event) => setOften(event.target.value)}>
+            {Object.entries(OFTEN).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          {often === "times" && <TextField label="Number of times" name="times" inputMode="numeric" required defaultValue={v.times} error={e.times} maxLength={3} />}
+        </div>
+        <p className="text-sm text-ink-muted">{often === "any" ? "Also for customers without an account." : "Customers must sign in to use it, so we know who used it."}</p>
+      </div>
       <TextField
         label="How many orders may use it (optional)"
         name="maxUses"
