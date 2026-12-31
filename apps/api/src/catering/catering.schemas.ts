@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { customerName, ukPhone } from '../checkout/checkout.schemas.js';
+import { customerName } from '../checkout/checkout.schemas.js';
+import { ukPhone } from '../common/uk-phone.js';
 import { calendarDate } from '../collection/collection.schemas.js';
 import { CateringEventType, type CateringStatus } from '../generated/prisma/enums.js';
 import { uuid } from '../organisation/organisation.schemas.js';

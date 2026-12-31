@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ukPhone } from '../common/uk-phone.js';
 import { FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
 
 /** Input rules for brands and locations. The server is the authority; the web form mirrors them. */
@@ -57,6 +58,15 @@ export const createLocationSchema = z.object({
   addressLine1: z.string().trim().min(1, 'Enter the first line of the address.').max(160),
   city: z.string().trim().min(1, 'Enter the town or city.').max(80),
   postcode,
+  /** Customers read it, so it keeps the spaces it was typed with. Empty = they see no number. */
+  phone: z
+    .string()
+    .trim()
+    .max(20, 'Use 20 characters or fewer.')
+    .refine((p) => p === '' || ukPhone.safeParse(p).success, 'Enter a UK phone number, like 0161 496 0100.')
+    .transform((p) => p.replace(/\s+/g, ' ') || null)
+    .nullable()
+    .optional(),
   timeZone: timeZone.default('Europe/London'),
 });
 export const updateLocationSchema = createLocationSchema

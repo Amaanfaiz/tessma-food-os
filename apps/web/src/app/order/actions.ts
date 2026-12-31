@@ -1,6 +1,7 @@
 "use server";
 
 import { apiRequest } from "@/lib/api";
+import { orderRequest, rememberOrder } from "@/lib/customer-order";
 import { getCustomerToken } from "@/lib/customer-session";
 import type { Message, NewMessage } from "@/lib/messages";
 import { TENANT } from "@/lib/storefront";
@@ -66,11 +67,13 @@ export async function placeOrderAction(locationSlug: string, input: CheckoutInpu
     token: await getCustomerToken(), // keeps the order with their account
     body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines, discountCode: discountCode || undefined, usePoints, delivery, allergies, cutlerySets, napkins },
   });
+  if (result.ok) await rememberOrder(result.data.id, idempotencyKey); // so that this browser may cancel it
   if (result.ok) return { ok: true, orderId: result.data.id, bankSecret: result.data.bankCheck?.clientSecret };
 
   const fieldErrors: Record<string, string> = {};
   for (const { path, message } of result.details) fieldErrors[path.split(".").pop() ?? path] ??= message;
   const { orderId, ...fields } = fieldErrors;
+  if (orderId) await rememberOrder(orderId, idempotencyKey); // it did go through, and it is theirs
   const message =
     result.code === "validation_failed"
       ? "Check the highlighted fields."
@@ -102,6 +105,23 @@ export async function sendMessageAction(orderId: string, input: NewMessage): Pro
   if (result.ok) return { ok: true, messages: result.data };
   if (result.code === "conflict") return { ok: false, message: result.message };
   return { ok: false, message: result.details[0]?.message ?? "We couldn’t send your message. Please try again." };
+}
+
+export type CancelResult = { ok: true } | { ok: false; message: string; fieldError?: string };
+
+/** Cancels an order that the kitchen hasn't accepted. The API checks that this browser, or this account, placed it (ADR 0041). */
+export async function cancelMyOrderAction(orderId: string): Promise<CancelResult> {
+  const result = await orderRequest(String(orderId), "/cancel");
+  if (result.ok) return { ok: true };
+  if (result.code === "already_accepted") return { ok: false, message: "The kitchen has just accepted your order, so it isn’t cancelled. You can still ask them." };
+  return { ok: false, message: result.status === 409 || result.status === 403 ? result.message : "We couldn’t cancel your order. Try again: it is safe to repeat." };
+}
+
+/** Asks the kitchen to cancel an order it has accepted. Safe to repeat. */
+export async function askToCancelAction(orderId: string, reason: string): Promise<CancelResult> {
+  const result = await orderRequest(String(orderId), "/cancel-request", { reason: String(reason ?? "") });
+  if (result.ok) return { ok: true };
+  return { ok: false, message: result.status === 409 || result.status === 403 ? result.message : "We couldn’t ask the kitchen. Please try again.", fieldError: result.details.find((d) => d.path === "reason")?.message };
 }
 
 export type DeliveryResult = { ok: true; answer: DeliveryAnswer } | { ok: false; message: string; fieldError?: string };

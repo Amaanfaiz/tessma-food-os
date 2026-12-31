@@ -16,8 +16,9 @@ import { OrderPaymentsService } from '../payments/order-payments.service.js';
 import { SIMULATED } from '../payments/payment-provider.js';
 import { paymentMethod, tillProvider } from '../payments/till-payment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { lockOrder, PROGRESS, setStatus } from './order-status.js';
-import { ORDER_VIEWS, type Accept, type Cancel, type Delay, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type Pay, type PrepChange, type Undo } from './orders.schemas.js';
+import { canAskToCancel, placedBy, type OrderVisitor } from './order-owner.js';
+import { lockOrder, PROGRESS, setStatus, type Actor } from './order-status.js';
+import { ORDER_VIEWS, type Accept, type AskToCancel, type Cancel, type Delay, type KitchenBoard, type KitchenOrder, type ListOrders, type OrderDetail, type OrderSummary, type Pay, type PrepChange, type Undo } from './orders.schemas.js';
 
 const lineSelect = {
   id: true,
@@ -53,6 +54,7 @@ const kitchenSelect = {
   driver: { select: { name: true } },
   deliveryProblem: true,
   kitchenMessages: kitchenMessagesSelect,
+  cancelRequest: { select: { reason: true, createdAt: true, declinedAt: true } },
   lines: { select: lineSelect, orderBy: { id: 'asc' } },
 } as const satisfies Prisma.OrderSelect;
 
@@ -81,6 +83,7 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   driverName: o.driver?.name ?? null,
   deliveryProblem: o.deliveryProblem,
   messages: o.kitchenMessages.map(toKitchenMessage),
+  cancelRequest: o.cancelRequest && { reason: o.cancelRequest.reason, at: o.cancelRequest.createdAt.toISOString(), declined: o.cancelRequest.declinedAt !== null },
   lines: o.lines.map(toLine),
 });
 
@@ -422,7 +425,60 @@ export class OrdersService {
     return this.detail(auth, orderId);
   }
 
-  private async refund({ tenantId, userId: actorUserId }: AuthContext, orderId: string, moneyReturned: boolean): Promise<void> {
+  /**
+   * The customer changes their mind before the kitchen accepts (ADR 0041). The order is locked first, so when both tap at the same
+   * moment one of them wins, and the other one is told. A repeated tap only retries a refund that failed.
+   */
+  async cancelByCustomer(tenantSlug: string, orderId: string, visitor: OrderVisitor): Promise<void> {
+    const customer = await this.byCustomer(tenantSlug, orderId, visitor, async (tx, actor, status) => {
+      if (status === 'cancelled') return;
+      if (status === 'pending_payment') throw ApiError.conflict('This order hasn’t been paid, so there is nothing to cancel.');
+      if (status !== 'placed') throw new ApiError(HttpStatus.CONFLICT, 'already_accepted', 'The kitchen has already accepted your order.');
+      await setStatus(tx, actor, orderId, 'placed', 'cancelled', { cancelReason: 'customer_asked' });
+    });
+    await this.refund(customer, orderId, false);
+  }
+
+  /** The kitchen has accepted it, so the customer asks, once. Staff answer by cancelling the order, or with `declineCancel`. */
+  async askToCancel(tenantSlug: string, orderId: string, visitor: OrderVisitor, { reason }: AskToCancel): Promise<void> {
+    await this.byCustomer(tenantSlug, orderId, visitor, async (tx, { tenantId }, status) => {
+      const asked = await tx.cancelRequest.findUnique({ where: { tenantId_orderId: { tenantId, orderId } }, select: { reason: true } });
+      if (asked?.reason === reason) return; // a double tap, or a retry
+      if (asked) throw ApiError.conflict('You have already asked the kitchen.');
+      if (!canAskToCancel(status)) {
+        throw ApiError.conflict(status === 'placed' ? 'The kitchen hasn’t accepted your order yet, so you can still cancel it yourself.' : 'This order can’t be cancelled any more.');
+      }
+      await tx.cancelRequest.create({ data: { tenantId, orderId, reason, createdAt: this.clock.now() } });
+    });
+  }
+
+  /** The kitchen says no: the food is made. It can still change its mind and cancel the order. */
+  declineCancel(auth: AuthContext, orderId: string): Promise<KitchenOrder> {
+    const { tenantId, userId: actorUserId } = auth;
+    return this.change(auth, orderId, async (tx, status) => {
+      if (status === 'cancelled') throw ApiError.conflict('This order was cancelled.');
+      const { count } = await tx.cancelRequest.updateMany({ where: { tenantId, orderId, declinedAt: null }, data: { declinedAt: this.clock.now(), declinedById: actorUserId } });
+      if (count > 0) await this.audit.record({ tenantId, actorUserId, action: 'order.cancel_request_declined', entityType: 'order', entityId: orderId }, tx);
+      else if ((await tx.cancelRequest.count({ where: { tenantId, orderId } })) === 0) throw ApiError.conflict('The customer hasn’t asked to cancel this order.');
+    });
+  }
+
+  /** `work` on an order, for whoever placed it. Its trail is the order's own history: the activity log is about staff. */
+  private byCustomer(tenantSlug: string, orderId: string, visitor: OrderVisitor, work: (tx: Prisma.TransactionClient, actor: Actor, status: OrderStatus) => Promise<void>): Promise<Actor> {
+    return this.prisma.$transaction(async (tx) => {
+      const where = { id: orderId, channel: 'online', tenant: { slug: tenantSlug } } as const;
+      const order = await tx.order.findFirst({ where, select: { tenantId: true, idempotencyKey: true, customerId: true } });
+      if (!order) throw ApiError.notFound('Order');
+      if (!placedBy(order, visitor)) throw new ApiError(HttpStatus.FORBIDDEN, 'not_your_order', 'Only the person who placed this order can do that.');
+      const actor: Actor = { tenantId: order.tenantId, userId: null };
+      await lockOrder(tx, actor.tenantId, orderId);
+      const { status } = await tx.order.findFirstOrThrow({ where: { tenantId: actor.tenantId, id: orderId }, select: { status: true } });
+      await work(tx, actor, status);
+      return actor;
+    });
+  }
+
+  private async refund({ tenantId, userId: actorUserId }: Actor, orderId: string, moneyReturned: boolean): Promise<void> {
     const payment = await this.prisma.payment.findFirst({
       where: { tenantId, orderId, status: { in: ['succeeded', 'authorized'] }, refundedAt: null, order: { status: 'cancelled' } },
       select: { id: true, amountPence: true, providerReference: true, provider: true },
@@ -444,7 +500,7 @@ export class OrdersService {
       // Two people at once: the provider refunds once for the same key, and only one of them records it.
       const { count } = await tx.payment.updateMany({ where: { tenantId, id, refundedAt: null }, data: { refundedAt: this.clock.now(), refundReference: reference } });
       if (count === 0) return;
-      await this.audit.record({ tenantId, actorUserId, action: 'order.refunded', entityType: 'order', entityId: orderId, changes: { amountPence } }, tx);
+      if (actorUserId) await this.audit.record({ tenantId, actorUserId, action: 'order.refunded', entityType: 'order', entityId: orderId, changes: { amountPence } }, tx);
     });
   }
 

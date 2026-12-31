@@ -39,6 +39,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
 | `payments` | The payment of an order: provider, its reference, amount, status (`authorized` = held on the card until the kitchen accepts, [ADR 0040](../decisions/0040-stripe-test-payments.md)), and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). For the till the provider is `till_cash`, `till_card` or `till` (not paid yet). Never card details. |
+| `cancel_requests` | A customer asks to cancel an accepted order: why, and who said no ([ADR 0041](../decisions/0041-customers-cancel.md)). One per order. |
 | `order_messages` | Between a customer and the driver who has the order. Append-only; each belongs to one driver's trip ([ADR 0025](../decisions/0025-driver-messages.md)). |
 | `kitchen_messages` | What the kitchen wrote to the customer of an online order, and who did ([ADR 0033](../decisions/0033-kitchen-order-menu.md)). |
 | `order_feedback` | A customer's rating of a collected order, and who dealt with it. One per order ([ADR 0013](../decisions/0013-customer-feedback.md)). |

@@ -31,6 +31,8 @@ export function KitchenDialog({ title, onClose, children }: { title: string; onC
 type Props = {
   order: KitchenOrder;
   timeZone: string;
+  /** Only the customer's question, whether to cancel. */
+  answering: boolean;
   /** What this screen did last with the order: "ready". Null = nothing to take back. */
   undoes: string | null;
   disabled: boolean;
@@ -40,18 +42,31 @@ type Props = {
   /** Another time: minutes after the first one. */
   onDelay: (minutes: number) => void;
   onMessage: (message: NewMessage) => Promise<string | null>;
+  /** Yes or no to a customer who wants to cancel. */
+  onAnswer: (yes: boolean) => void;
   onClose: () => void;
 };
 
 /** Everything that isn't the next step of an order, away from the big buttons, so nobody hits it by accident. */
-export function OrderMenu({ order, timeZone, undoes, disabled, onUndo, now, onDelay, onMessage, onClose }: Props) {
+export function OrderMenu({ order, timeZone, answering, undoes, disabled, onUndo, now, onDelay, onMessage, onAnswer, onClose }: Props) {
   const [view, setView] = useState<"menu" | "message" | "time">("menu");
   const cooking = order.status === "placed" || order.status === "accepted" || order.status === "preparing";
+  const asked = answering && order.cancelRequest?.declined === false ? order.cancelRequest : null;
   const page = `/staff/orders/${order.id}`;
   const link = buttonClass({ size: "lg", variant: "secondary", fullWidth: true });
   return (
     <KitchenDialog title={`Order ${order.reference}`} onClose={onClose}>
-      {view === "time" && cooking ? (
+      {asked ? (
+        <>
+          <p className="break-words text-lg text-ink">The customer wants to cancel: “{asked.reason}”</p>
+          <Button size="lg" variant="danger" fullWidth disabled={disabled} onClick={() => onAnswer(true)}>
+            Yes, cancel and refund
+          </Button>
+          <Button size="lg" variant="secondary" fullWidth disabled={disabled} onClick={() => onAnswer(false)}>
+            No, keep the order
+          </Button>
+        </>
+      ) : view === "time" && cooking ? (
         <NewTime order={order} now={now} timeZone={timeZone} disabled={disabled} onChoose={onDelay} />
       ) : view === "message" ? (
         <Messages

@@ -95,7 +95,7 @@ async function Order({ params, searchParams }: Pick<PageProps<"/staff/orders/[or
                     {h.undone && "Undone: back to "}
                     {statusLabel(h.status, delivery !== null).label}
                   </span>
-                  <span className="text-ink-muted"> · {h.by ?? (h.status === "accepted" ? "Automatic" : "Checkout")}</span>
+                  <span className="text-ink-muted"> · {h.by ?? (h.status === "accepted" ? "Automatic" : h.status === "cancelled" && order.cancellation ? "Customer" : "Checkout")}</span>
                 </span>
                 <span className="text-right text-sm text-ink-muted">{when(h.at)}</span>
               </li>
@@ -163,6 +163,14 @@ async function Order({ params, searchParams }: Pick<PageProps<"/staff/orders/[or
           Includes VAT of <Price pence={order.vatPence} />.
         </p>
       </section>
+      {order.cancelRequest && (
+        <Card className="flex flex-col gap-1 text-ink">
+          <h2 className="text-xl font-bold">The customer asked to cancel</h2>
+          <p className="text-sm text-ink-muted">{when(order.cancelRequest.at)}</p>
+          <p className="break-words">“{order.cancelRequest.reason}”</p>
+          <p className="font-semibold">{order.cancellation ? "It was cancelled." : order.cancelRequest.declined ? "The kitchen said no." : "Not answered yet. Answer on the kitchen’s screen, or cancel it below."}</p>
+        </Card>
+      )}
       {order.openTable && !order.cancellation && (
         <Card className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-ink">The guests at table {order.tableLabel} haven’t paid yet.</p>
@@ -179,7 +187,7 @@ async function Order({ params, searchParams }: Pick<PageProps<"/staff/orders/[or
         totalPence={order.totalPence}
         customerPhone={order.customerPhone}
         cancellation={order.cancellation}
-        paymentMethod={order.paymentMethod} paymentSimulated={order.paymentSimulated} startOpen={cancel === "1"} />
+        paymentMethod={order.paymentMethod} paymentSimulated={order.paymentSimulated} startOpen={cancel === "1"} asked={order.cancelRequest?.declined === false} />
     </>
   );
 }

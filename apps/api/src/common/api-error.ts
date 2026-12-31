@@ -11,6 +11,8 @@ export type ErrorCode =
   | 'password_change_required'
   | 'not_found'
   | 'conflict'
+  | 'already_accepted'
+  | 'not_your_order'
   | 'basket_changed'
   | 'already_ordered'
   | 'table_changed'

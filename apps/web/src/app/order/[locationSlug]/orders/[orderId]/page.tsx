@@ -13,7 +13,7 @@ import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { formatPence } from "@/lib/money";
 import { CANCELLED_TEXT, refundText } from "@/lib/order-status-text";
 import { takenOffOrder } from "@/lib/loyalty";
-import { getCustomerOrder } from "@/lib/storefront";
+import { getCustomerOrder } from "@/lib/customer-order";
 
 // The address is the only key to this page: keep it out of search engines and other sites' logs.
 export const metadata: Metadata = { title: "Your order", robots: { index: false }, referrer: "no-referrer" };
@@ -48,6 +48,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
         pointsEarned={order.pointsEarned}
         initialMessages={order.driverMessages}
         initialKitchenMessages={order.kitchenMessages}
+        own={{ yours: order.yours, phone: location.phone }}
         timeZone={location.timeZone}
         feedback={<FeedbackForm orderId={order.id} sent={order.feedbackSent} />}
       >

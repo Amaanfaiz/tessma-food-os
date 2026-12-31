@@ -28,5 +28,5 @@ customer had paid for food nobody could cook.
 - The customer is told on their order page only, so staff are reminded to call. Messages need an approved provider.
 - Nobody is reminded of a refund that failed: it shows on the order's own page.
 - Only whole orders: no refund of one dish, and none after collection.
-- Customers can't cancel by themselves.
+- Customers can cancel by themselves since [ADR 0041](0041-customers-cancel.md).
 - A cancelled order leaves the sales figure of the day it was placed; refunds aren't reported separately.

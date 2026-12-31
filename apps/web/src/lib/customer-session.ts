@@ -27,9 +27,11 @@ export async function setCustomerCookie({ token, expiresAt }: CustomerSession): 
   });
 }
 
-/** Server actions only. */
+/** Server actions only. The orders placed in this browser go too: the next person at it must not cancel them (ADR 0041). */
 export async function clearCustomerCookie(): Promise<void> {
-  (await cookies()).delete(COOKIE);
+  const jar = await cookies();
+  jar.delete(COOKIE);
+  for (const { name } of jar.getAll()) if (name.startsWith("tessma_order_")) jar.delete(name);
 }
 
 /** The signed-in customer, or null for a guest. Asked once per request. */

@@ -61,6 +61,15 @@ export const cancelSchema = z.strictObject({
 /** Taken by staff, for an order that is paid when it is collected. */
 export const paySchema = z.strictObject({ method: z.enum(TILL_METHODS, 'Choose cash or card.') });
 export type Pay = z.infer<typeof paySchema>;
+/** A customer whose order is accepted. The reason is for the kitchen only. */
+export const askToCancelSchema = z.strictObject({ reason: z.string().trim().min(3, 'Tell the kitchen why.').max(200, 'Use 200 characters or fewer.') });
+export type AskToCancel = z.infer<typeof askToCancelSchema>;
+/** What the customer wrote, and whether the kitchen said no (ADR 0041). */
+export interface CancelRequestView {
+  reason: string;
+  at: string;
+  declined: boolean;
+}
 export type Cancel = z.infer<typeof cancelSchema>;
 export type ListOrders = z.infer<typeof listOrdersSchema>;
 export type PrepChange = z.infer<typeof prepSchema>;
@@ -124,6 +133,8 @@ export interface KitchenOrder extends OrderOrigin {
   deliveryProblem: DeliveryProblem | null;
   /** What the kitchen wrote to the customer, oldest first (ADR 0033). */
   messages: KitchenMessageView[];
+  /** The customer wants to cancel it. null = no. */
+  cancelRequest: CancelRequestView | null;
   lines: KitchenLine[];
 }
 export interface KitchenBoard {
@@ -150,9 +161,9 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   paymentMethod: PaymentMethod | null;
   /** Paid online without a card: only a demo does that. */
   paymentSimulated: boolean;
-  /** Cancelled by staff. `refunded: false` = if it was paid, the refund isn't confirmed: cancel again to retry it. `heldOnly`: the money was never taken. */
+  /** Cancelled by staff, or by the customer in time. `refunded: false` = if it was paid, the refund isn't confirmed: cancel again to retry it. `heldOnly`: the money was never taken. */
   cancellation: { reason: CancelReason; refunded: boolean; heldOnly: boolean } | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
-  /** Oldest first. `by` is null for the system (checkout). `undone`: the order went back to this status. */
+  /** Oldest first. `by` is null for the system (checkout), and for a customer who cancelled. `undone`: the order went back to this status. */
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];
 }

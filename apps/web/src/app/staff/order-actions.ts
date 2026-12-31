@@ -35,6 +35,12 @@ export async function messageCustomerAction(orderId: string, input: NewMessage):
   return send(await tokenOrSignIn(), orderId, "kitchen-messages", { text: input?.text, key: input?.key });
 }
 
+/** Answers a customer who asked to cancel: yes cancels the order and gives the money back, no lets it go on (ADR 0041). */
+export async function answerCancelAction(orderId: string, yes: boolean): Promise<OrderStepResult> {
+  const token = await tokenOrSignIn();
+  return yes ? send(token, orderId, "cancel", { reason: "customer_asked" }) : send(token, orderId, "cancel-request/decline");
+}
+
 /** Gives an order another time: so many minutes after what the customer was told first, 0 = back to that. Safe to repeat. */
 export async function delayOrderAction(orderId: string, minutes: number): Promise<OrderStepResult> {
   return send(await tokenOrSignIn(), orderId, "delay", { minutes }, "PUT");

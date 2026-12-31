@@ -32,6 +32,7 @@ export interface LocationDto {
   addressLine1: string;
   city: string;
   postcode: string;
+  phone: string | null;
   timeZone: string;
   isActive: boolean;
   /** Changed by its own endpoint, because kitchen staff may do that too (ADR 0032). */
@@ -59,6 +60,7 @@ const locationSelect = {
   addressLine1: true,
   city: true,
   postcode: true,
+  phone: true,
   timeZone: true,
   isActive: true,
   autoAccept: true,

@@ -59,6 +59,7 @@ model Tenant {
   feedback          OrderFeedback[]
   orderMessages     OrderMessage[]
   kitchenMessages   KitchenMessage[]
+  cancelRequests    CancelRequest[]
   customers         Customer[]
   customerSessions  CustomerSession[]
   offerConsents     OfferConsent[]
@@ -128,6 +129,8 @@ model Location {
   addressLine1          String    @map("address_line1") @db.VarChar(160)
   city                  String    @db.VarChar(80)
   postcode              String    @db.VarChar(10)
+  /// For customers with a question about their order (ADR 0041). Null = none is shown.
+  phone                 String?   @db.VarChar(20)
   /// IANA time zone for opening hours and order times.
   timeZone              String    @default("Europe/London") @map("time_zone") @db.VarChar(60)
   /// Collection rules (ADR 0005). Opening hours are in `opening_hours`; no hours = no orders.
@@ -801,6 +804,7 @@ model Order {
   driver          StaffUser?         @relation(fields: [tenantId, driverId], references: [tenantId, id], onDelete: Restrict)
   messages        OrderMessage[]
   kitchenMessages KitchenMessage[]
+  cancelRequest   CancelRequest?
 
   @@unique([tenantId, id])
   @@unique([tenantId, idempotencyKey])
@@ -993,6 +997,7 @@ model StaffUser {
   closedBills     TableBill[]
   messages        OrderMessage[]
   kitchenMessages KitchenMessage[]
+  cancelRequests  CancelRequest[]
 
   @@unique([tenantId, id])
   @@map("staff_users")
@@ -1526,4 +1531,25 @@ model MarketingMessage {
   @@unique([tenantId, customerId, kind, occasion])
   @@index([tenantId, customerId, createdAt])
   @@map("marketing_messages")
+}
+
+/// A customer asks to cancel an order that the kitchen has accepted (ADR 0041). At most one for each order.
+/// Yes = the order is cancelled. No = `declinedAt`.
+model CancelRequest {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  orderId      String    @map("order_id") @db.Uuid
+  /// The customer's own words, for the kitchen only.
+  reason       String    @db.VarChar(200)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  declinedAt   DateTime? @map("declined_at") @db.Timestamptz(3)
+  declinedById String?   @map("declined_by_id") @db.Uuid
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order      Order      @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  declinedBy StaffUser? @relation(fields: [tenantId, declinedById], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderId])
+  @@map("cancel_requests")
 }

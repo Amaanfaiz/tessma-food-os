@@ -195,6 +195,10 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
   kitchen board says too. `PUT /v1/orders/:orderId/delay` with `{ minutes }` (0 to 240) after the first promise, 0 = back to it → the order.
   The collection settings have the rule as `busy: { orders, minutes } | null`; the collection slots say `busyMinutes` only while it is longer
   than usual; the customer's order has the first promise as `expected.was`.
+- Customers cancel ([ADR 0041](../decisions/0041-customers-cancel.md)): `POST /v1/storefront/:tenant/orders/:orderId/cancel` until the kitchen
+  accepts (then 409 `already_accepted`), after that `…/cancel-request` with `{ reason }`. Only with the checkout's key in `X-Order-Key`, or the
+  account's token: otherwise 403 `not_your_order`. `GET …/orders/:orderId` then also has `yours`. Staff say no with
+  `POST /v1/orders/:orderId/cancel-request/decline`, and yes by cancelling.
 - Cancel ([ADR 0017](../decisions/0017-cancelling-orders.md)): `POST /v1/orders/:orderId/cancel` with `{ reason }` (`sold_out`,
   `too_busy`, `kitchen_closed`, `customer_asked`, `other`) → the order, with `cancellation: { reason, refunded }`. `refunded: false` =
   the refund failed; sending it again retries only that. Already handed over or not paid yet → 409.

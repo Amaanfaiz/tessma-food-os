@@ -61,6 +61,16 @@ export function LocationForm({ location, companies }: { location?: Location; com
         />
       </div>
       <TextField
+        label="Phone number for customers (optional)"
+        name="phone"
+        type="tel"
+        autoComplete="off"
+        hint="Shown to a customer who wants to cancel after you accepted their order."
+        maxLength={20}
+        defaultValue={v?.phone ?? location?.phone ?? ""}
+        error={e.phone}
+      />
+      <TextField
         label="Time zone"
         name="timeZone"
         hint="Used for opening hours and order times. Usually Europe/London."

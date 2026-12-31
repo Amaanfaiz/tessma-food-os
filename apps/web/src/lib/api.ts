@@ -32,6 +32,8 @@ export type Location = {
   addressLine1: string;
   city: string;
   postcode: string;
+  /** null = customers see none. */
+  phone: string | null;
   timeZone: string;
   isActive: boolean;
   autoAccept: boolean;
@@ -93,12 +95,13 @@ export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 /** `cacheable`: leave caching to the caller's `"use cache"` scope (public storefront reads only). */
-type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown; token?: string; cacheable?: boolean; timeoutMs?: number };
+type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown; token?: string; /** Proof of who placed an order. */ orderKey?: string; cacheable?: boolean; timeoutMs?: number };
 
-export async function apiRequest<T>(path: string, { method = "GET", body, token, cacheable = false, timeoutMs = 5000 }: RequestOptions = {}): Promise<ApiResult<T>> {
+export async function apiRequest<T>(path: string, { method = "GET", body, token, orderKey, cacheable = false, timeoutMs = 5000 }: RequestOptions = {}): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (orderKey) headers["X-Order-Key"] = orderKey;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {

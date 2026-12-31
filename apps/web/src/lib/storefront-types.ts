@@ -98,15 +98,17 @@ export type OrderStatus = "pending_payment" | "placed" | "accepted" | "preparing
 export type OrderStep = { status: OrderStatus; at: string };
 /** When it should be ready, or arrive. `late` = that time has passed. */
 export type Expected = { from: string; until: string; late: boolean; /** What we said first, if that has changed. */ was: Arrival | null };
+/** What somebody may still do with their own order: cancel it, or ask the kitchen. */
+export type OwnOrder = { canCancel: boolean; canAsk: boolean; /** They asked. */ request: { declined: boolean } | null };
 export type CancelReason = "sold_out" | "too_busy" | "kitchen_closed" | "customer_asked" | "other";
-/** The kitchen cancelled a paid order. `refunded: false` = the money is still on its way. `heldOnly`: it was never taken. */
+/** A paid order was cancelled. `refunded: false` = the money is still on its way. `heldOnly`: it was never taken. */
 export type Cancellation = { reason: CancelReason; refunded: boolean; heldOnly?: boolean };
 export type CustomerOrder = {
   id: string;
   reference: string;
   status: OrderStatus;
   cancellation: Cancellation | null;
-  location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
+  location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string; phone: string | null };
   collectionAt: string;
   /** null = collected. No address: the page may be shared. */
   delivery: (Arrival & { postcode: string; feePence: number }) | null;
@@ -127,4 +129,6 @@ export type CustomerOrder = {
   driverMessages: Message[] | null;
   /** From the kitchen. Empty once the order is finished. */
   kitchenMessages: KitchenMessage[];
+  /** null = someone else with the link. */
+  yours: OwnOrder | null;
 };

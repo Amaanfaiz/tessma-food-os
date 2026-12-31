@@ -11,8 +11,9 @@ import { arrivalTime, slotTime } from "@/lib/collection-text";
 import { pointsText } from "@/lib/loyalty";
 import { CUSTOMER_REPLIES, type KitchenMessage, type Message, type NewMessage } from "@/lib/messages";
 import { statusText } from "@/lib/order-status-text";
-import type { Expected, OrderStatus, OrderStep } from "@/lib/storefront-types";
+import type { Expected, OrderStatus, OrderStep, OwnOrder } from "@/lib/storefront-types";
 import { useOrderStatus } from "@/lib/use-order-status";
+import { ChangedYourMind } from "./ChangedYourMind";
 import { EarlierSteps, ExpectedTime, ProgressBar } from "./OrderProgress";
 
 /** Steps that go on for a while: "since". The others happen in a moment: "at". */
@@ -34,6 +35,8 @@ type Props = {
   initialKitchenMessages?: KitchenMessage[];
   /** The kitchen's. */
   timeZone?: string;
+  /** Set for whoever placed the order. */
+  own?: { yours: OwnOrder | null; phone: string | null };
   /** The card with the code, time and place. */
   children?: ReactNode;
   /** Shown once they have the order. */
@@ -44,8 +47,8 @@ type Props = {
  * The top of the order page. It changes by itself, and screen readers announce each change.
  * First the time it should be there, then the step it is at. The card turns green once they have to do something: come to the counter, or the door.
  */
-export function OrderStatusView({ locationSlug, orderId, initial, initialSteps = [], initialExpected = null, isDelivery = false, pointsEarned, initialMessages = null, initialKitchenMessages, timeZone = "Europe/London", children, feedback }: Props) {
-  const { status, steps, expected, messages, kitchenMessages, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, { status: initial, steps: initialSteps, expected: initialExpected }, initialMessages, initialKitchenMessages);
+export function OrderStatusView({ locationSlug, orderId, initial, initialSteps = [], initialExpected = null, isDelivery = false, pointsEarned, initialMessages = null, initialKitchenMessages, timeZone = "Europe/London", own, children, feedback }: Props) {
+  const { status, steps, expected, messages, kitchenMessages, yours, check, showMessages, offline, finished } = useOrderStatus(locationSlug, orderId, { status: initial, steps: initialSteps, expected: initialExpected }, initialMessages, initialKitchenMessages, own?.yours);
   const router = useRouter();
   const justCancelled = status === "cancelled" && initial !== "cancelled";
   // The reason and the refund are in the part of the page the server makes.
@@ -149,6 +152,7 @@ export function OrderStatusView({ locationSlug, orderId, initial, initialSteps =
       {status === "completed" && feedback}
       {children}
       {chat}
+      {own && yours && <ChangedYourMind orderId={orderId} status={status} yours={yours} phone={own.phone} onChanged={check} />}
     </div>
   );
 }

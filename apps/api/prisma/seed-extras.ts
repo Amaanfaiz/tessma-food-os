@@ -313,8 +313,9 @@ async function seedSet(prisma: PrismaClient, tenantId: string, companyId: string
       });
       for (const { slug, name, address, brands, leadMinutes, hours, areas } of kitchens) {
         const [addressLine1, city, postcode] = address;
+        const phone = `0161 496 0${100 + locations.length}`; // Ofcom keeps these numbers for made-up use
         const { id: locationId } = await tx.location.create({
-          data: { tenantId, companyId, slug, name, addressLine1, city, postcode, collectionLeadMinutes: leadMinutes, busyOrders: 3, busyMinutes: 5 },
+          data: { tenantId, companyId, slug, name, addressLine1, city, postcode, phone, collectionLeadMinutes: leadMinutes, busyOrders: 3, busyMinutes: 5 },
         });
         locations.push({ id: locationId, slug });
         await tx.brandLocation.createMany({ data: brands.map((b) => ({ tenantId, locationId, brandId: brandId.get(b)! })) });
