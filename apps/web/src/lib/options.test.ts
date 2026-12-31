@@ -8,7 +8,7 @@ const product: StorefrontProduct = {
   name: "Smash",
   description: "",
   pricePence: 895,
-  allergens: [], picture: null, photo: null,
+  allergens: [], diets: [], spice: [], picture: null, photo: null,
   isAvailable: true,
   optionGroups: [
     { id: "size", name: "Size", minSelect: 1, maxSelect: 1, options: [{ id: "reg", name: "Regular", priceDeltaPence: 0, allergens: [] }, { id: "lg", name: "Large", priceDeltaPence: 150, allergens: [] }] },

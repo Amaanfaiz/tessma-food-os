@@ -106,6 +106,7 @@ No sign-in (`@Public()`), read-only, customer-safe fields only (no ids of tenant
 brands, no sort orders, no flags). The shop is chosen by its slug in the path; anything inactive,
 unlinked or unknown answers 404.
 `GET /v1/storefront/:tenantSlug` (active locations with their active brands),
+`GET /v1/storefront/:tenantSlug/locations/:locationSlug/popular` (ids of the dishes ordered most there, ADR 0042),
 `GET /v1/storefront/:tenantSlug/locations/:locationSlug/brands/:brandSlug/menu`
 (categories with products; sold-out products listed with `isAvailable: false`; unavailable
 options and empty categories left out).

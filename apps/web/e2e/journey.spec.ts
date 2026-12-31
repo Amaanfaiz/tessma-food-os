@@ -264,6 +264,51 @@ test("a customer orders from two brands and the kitchen cooks it", async ({ brow
   expect([...staffProblems, ...customerProblems]).toEqual([]);
 });
 
+test("a customer searches every brand, filters by diet, and an admin confirms another dish", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/order/altrincham");
+  const search = page.getByRole("searchbox");
+  const found = page.getByRole("status").filter({ hasText: /dish/ });
+  await search.fill("chicken");
+  await expect(page.getByRole("link", { name: /Chicken Dum Biryani/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /CHICKWAVE.*Grilled Thigh Box|Crispy Wings/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Vegan", exact: true }).click();
+  await expect(found).toHaveText("No dishes found");
+  await search.fill("chips");
+  await expect(found).toHaveText("1 dish");
+  await expect(page).toHaveURL(/q=chips&diet=vegan/);
+
+  // To the dish and back: the search is still there.
+  await page.getByRole("link", { name: /Skin-on Fries/ }).click();
+  await expect(page.getByRole("heading", { name: "BUNMOB", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Skin-on Fries" })).toBeInViewport();
+  await page.goBack();
+  await expect(page.getByRole("searchbox", { name: /Altrincham/ })).toHaveValue("chips");
+  await expect(found).toHaveText("1 dish");
+
+  // An admin confirms a dish as halal; a diet that can't be right is refused.
+  const staff = await (await browser.newContext()).newPage();
+  await staff.goto("/staff/sign-in");
+  await signIn(staff, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+  await expect(staff.getByRole("heading", { name: "Today" })).toBeVisible();
+  await staff.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
+  await staff.getByRole("link", { name: "Loaded Fries", exact: true }).click();
+  await staff.getByRole("checkbox", { name: "Vegan" }).check();
+  await staff.getByRole("button", { name: "Save changes" }).click();
+  await expect(text(staff, "A dish with milk can’t be vegan. Check the diets and the allergens.")).toBeVisible();
+  await staff.getByRole("checkbox", { name: "Vegan" }).uncheck();
+  await staff.getByRole("checkbox", { name: "Halal" }).check();
+  await staff.getByRole("button", { name: "Save changes" }).click();
+  await expect(staff.getByRole("heading", { name: /BUNMOB/ })).toBeVisible();
+
+  // On the brand's own page: with the filters, and straight into the basket.
+  await page.goto("/order/altrincham/bunmob");
+  await page.getByRole("button", { name: "Halal", exact: true }).click();
+  await expect(found).toHaveText("1 dish");
+  await page.getByRole("button", { name: "Add Loaded Fries" }).click();
+  await expect(page.getByRole("link", { name: /View basket/ })).toBeVisible();
+});
+
 test("kitchen staff can run the kitchen but not change the menu", async ({ page }) => {
   await page.goto("/staff/sign-in");
   await signIn(page, "kitchen@tessma.example.test", password("BROWSER_TEST_KITCHEN_PASSWORD"));

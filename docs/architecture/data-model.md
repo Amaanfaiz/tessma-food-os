@@ -31,7 +31,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `category_stations` | Which station cooks a menu category at a location (at most one). |
 | `brand_locations` | Which brands trade from which location. |
 | `tax_rates` | The VAT rates the business uses ("Standard rate" 2000 = 20%). Products point at one. |
-| `categories`, `products` | A brand's menu. Price in pence, a tax rate, confirmed allergens, available on/off, and optionally one of the 20 drawings (ADR 0027; brands too). |
+| `categories`, `products` | A brand's menu. Price in pence, a tax rate, confirmed allergens, confirmed diets and spice levels (empty = not confirmed, ADR 0042), available on/off, and optionally one of the 20 drawings (ADR 0027; brands too). |
 | `modifier_groups`, `modifiers`, `product_modifier_groups` | Option groups such as size and extras, with min/max choices and extra cost in pence. |
 | `orders` | One customer order at one location, with a name, phone, the time it must be ready, totals and an idempotency key. A delivery also has its address, arrival times and fee ([ADR 0019](../decisions/0019-delivery-at-checkout.md)), and its driver ([ADR 0020](../decisions/0020-drivers.md)). Notes and allergies: [ADR 0021](../decisions/0021-customer-notes-and-allergies.md). `channel` and `table_label` say where it was taken ([ADR 0022](../decisions/0022-till.md)), `table_bill_id` which guests pay for it at the end ([ADR 0028](../decisions/0028-tables-and-bills.md)). `promised_at`: what the customer was told first, once staff gave it another time ([ADR 0036](../decisions/0036-times-when-busy.md)). |
 | `dining_tables` | A table at a location: a short name, seats, on or off. Never deleted ([ADR 0028](../decisions/0028-tables-and-bills.md)). |

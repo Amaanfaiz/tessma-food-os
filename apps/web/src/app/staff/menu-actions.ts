@@ -54,6 +54,8 @@ export async function saveProductAction(
     ...values,
     allergens: allergens.join(","),
     allergensConfirmed: confirmed ? "on" : "",
+    diets: formData.getAll("diets").map(String).join(","),
+    spice: formData.getAll("spice").map(String).join(","),
     isAvailable: checked(formData, "isAvailable") ? "on" : "",
     modifierGroupIds: formData.getAll("modifierGroupIds").map(String).join(","),
   };
@@ -74,6 +76,8 @@ export async function saveProductAction(
     taxRateId: values.taxRateId,
     picture: values.picture || null,
     photo: values.photo || null,
+    diets: formData.getAll("diets").map(String),
+    spice: formData.getAll("spice").map(String),
     isAvailable: checked(formData, "isAvailable"),
     modifierGroupIds: formData.getAll("modifierGroupIds").map(String),
     ...(allergensChanged ? { allergens, allergensConfirmed: true } : {}),

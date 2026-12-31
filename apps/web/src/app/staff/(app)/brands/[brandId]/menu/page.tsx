@@ -4,11 +4,13 @@ import { CategoryAddForm } from "@/components/staff/menu/CategoryAddForm";
 import { AvailabilityToggle } from "@/components/staff/menu/AvailabilityToggle";
 import { ButtonLink, PageHeader } from "@/components/staff/PageHeader";
 import { AllergenList } from "@/components/ui/AllergenList";
+import { DietLine } from "@/components/ui/DietLine";
 import { Badge } from "@/components/ui/Badge";
 import { BrandTheme } from "@/components/ui/BrandTheme";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingState } from "@/components/ui/states";
 import type { Allergen } from "@/lib/allergens";
+import type { Diet, Spice } from "@/lib/diets";
 import { formatPence, formatPriceDelta } from "@/lib/money";
 import { loadBrandMenu } from "@/lib/menu-data";
 
@@ -68,6 +70,7 @@ async function MenuAdmin({ params }: { params: Promise<{ brandId: string }> }) {
                         <p className="text-sm text-ink-muted">
                           {formatPence(p.pricePence)} · {rateName.get(p.taxRateId) ?? "VAT"}
                         </p>
+                        <DietLine diets={p.diets as Diet[]} spice={p.spice as Spice[]} />
                         <AllergenList allergens={p.allergens as Allergen[]} />
                       </div>
                       {isAdmin && <AvailabilityToggle productId={p.id} productName={p.name} isAvailable={p.isAvailable} />}

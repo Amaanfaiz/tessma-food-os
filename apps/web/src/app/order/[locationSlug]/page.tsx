@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BasketBar } from "@/components/storefront/BasketBar";
 import { DeliveryCheck } from "@/components/storefront/DeliveryCheck";
 import { DishRow } from "@/components/storefront/DishRow";
+import { DishSearch } from "@/components/storefront/DishSearch";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { OrdersOffNote } from "@/components/storefront/OrdersOffNote";
 import { BrandTheme } from "@/components/ui/BrandTheme";
@@ -11,23 +12,29 @@ import { cx } from "@/components/ui/cx";
 import { BrandImage } from "@/components/ui/FoodPhoto";
 import { Icon } from "@/components/ui/Icon";
 import { LoadingState } from "@/components/ui/states";
-import { getStorefrontLocation } from "@/lib/storefront";
+import { dishesOf } from "@/lib/dish-search";
+import type { StorefrontLocation } from "@/lib/storefront-types";
+import { getPopularDishes, getStorefrontLocation, getStorefrontMenu } from "@/lib/storefront";
 
-export default function LocationBrandsPage({ params }: PageProps<"/order/[locationSlug]">) {
+export default function LocationBrandsPage({ params, searchParams }: PageProps<"/order/[locationSlug]">) {
   return (
     <Suspense fallback={<LoadingState label="Loading brands…" />}>
-      <LocationBrands params={params} />
+      <LocationBrands params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function LocationBrands({ params }: { params: Promise<{ locationSlug: string }> }) {
+async function LocationBrands({ params, searchParams }: { params: Promise<{ locationSlug: string }>; searchParams: PageProps<"/order/[locationSlug]">["searchParams"] }) {
   const { locationSlug } = await params;
   const found = await getStorefrontLocation(locationSlug);
   if (!found) notFound();
   const { location } = found;
-  // Three (or five and more) stand in rows of three; two and four go two by two.
-  const three = location.brands.length === 3 || location.brands.length > 4;
+  const [menus, popular, search] = await Promise.all([
+    Promise.all(location.brands.map((b) => getStorefrontMenu(location.slug, b.slug).catch(() => null))),
+    getPopularDishes(location.slug),
+    searchParams,
+  ]);
+  const dishes = menus.flatMap((m) => (m ? dishesOf(m) : []));
   return (
     <div className="flex flex-col gap-8">
       <header className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 shadow-card sm:px-6 sm:py-4">
@@ -43,7 +50,25 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
         </Link>
       </header>
       <OrdersOffNote location={location} />
+      {dishes.length > 0 ? (
+        // Started again when a link brings other filters.
+        <DishSearch key={JSON.stringify(search)} locationSlug={location.slug} dishes={dishes} popular={popular} place={location.name} incomplete={menus.includes(null)}>
+          <Brands location={location} />
+        </DishSearch>
+      ) : (
+        <Brands location={location} />
+      )}
+      <BasketBar locationSlug={location.slug} />
+    </div>
+  );
+}
 
+/** The page while nobody is searching. */
+function Brands({ location }: { location: StorefrontLocation }) {
+  // Three (or five and more) stand in rows of three; two and four go two by two.
+  const three = location.brands.length === 3 || location.brands.length > 4;
+  return (
+    <div className="flex flex-col gap-8">
       {location.brands.length === 0 ? (
         <EmptyCard icon="shop" title="No menus here yet">
           This kitchen isn’t serving any brands right now.
@@ -84,7 +109,6 @@ async function LocationBrands({ params }: { params: Promise<{ locationSlug: stri
       </Suspense>
       {location.delivery === "on" && <DeliveryCheck key={location.slug} locationSlug={location.slug} />}
       {location.delivery === "paused" && <p className="text-ink-muted">Delivery is paused right now. You can still collect your order.</p>}
-      <BasketBar locationSlug={location.slug} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
+import { Allergen, Diet, FoodPhoto, FoodPicture, Spice } from '../generated/prisma/enums.js';
 
 /** Input rules for the menu. The database repeats the money and selection rules as CHECKs. */
 export const uuid = z.uuid('Must be a UUID.');
@@ -20,6 +20,12 @@ const unique = <T>(list: T[]) => new Set(list).size === list.length;
 const atLeastOne = (value: object) => Object.values(value).some((v) => v !== undefined);
 
 const allergens = z.array(z.enum(Allergen, 'Unknown allergen.')).refine(unique, 'List each allergen once.');
+/** Only what somebody has confirmed. Empty takes a diet or level away again. A vegan dish is stored as vegetarian too. */
+const diets = z
+  .array(z.enum(Diet, 'Unknown diet.'))
+  .refine(unique, 'List each diet once.')
+  .transform((list): Diet[] => (list.includes('vegan') && !list.includes('vegetarian') ? ['vegetarian', ...list] : list));
+const spice = z.array(z.enum(Spice, 'Unknown level.')).refine(unique, 'List each level once.');
 const picture = z.enum(FoodPicture, 'Unknown picture.').nullable().optional();
 const photo = z.enum(FoodPhoto, 'Unknown photo.').nullable().optional();
 const groupIds = z.array(uuid).max(10, 'At most 10 option groups.').refine(unique, 'List each option group once.');
@@ -51,6 +57,8 @@ export const createProductSchema = z
     taxRateId: uuid,
     allergens,
     allergensConfirmed: z.literal(true, CONFIRM),
+    diets: diets.default([]),
+    spice: spice.default([]),
     picture,
     photo,
     isAvailable: z.boolean().default(true),
@@ -68,6 +76,8 @@ export const updateProductSchema = z
     taxRateId: uuid.optional(),
     allergens: allergens.optional(),
     allergensConfirmed: z.literal(true, CONFIRM).optional(),
+    diets: diets.optional(),
+    spice: spice.optional(),
     picture,
     photo,
     isAvailable: z.boolean().optional(),

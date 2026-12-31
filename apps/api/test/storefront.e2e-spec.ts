@@ -44,7 +44,7 @@ describe('public storefront (e2e)', () => {
       ],
     });
     const product = { tenantId, brandId: burgers.id, categoryId: mains.id, taxRateId: rate.id };
-    const smash = await prisma.product.create({ data: { ...product, name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], picture: 'burger', photo: 'smash_burger', sortOrder: 0 } });
+    const smash = await prisma.product.create({ data: { ...product, name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], diets: ['halal'], spice: ['mild', 'hot'], picture: 'burger', photo: 'smash_burger', sortOrder: 0 } });
     const soldOut = await prisma.product.create({ data: { ...product, name: 'Sold Out Special', pricePence: 1200, allergens: [], isAvailable: false, sortOrder: 1 } });
     await prisma.productModifierGroup.create({ data: { tenantId, productId: smash.id, groupId: extras.id } });
 
@@ -96,11 +96,54 @@ describe('public storefront (e2e)', () => {
     expect(brand).toEqual({ slug: 'alpha-burgers', name: 'Alpha Burgers', description: '', primaryColor: '#0a665a', picture: null, photo: null });
     expect(categories.map((c: { name: string }) => c.name)).toEqual(['Mains']);
     const [smash, soldOut] = categories[0].products;
-    expect(smash).toMatchObject({ name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], picture: 'burger', photo: 'smash_burger', isAvailable: true });
+    expect(smash).toMatchObject({ name: 'Smash', pricePence: 895, allergens: ['milk', 'cereals_gluten'], diets: ['halal'], spice: ['mild', 'hot'], picture: 'burger', photo: 'smash_burger', isAvailable: true });
     expect(smash.optionGroups).toEqual([
       { id: expect.any(String), name: 'Extras', minSelect: 0, maxSelect: 2, options: [{ id: expect.any(String), name: 'Bacon', priceDeltaPence: 150, allergens: [] }] },
     ]);
     expect(soldOut).toMatchObject({ name: 'Sold Out Special', isAvailable: false, allergens: [], picture: null, photo: null });
+  });
+
+  it('popular dishes: the most ordered first, only ids, and only what this kitchen can sell now', async () => {
+    const path = `/v1/storefront/${a.tenant.slug}/locations/main/popular`;
+    expect((await get(path).expect(200)).body).toEqual({ data: [] });
+    const tenantId = a.tenant.id;
+    const { categoryId, taxRateId, brandId } = await prisma.product.findUniqueOrThrow({ where: { id: ids.smash } });
+    const fries = await prisma.product.create({ data: { tenantId, brandId, categoryId, taxRateId, name: 'Fries', pricePence: 300, allergens: [] } });
+    const order = async (status: 'completed' | 'cancelled' | 'pending_payment', lines: [productId: string, quantity: number, brandId?: string][], daysAgo = 1) => {
+      const made = await prisma.order.create({
+        data: {
+          tenantId,
+          locationId: a.location.id,
+          status,
+          idempotencyKey: crypto.randomUUID(),
+          requestHash: 'x',
+          customerName: 'Test',
+          customerPhone: '07700900123',
+          collectionAt: new Date(),
+          createdAt: new Date(Date.now() - daysAgo * 86_400_000),
+          subtotalPence: 100,
+          vatPence: 0,
+          totalPence: 100,
+        },
+      });
+      await prisma.orderLine.createMany({
+        data: lines.map(([productId, quantity, lineBrand = brandId]) => ({ tenantId, orderId: made.id, productId, brandId: lineBrand, quantity, productName: 'x', unitPricePence: 100, vatRateBps: 0, lineTotalPence: 100 * quantity })),
+      });
+      return made;
+    };
+    const made = await Promise.all([
+      order('completed', [[ids.smash, 1], [fries.id, 2], [ids.soldOut, 9]]),
+      order('completed', [[ids.hidden, 9, a.brands[2].id], [ids.wings, 9, a.brands[1].id]]),
+      order('cancelled', [[ids.smash, 9]]),
+      order('pending_payment', [[ids.smash, 9]]),
+      order('completed', [[ids.smash, 9]], 31),
+    ]);
+    expect((await get(path).expect(200)).body).toEqual({ data: [fries.id, ids.smash] });
+    // Another shop sees nothing of it.
+    expect((await get(`/v1/storefront/${b.tenant.slug}/locations/main/popular`).expect(200)).body).toEqual({ data: [] });
+    await get(`/v1/storefront/${a.tenant.slug}/locations/closed/popular`).expect(404);
+    await prisma.order.deleteMany({ where: { tenantId, id: { in: made.map((o) => o.id) } } });
+    await prisma.product.delete({ where: { id: fries.id } });
   });
 
   it('leaks nothing internal', async () => {

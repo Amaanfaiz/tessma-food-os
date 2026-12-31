@@ -3,7 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
 import { ApiError, withWriteErrors } from '../common/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
+import type { Allergen, Diet, FoodPhoto, FoodPicture, Spice } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   MIN_MAX,
@@ -40,6 +40,9 @@ export interface ProductDto {
   taxRateId: string;
   vatRateBps: number;
   allergens: Allergen[];
+  /** Confirmed only. Empty = nobody has confirmed anything. */
+  diets: Diet[];
+  spice: Spice[];
   picture: FoodPicture | null;
   photo: FoodPhoto | null;
   isAvailable: boolean;
@@ -81,6 +84,8 @@ const productSelect = {
   pricePence: true,
   taxRateId: true,
   allergens: true,
+  diets: true,
+  spice: true,
   picture: true,
   photo: true,
   isAvailable: true,
@@ -104,6 +109,23 @@ const toProductDto = ({ taxRate, modifierGroups, ...p }: ProductRow): ProductDto
   vatRateBps: taxRate.rateBps,
   modifierGroupIds: modifierGroups.map((g) => g.groupId),
 });
+
+/** Animal products among the allergens, which a diet rules out. */
+const NEVER_IN: Record<Diet, Allergen[]> = {
+  vegetarian: ['fish', 'crustaceans', 'molluscs'],
+  vegan: ['fish', 'crustaceans', 'molluscs', 'milk', 'eggs'],
+  halal: [],
+};
+/** Somebody made a mistake in one of the two lists, so neither is saved. */
+function requireDietsFit(diets: Diet[], allergens: Allergen[]): void {
+  for (const diet of ['vegetarian', 'vegan'] as const) {
+    const found = diets.includes(diet) ? NEVER_IN[diet].filter((a) => allergens.includes(a)) : [];
+    if (found.length > 0) {
+      const message = `A dish with ${found.join(' and ')} can’t be ${diet}. Check the diets and the allergens.`;
+      throw new ApiError(HttpStatus.BAD_REQUEST, 'validation_failed', 'Some values are not valid.', [{ path: 'diets', message }]);
+    }
+  }
+}
 
 type Tx = Prisma.TransactionClient;
 const byOrderThenName = [{ sortOrder: 'asc' as const }, { name: 'asc' as const }];
@@ -196,6 +218,7 @@ export class MenuService {
   createProduct(auth: AuthContext, brandId: string, input: CreateProduct): Promise<ProductDto> {
     const { tenantId } = auth;
     const { modifierGroupIds, allergensConfirmed: _confirmed, ...fields } = input;
+    requireDietsFit(fields.diets, fields.allergens);
     return this.prisma.$transaction(async (tx) => {
       await this.requireBrand(tx, tenantId, brandId);
       await this.requireCategory(tx, tenantId, brandId, fields.categoryId);
@@ -212,8 +235,9 @@ export class MenuService {
     const { tenantId } = auth;
     const { modifierGroupIds, allergensConfirmed: _confirmed, ...fields } = input;
     return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.product.findFirst({ where: { tenantId, id: productId }, select: { brandId: true } });
+      const existing = await tx.product.findFirst({ where: { tenantId, id: productId }, select: { brandId: true, diets: true, allergens: true } });
       if (!existing) throw ApiError.notFound('Product');
+      if (fields.diets || fields.allergens) requireDietsFit(fields.diets ?? existing.diets, fields.allergens ?? existing.allergens);
       if (fields.categoryId) await this.requireCategory(tx, tenantId, existing.brandId, fields.categoryId);
       if (fields.taxRateId) await this.requireTaxRate(tx, tenantId, fields.taxRateId);
       if (modifierGroupIds) {
