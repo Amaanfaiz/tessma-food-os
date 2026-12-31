@@ -1,6 +1,7 @@
 # 0017: Cancelling an order with a full refund
 
-Date: 23 Dec 2026. Status: accepted for the demo. Payments and refunds are simulated.
+Date: 23 Dec 2026. Status: accepted for the demo. Payments and refunds are simulated, or in
+Stripe's test mode: then money that was only held is let go of ([ADR 0040](0040-stripe-test-payments.md)).
 
 ## Context
 The kitchen couldn't say no to a paid order ([ADR 0006](0006-stations-and-kitchen-display.md)): when something ran out, the

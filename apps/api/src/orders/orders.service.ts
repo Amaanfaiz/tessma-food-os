@@ -12,7 +12,8 @@ import type { Prisma } from '../generated/prisma/client.js';
 import type { OrderChannel, OrderStatus, PaymentStatus, PrepStatus } from '../generated/prisma/enums.js';
 import { MAX_KITCHEN_MESSAGES, type NewMessage } from '../messages/messages.schemas.js';
 import { kitchenMessagesSelect, toKitchenMessage } from '../messages/order-messages.js';
-import { PaymentProvider } from '../payments/payment-provider.js';
+import { OrderPaymentsService } from '../payments/order-payments.service.js';
+import { SIMULATED } from '../payments/payment-provider.js';
 import { paymentMethod, tillProvider } from '../payments/till-payment.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockOrder, PROGRESS, setStatus } from './order-status.js';
@@ -104,7 +105,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly clock: Clock,
-    private readonly payments: PaymentProvider,
+    private readonly orderPayments: OrderPaymentsService,
     private readonly collection: CollectionService,
   ) {}
 
@@ -208,6 +209,7 @@ export class OrdersService {
       openTable: o.bill && !o.bill.closedAt ? { locationId: o.locationId, tableId: o.bill.tableId } : null,
       paymentStatus: o.payment?.status ?? null,
       paymentMethod: o.payment && paymentMethod(o.payment.provider),
+      paymentSimulated: o.payment?.provider === SIMULATED,
       cancellation: o.cancelReason && { reason: o.cancelReason, refunded: o.payment?.refundedAt != null },
       lines: o.lines.map((l) => ({
         ...toLine(l),
@@ -279,8 +281,8 @@ export class OrdersService {
   }
 
   /** An order with an allergy can't be accepted by one quick tap: someone has to say that they read it (ADR 0021). */
-  accept(auth: AuthContext, orderId: string, { allergiesRead }: Accept): Promise<KitchenOrder> {
-    return this.change(auth, orderId, async (tx, status) => {
+  async accept(auth: AuthContext, orderId: string, { allergiesRead }: Accept): Promise<KitchenOrder> {
+    const accepted = await this.change(auth, orderId, async (tx, status) => {
       if (PROGRESS.indexOf(status) >= PROGRESS.indexOf('accepted')) return; // already done
       if (status !== 'placed') throw ApiError.conflict(status === 'cancelled' ? 'This order was cancelled.' : 'Only a new order can be accepted.');
       const { tenantId, userId: actorUserId } = auth;
@@ -295,6 +297,8 @@ export class OrdersService {
         tx,
       );
     });
+    this.orderPayments.captureSoon(auth.tenantId, orderId); // the money was only held until now (ADR 0040)
+    return accepted;
   }
 
   /** Tells the customer something on their order's page (ADR 0033). Only an online order has one. */
@@ -420,7 +424,7 @@ export class OrdersService {
 
   private async refund({ tenantId, userId: actorUserId }: AuthContext, orderId: string, moneyReturned: boolean): Promise<void> {
     const payment = await this.prisma.payment.findFirst({
-      where: { tenantId, orderId, status: 'succeeded', refundedAt: null, order: { status: 'cancelled' } },
+      where: { tenantId, orderId, status: { in: ['succeeded', 'authorized'] }, refundedAt: null, order: { status: 'cancelled' } },
       select: { id: true, amountPence: true, providerReference: true, provider: true },
     });
     if (!payment) return; // declined, or refunded already
@@ -431,7 +435,7 @@ export class OrdersService {
     try {
       if (byStaff) reference = 'by_staff';
       else if (!providerReference) throw new Error('Paid without a reference');
-      else ({ reference } = await this.payments.refund({ idempotencyKey: orderId, chargeReference: providerReference, amountPence }));
+      else ({ reference } = await this.orderPayments.refund(provider, { idempotencyKey: orderId, chargeReference: providerReference, amountPence }));
     } catch (error) {
       this.logger.error(`Refund failed for order ${orderId}`, error instanceof Error ? error.stack : undefined);
       return; // still owed: the order's page says so and offers to try again

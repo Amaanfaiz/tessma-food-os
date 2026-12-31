@@ -28,7 +28,7 @@ export type AttentionEnquiry = {
 };
 type Group<K extends string, T> = { kind: K; count: number; items: T[] };
 export type AttentionGroup =
-  | Group<"refund" | "brought_back" | "not_accepted" | "late_delivery" | "late", AttentionOrder>
+  | Group<"refund" | "payment_lost" | "brought_back" | "not_accepted" | "late_delivery" | "late", AttentionOrder>
   | Group<"orders_off", AttentionKitchen>
   | Group<"low_rating", AttentionRating>
   | Group<"quote_answered" | "new_enquiry", AttentionEnquiry>;
@@ -40,6 +40,7 @@ export type AttentionSection = { lines: AttentionLine[]; more: { count: number; 
 
 const ORDER_WORDS = {
   refund: { label: "Money owed", tone: "danger", detail: (o: AttentionOrder) => `${formatPence(o.totalPence)} not given back yet. Open it and cancel again.` },
+  payment_lost: { label: "Not paid", tone: "danger", detail: (o: AttentionOrder) => `The bank let go of ${formatPence(o.totalPence)} before we took it. Call the customer.` },
   brought_back: { label: "Brought back", tone: "danger", detail: (o: AttentionOrder) => (o.deliveryProblem ? DELIVERY_PROBLEMS[o.deliveryProblem] : "") },
   not_accepted: { label: "Not accepted", tone: "danger", detail: (o: AttentionOrder) => `Must be ready ${when(o)}` },
   late_delivery: { label: "Late delivery", tone: "danger", detail: (o: AttentionOrder) => `Should have arrived ${when(o)}` },

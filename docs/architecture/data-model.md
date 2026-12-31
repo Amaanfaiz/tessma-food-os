@@ -38,7 +38,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `table_bills` | What one group of guests orders at a table until they pay: opened, closed, by whom, cash or card. At most one open per table; the total is added up from its orders. |
 | `order_lines` | One product in an order, tagged with its brand; prices and names copied at purchase. Has its station and how far it is (`prep_status`). |
 | `order_status_events` | Every status change of an order and who made it (empty = checkout). |
-| `payments` | The payment of an order: provider, its reference, amount, status, and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). For the till the provider is `till_cash`, `till_card` or `till` (not paid yet). Never card details. |
+| `payments` | The payment of an order: provider, its reference, amount, status (`authorized` = held on the card until the kitchen accepts, [ADR 0040](../decisions/0040-stripe-test-payments.md)), and the refund if the order was cancelled ([ADR 0017](../decisions/0017-cancelling-orders.md)). For the till the provider is `till_cash`, `till_card` or `till` (not paid yet). Never card details. |
 | `order_messages` | Between a customer and the driver who has the order. Append-only; each belongs to one driver's trip ([ADR 0025](../decisions/0025-driver-messages.md)). |
 | `kitchen_messages` | What the kitchen wrote to the customer of an online order, and who did ([ADR 0033](../decisions/0033-kitchen-order-menu.md)). |
 | `order_feedback` | A customer's rating of a collected order, and who dealt with it. One per order ([ADR 0013](../decisions/0013-customer-feedback.md)). |
@@ -80,4 +80,4 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 
 ## Not yet modelled
 
-Refunds with a real payment provider. They will be added as new migrations.
+Refunds of part of the money, and payouts. They will be added as new migrations.

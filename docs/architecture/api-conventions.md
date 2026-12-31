@@ -118,7 +118,7 @@ answers 200 (ADR 0004).
 Public: `GET /v1/storefront/:tenantSlug/locations/:locationSlug/collection-slots` (slots as UTC times,
 with the location's time zone);
 `POST /v1/storefront/:tenantSlug/locations/:locationSlug/orders` with `{ idempotencyKey,
-customer: { name, phone }, collectionAt, lines, expectedTotalPence, paymentToken }` → the order (200,
+customer: { name, phone }, collectionAt, lines, expectedTotalPence, paymentToken }` → the order, with `bankCheck` if the customer's bank asks first: then send the same again ([ADR 0040](../decisions/0040-stripe-test-payments.md)) (200,
 also on a repeat); `GET /v1/storefront/:tenantSlug/orders/:orderId` (no name or phone).
 Staff: `GET /v1/locations/:locationId/collection-settings` (any role), `PUT` (admin) with
 `{ leadMinutes, slotMinutes, daysAhead, maxOrders, hours: [{ weekday, opens, closes }] }`; weekday 1 = Monday,

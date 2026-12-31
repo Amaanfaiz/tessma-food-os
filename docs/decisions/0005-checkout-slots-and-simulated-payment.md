@@ -1,6 +1,7 @@
 # 0005: Guest checkout, collection slots and a simulated payment
 
 Date: 15 Dec 2026 (Day 8). Status: accepted for Phase 1. The payment provider is an interim choice.
+Changed by [ADR 0040](0040-stripe-test-payments.md): Stripe's test mode, when its keys are set. It also solves the first two known limits.
 
 ## Context
 FOS-018/019 ask for checkout with a test payment. A failed payment must keep the basket (AC-03) and

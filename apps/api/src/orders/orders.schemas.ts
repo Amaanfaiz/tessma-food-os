@@ -148,6 +148,8 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   openTable: { locationId: string; tableId: string } | null;
   paymentStatus: PaymentStatus | null;
   paymentMethod: PaymentMethod | null;
+  /** Paid online without a card: only a demo does that. */
+  paymentSimulated: boolean;
   /** Cancelled by staff. `refunded: false` = if it was paid, the refund isn't confirmed: cancel again to retry it. */
   cancellation: { reason: CancelReason; refunded: boolean } | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];

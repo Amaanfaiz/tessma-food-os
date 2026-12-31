@@ -5,7 +5,7 @@ import { CustomersService } from '../customers/customers.service.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { slug } from '../storefront/storefront.schemas.js';
 import { checkoutSchema, type CheckoutRequest } from './checkout.schemas.js';
-import { CheckoutService, type CustomerOrder } from './checkout.service.js';
+import { CheckoutService, type CheckoutResult, type CustomerOrder } from './checkout.service.js';
 
 /** Guest checkout, a public write (ADR 0005). Its trail is order_status_events. */
 @ApiTags('storefront')
@@ -28,7 +28,7 @@ export class CheckoutController {
     @Param('locationSlug', { schema: slug }) locationSlug: string,
     @Body({ schema: checkoutSchema }) body: CheckoutRequest,
     @Headers('authorization') authorization?: string,
-  ): Promise<{ data: CustomerOrder }> {
+  ): Promise<{ data: CheckoutResult }> {
     const customer = await this.customers.resolve(tenantSlug, authorization);
     return { data: await this.checkoutService.checkout(tenantSlug, locationSlug, body, customer?.customerId ?? null) };
   }

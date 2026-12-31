@@ -10,13 +10,13 @@ import { initialFormState } from "@/lib/forms";
 import { formatPence } from "@/lib/money";
 import { CANCEL_REASONS, canCancel, type OrderDetail } from "@/lib/order-types";
 
-type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation" | "paymentMethod"> & {
+type Props = Pick<OrderDetail, "id" | "status" | "totalPence" | "customerPhone" | "cancellation" | "paymentMethod" | "paymentSimulated"> & {
   /** Ask for the reason straight away: they chose "Cancel" in the kitchen. */
   startOpen?: boolean;
 };
 
 /** Cancelling an order, and how that went. Nothing for an order that was handed over or never paid. */
-export function CancelOrder({ id, status, totalPence, customerPhone, cancellation, paymentMethod, startOpen = false }: Props) {
+export function CancelOrder({ id, status, totalPence, customerPhone, cancellation, paymentMethod, paymentSimulated, startOpen = false }: Props) {
   const [state, action, pending] = useActionState(cancelOrderAction.bind(null, id), initialFormState);
   const [open, setOpen] = useState(startOpen);
   const amount = formatPence(totalPence);
@@ -37,7 +37,7 @@ export function CancelOrder({ id, status, totalPence, customerPhone, cancellatio
               ? "Nothing was paid, so there is nothing to give back."
               : online
                 ? refunded
-                  ? `${amount} refunded (simulated).`
+                  ? `${amount} refunded${paymentSimulated ? " (simulated)" : " to their card"}.`
                   : `${amount} still has to be refunded.`
                 : refunded
                   ? `${amount} given back ${back}.`

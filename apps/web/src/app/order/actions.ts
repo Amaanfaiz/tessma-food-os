@@ -50,7 +50,8 @@ export type CheckoutInput = {
   napkins?: boolean;
 };
 export type CheckoutResult =
-  | { ok: true; orderId: string }
+  /** `bankSecret`: the customer's bank wants them to approve it. Send the same order again after that. */
+  | { ok: true; orderId: string; bankSecret?: string }
   | { ok: false; code: string; message: string; fieldErrors: Record<string, string>; orderId?: string };
 
 /** Places and pays for an order. Safe to repeat with the same key (ADR 0005); the API checks everything. */
@@ -59,12 +60,13 @@ export async function placeOrderAction(locationSlug: string, input: CheckoutInpu
     return { ok: false, code: "validation_failed", message: "This order can’t be placed.", fieldErrors: {} };
   }
   const { idempotencyKey, name, phone, collectionAt, paymentToken, expectedTotalPence, lines, discountCode, usePoints, delivery, allergies, cutlerySets, napkins } = input;
-  const result = await apiRequest<CustomerOrder>(`/v1/storefront/${TENANT()}/locations/${locationSlug}/orders`, {
+  const result = await apiRequest<CustomerOrder & { bankCheck?: { clientSecret: string } }>(`/v1/storefront/${TENANT()}/locations/${locationSlug}/orders`, {
     method: "POST",
+    timeoutMs: 30_000, // the payment company is asked too
     token: await getCustomerToken(), // keeps the order with their account
     body: { idempotencyKey, customer: { name, phone }, collectionAt, paymentToken, expectedTotalPence, lines, discountCode: discountCode || undefined, usePoints, delivery, allergies, cutlerySets, napkins },
   });
-  if (result.ok) return { ok: true, orderId: result.data.id };
+  if (result.ok) return { ok: true, orderId: result.data.id, bankSecret: result.data.bankCheck?.clientSecret };
 
   const fieldErrors: Record<string, string> = {};
   for (const { path, message } of result.details) fieldErrors[path.split(".").pop() ?? path] ??= message;

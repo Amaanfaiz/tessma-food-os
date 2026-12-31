@@ -97,9 +97,12 @@ export type OrderDetail = Omit<OrderSummary, "brandNames" | "itemCount" | "deliv
   vatPence: number;
   /** On the bill of guests who haven't paid yet (ADR 0028). */
   openTable: { locationId: string; tableId: string } | null;
-  paymentStatus: "pending" | "succeeded" | "failed" | null;
+  /** authorized = held on the card until the kitchen accepts. */
+  paymentStatus: "pending" | "authorized" | "succeeded" | "failed" | null;
   /** null = not paid yet. */
   paymentMethod: "online" | "cash" | "card" | null;
+  /** Online, without a card. */
+  paymentSimulated: boolean;
   cancellation: Cancellation | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
   allergies: string | null;
