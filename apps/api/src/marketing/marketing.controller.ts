@@ -2,8 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestj
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
 import { CurrentAuth, Roles, TenantId } from '../auth/decorators.js';
-import type { MarketingKind } from '../generated/prisma/enums.js';
-import { listMessagesSchema, marketingKind, marketingRuleSchema, type ListMessages, type MarketingRuleInput, type MarketingView, type PreparedPage } from './marketing.schemas.js';
+import { listMessagesSchema, marketingKind, marketingRuleSchema, type AutomaticKind, type ListMessages, type MarketingRuleInput, type MarketingView, type PreparedPage } from './marketing.schemas.js';
 import { MarketingService } from './marketing.service.js';
 
 /** Automatic messages (ADR 0029). Admins only, reading too: names of customers. Nothing is sent. */
@@ -20,7 +19,7 @@ export class MarketingController {
   }
 
   @Put('rules/:kind')
-  async update(@CurrentAuth() auth: AuthContext, @Param('kind', { schema: marketingKind }) kind: MarketingKind, @Body({ schema: marketingRuleSchema }) body: MarketingRuleInput): Promise<{ data: MarketingView }> {
+  async update(@CurrentAuth() auth: AuthContext, @Param('kind', { schema: marketingKind }) kind: AutomaticKind, @Body({ schema: marketingRuleSchema }) body: MarketingRuleInput): Promise<{ data: MarketingView }> {
     return { data: await this.marketing.update(auth, kind, body) };
   }
 

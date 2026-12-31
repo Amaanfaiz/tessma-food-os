@@ -71,6 +71,12 @@ function toInstant(wall: number, timeZone: string): number | null {
   return wallClock(guess, timeZone) === wall ? guess : null;
 }
 
+/** The instant of a local day (YYYY-MM-DD) and minute, or null if the clocks skip it. */
+export function instantAt(day: string, minute: number, timeZone: string): Date | null {
+  const instant = toInstant(Date.parse(`${day}T00:00:00Z`) + minute * MINUTE, timeZone);
+  return instant === null ? null : new Date(instant);
+}
+
 /**
  * Days with at least one free slot, soonest first. The kitchen needs its lead time after the
  * order AND after opening, and the last slot starts before closing.

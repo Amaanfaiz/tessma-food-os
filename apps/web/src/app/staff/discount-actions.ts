@@ -6,7 +6,7 @@ import { DISCOUNT_FIELDS, toSettings, type Discount, type DiscountForm } from "@
 import { textValues, type FormState } from "@/lib/forms";
 import { failedState, tokenOrSignIn } from "@/lib/staff-action";
 
-const read = (formData: FormData) => textValues(formData, DISCOUNT_FIELDS) as DiscountForm;
+const read = (formData: FormData) => ({ ...textValues(formData, DISCOUNT_FIELDS), locationIds: formData.getAll("locationIds").join(",") }) as DiscountForm;
 
 export async function createDiscountAction(prev: FormState, formData: FormData): Promise<FormState> {
   const token = await tokenOrSignIn();
@@ -28,6 +28,6 @@ export async function updateDiscountAction(discountId: string, prev: FormState, 
 /** The API's field names → the form's. A conflict can only be about the code. */
 function failed(failure: ApiFailure, values: Record<string, string>, prev: FormState): FormState {
   const state = failedState(failure, values, prev);
-  const { minSpendPence, slug, ...rest } = state.fieldErrors ?? {};
-  return { ...state, fieldErrors: { ...rest, ...(minSpendPence && { minSpend: minSpendPence }), ...(slug && { code: slug }) } };
+  const { minSpendPence, slug, hours, ...rest } = state.fieldErrors ?? {};
+  return { ...state, fieldErrors: { ...rest, ...(minSpendPence && { minSpend: minSpendPence }), ...(slug && { code: slug }), ...(hours && { until: hours }) } };
 }

@@ -2,11 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
 import { localTime } from '../collection/collection-slots.js';
-import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { MarketingKind } from '../generated/prisma/enums.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -14,6 +12,8 @@ import {
   KINDS,
   MARKETING_LIMITS,
   SUGGESTED,
+  invalid,
+  type AutomaticKind,
   type ListMessages,
   type MarketingRuleInput,
   type MarketingRuleView,
@@ -31,8 +31,6 @@ type Db = Prisma.TransactionClient;
 type Due = { id: string; name: string; byEmail: boolean; occasion: string };
 /** What is the same for everyone in a shop. */
 type Shop = { tenantId: string; business: string; today: string; timeZone: string; birthdayPercent: number };
-
-const invalid = (path: string, message: string) => new ApiError(400, 'validation_failed', 'Some values are not valid.', [{ path, message }]);
 
 /**
  * Automatic messages, up to the moment of sending (ADR 0029). They are written and kept; nothing leaves
@@ -70,7 +68,7 @@ export class MarketingService {
     return { rules: views, limits: MARKETING_LIMITS };
   }
 
-  async update({ tenantId, userId }: AuthContext, kind: MarketingKind, rule: MarketingRuleInput): Promise<MarketingView> {
+  async update({ tenantId, userId }: AuthContext, kind: AutomaticKind, rule: MarketingRuleInput): Promise<MarketingView> {
     const { min, max } = DAYS[kind];
     if (rule.days < min || rule.days > max) throw invalid('days', `Enter ${min} to ${max}.`);
     for (const field of ['subject', 'text'] as const) {
@@ -147,7 +145,7 @@ export class MarketingService {
     return { tenantId, business: name, timeZone, today: localTime(this.clock.now(), timeZone).date, birthdayPercent: isActive ? birthdayPercent : 0 };
   }
 
-  private async rules(tenantId: string, db: Db): Promise<Record<MarketingKind, MarketingRuleInput>> {
+  private async rules(tenantId: string, db: Db): Promise<Record<AutomaticKind, MarketingRuleInput>> {
     const rows = await db.marketingRule.findMany({ where: { tenantId }, omit: { tenantId: true } });
     return { ...SUGGESTED, ...Object.fromEntries(rows.map(({ kind, ...rule }) => [kind, rule])) };
   }
@@ -155,7 +153,7 @@ export class MarketingService {
   private async check(shop: Shop, rule: MarketingRuleInput, db: Db): Promise<{ problem: RuleProblem | null; code: string }> {
     const row = rule.discountId ? await db.discount.findFirst({ where: { tenantId: shop.tenantId, id: rule.discountId }, select: { code: true } }) : null;
     const code = row?.code ?? '';
-    if (row && 'problem' in (await this.discounts.find(shop.tenantId, code, shop.timeZone, db))) return { problem: 'code_not_active', code };
+    if (rule.discountId && row && !(await this.discounts.isRunning(shop.tenantId, rule.discountId, shop.today, db))) return { problem: 'code_not_active', code };
     const promises = uses(rule.subject, 'percent') || uses(rule.text, 'percent');
     return { problem: promises && shop.birthdayPercent === 0 ? 'no_birthday_offer' : null, code };
   }
@@ -164,7 +162,7 @@ export class MarketingService {
   private body = (shop: Shop, rule: MarketingRuleInput, values: Fill) => `${fill(rule.text, values)}\n\n${stopLine(shop.business)}`;
 
   /** Who should get it now: only people who said yes, by email if they may be emailed, otherwise by text. */
-  private due({ tenantId, today }: Shop, kind: MarketingKind, days: number, db: Db): Promise<Due[]> {
+  private due({ tenantId, today }: Shop, kind: AutomaticKind, days: number, db: Db): Promise<Due[]> {
     const daysAgo = (n: number) => new Date(this.clock.now().getTime() - n * DAY);
     const { oneInDays, welcomeLateDays, awayUntilDays } = MARKETING_LIMITS;
     const has = (what: Prisma.Sql) => Prisma.sql`EXISTS (SELECT 1 FROM marketing_messages m WHERE m.tenant_id = c.tenant_id AND m.customer_id = c.id AND ${what})`;

@@ -204,7 +204,7 @@ describe('loyalty (e2e)', () => {
   });
 
   it('works together with a discount code', async () => {
-    const settings = { kind: 'percent', value: 20, minSpendPence: 0, firstDay: '2026-01-01', lastDay: null, maxUses: null, isActive: true };
+    const settings = { kind: 'percent', value: 20, minSpendPence: 0, firstDay: '2026-01-01', lastDay: null, maxUses: null, hours: null, locationIds: [], isActive: true };
     await call('post', '/v1/discounts', admin, { code: 'TWENTY', ...settings }).expect(201);
     const who = await join({ day: 15, month: 12 });
     expect(await price(who.token, { discountCode: 'twenty' })).toMatchObject({ discountPence: 200, offer: { amountPence: 80 }, totalPence: 720, vatPence: 120 });

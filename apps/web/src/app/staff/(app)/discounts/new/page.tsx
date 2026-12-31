@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { DiscountForm } from "@/components/staff/DiscountForm";
 import { PageHeader } from "@/components/staff/PageHeader";
 import { ErrorState, LoadingState } from "@/components/ui/states";
-import { requireStaff } from "@/lib/session";
+import type { Location } from "@/lib/api";
+import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 export default function NewDiscountPage() {
   return (
@@ -18,5 +19,6 @@ export default function NewDiscountPage() {
 async function NewDiscount() {
   const { me } = await requireStaff();
   if (me.user.role !== "admin") return <ErrorState title="Only admins can add discount codes." />;
-  return <DiscountForm initial={{ code: "", kind: "percent", value: "", minSpend: "", firstDay: "", lastDay: "", maxUses: "" }} />;
+  const kitchens = unwrap(await staffGet<Location[]>("/v1/locations"));
+  return <DiscountForm kitchens={kitchens.map(({ id, name }) => ({ id, name }))} initial={{ code: "", kind: "percent", value: "", minSpend: "", firstDay: "", lastDay: "", maxUses: "", from: "", until: "", locationIds: "" }} />;
 }

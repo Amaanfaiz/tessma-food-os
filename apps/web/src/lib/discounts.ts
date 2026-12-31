@@ -13,6 +13,11 @@ export type Discount = {
   firstDay: string;
   lastDay: string | null;
   maxUses: number | null;
+  /** By the kitchen's clock, when ordering. null = all day. */
+  hours: { from: string; until: string } | null;
+  /** Empty = every kitchen. */
+  locationIds: string[];
+  locationNames: string[];
   isActive: boolean;
   status: "active" | "off" | "scheduled" | "ended" | "used_up";
   timesUsed: number;
@@ -35,8 +40,14 @@ export function offer({ kind, value, minSpendPence }: Pick<Discount, "kind" | "v
 export const period = ({ firstDay, lastDay }: Pick<Discount, "firstDay" | "lastDay">) =>
   lastDay ? `${calendarDay(firstDay)} to ${calendarDay(lastDay)}` : `From ${calendarDay(firstDay)}, no end date`;
 
-/** The form's text fields. */
-export const DISCOUNT_FIELDS = ["code", "kind", "value", "minSpend", "firstDay", "lastDay", "maxUses"] as const;
+/** "Only at Altrincham Kitchen, 17:00 to 21:00", or null when it works everywhere, all day. */
+export function whereAndWhen({ hours, locationNames }: Pick<Discount, "hours" | "locationNames">): string | null {
+  const parts = [locationNames.length > 0 && `Only at ${locationNames.join(", ")}`, hours && `${locationNames.length > 0 ? "" : "Only "}${hours.from} to ${hours.until}`];
+  return parts.filter(Boolean).join(", ") || null;
+}
+
+/** The form's text fields. `locationIds`: with commas between them. */
+export const DISCOUNT_FIELDS = ["code", "kind", "value", "minSpend", "firstDay", "lastDay", "maxUses", "from", "until", "locationIds"] as const;
 export type DiscountForm = Record<(typeof DISCOUNT_FIELDS)[number], string>;
 
 export const toForm = (d: Discount): DiscountForm => ({
@@ -47,6 +58,9 @@ export const toForm = (d: Discount): DiscountForm => ({
   firstDay: d.firstDay,
   lastDay: d.lastDay ?? "",
   maxUses: d.maxUses === null ? "" : String(d.maxUses),
+  from: d.hours?.from ?? "",
+  until: d.hours?.until ?? "",
+  locationIds: d.locationIds.join(","),
 });
 
 const whole = (text: string) => (/^\d{1,6}$/.test(text) ? Number(text) : 0);
@@ -58,5 +72,7 @@ export const toSettings = (f: DiscountForm, isActive: boolean) => ({
   firstDay: f.firstDay,
   lastDay: f.lastDay === "" ? null : f.lastDay,
   maxUses: f.maxUses === "" ? null : whole(f.maxUses),
+  hours: f.from === "" && f.until === "" ? null : { from: f.from, until: f.until },
+  locationIds: f.locationIds === "" ? [] : f.locationIds.split(","),
   isActive,
 });

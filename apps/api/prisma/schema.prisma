@@ -66,6 +66,7 @@ model Tenant {
   diningTables      DiningTable[]
   tableBills        TableBill[]
   marketingRules    MarketingRule[]
+  campaigns         Campaign[]
   marketingMessages MarketingMessage[]
 
   @@map("tenants")
@@ -154,8 +155,8 @@ model Location {
   isActive              Boolean   @default(true) @map("is_active")
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant        Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  company       Company         @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
+  tenant        Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company       Company            @relation(fields: [tenantId, companyId], references: [tenantId, id], onDelete: Restrict)
   brands        BrandLocation[]
   orders        Order[]
   openingHours  OpeningHours[]
@@ -164,6 +165,7 @@ model Location {
   staff         StaffLocation[]
   stations      Station[]
   tables        DiningTable[]
+  discounts     DiscountLocation[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, slug])
@@ -1208,16 +1210,68 @@ model Discount {
   lastDay       DateTime?    @map("last_day") @db.Date
   /// How many orders may use it in total. Null = no limit.
   maxUses       Int?         @map("max_uses")
+  /// The hours it works, by the kitchen's clock when ordering. Both null = all day (ADR 0038).
+  fromMinute    Int?         @map("from_minute")
+  untilMinute   Int?         @map("until_minute")
   isActive      Boolean      @default(true) @map("is_active")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   orders         Order[]
   marketingRules MarketingRule[]
+  /// Where it works. None = at every kitchen.
+  locations      DiscountLocation[]
+  campaigns      Campaign[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@map("discounts")
+}
+
+model DiscountLocation {
+  tenantId   String @map("tenant_id") @db.Uuid
+  discountId String @map("discount_id") @db.Uuid
+  locationId String @map("location_id") @db.Uuid
+
+  discount Discount @relation(fields: [tenantId, discountId], references: [tenantId, id], onDelete: Cascade)
+  /// Restrict: without its only kitchen the code would work everywhere.
+  location Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([tenantId, discountId, locationId])
+  @@map("discount_locations")
+}
+
+enum CampaignStatus {
+  draft
+  /// Planned, or being prepared.
+  scheduled
+  done
+  /// After some people already had it.
+  stopped
+
+  @@map("campaign_status")
+}
+
+/// An offer to everyone who said yes (ADR 0038). Its messages are in marketing_messages, with its id as the occasion.
+model Campaign {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  status     CampaignStatus @default(draft)
+  subject    String         @db.VarChar(80)
+  text       String         @db.VarChar(300)
+  discountId String?        @map("discount_id") @db.Uuid
+  /// Null for a draft only.
+  sendAt     DateTime?      @map("send_at") @db.Timestamptz(3)
+  /// How many people got it, once it is done or stopped.
+  recipients Int?
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  discount Discount? @relation(fields: [tenantId, discountId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([status, sendAt])
+  @@map("campaigns")
 }
 
 /// What a customer thought of a collected order. One per order, and never changed (ADR 0013).
@@ -1420,6 +1474,8 @@ enum MarketingKind {
   welcome
   birthday
   away
+  /// Of a campaign. Never a rule.
+  offer
 
   @@map("marketing_kind")
 }
@@ -1451,11 +1507,11 @@ model MarketingMessage {
   customerId String        @map("customer_id") @db.Uuid
   kind       MarketingKind
   channel    OfferChannel
-  /// What it is about: "welcome", the year of the birthday, or the last order. One message for each.
+  /// What it is about: "welcome", the year of the birthday, the last order, or the campaign. One message for each.
   occasion   String        @db.VarChar(40)
   /// Null for a text message.
   subject    String?       @db.VarChar(300)
-  body       String        @db.VarChar(1000)
+  body       String
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)

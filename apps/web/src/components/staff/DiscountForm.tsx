@@ -10,9 +10,9 @@ import { TextField } from "@/components/ui/TextField";
 import type { DiscountForm as Values } from "@/lib/discounts";
 import { initialFormState } from "@/lib/forms";
 
-type Props = { /** Left out for a new code. */ saved?: { id: string; isActive: boolean }; initial: Values };
+type Props = { /** Left out for a new code. */ saved?: { id: string; isActive: boolean }; initial: Values; kitchens: { id: string; name: string }[] };
 
-export function DiscountForm({ saved, initial }: Props) {
+export function DiscountForm({ saved, initial, kitchens }: Props) {
   const [state, action, pending] = useActionState(saved ? updateDiscountAction.bind(null, saved.id) : createDiscountAction, initialFormState);
   const [kind, setKind] = useState(initial.kind);
   const { fieldErrors: e = {} } = state;
@@ -54,6 +54,31 @@ export function DiscountForm({ saved, initial }: Props) {
         <TextField label="First day" name="firstDay" type="date" defaultValue={v.firstDay} error={e.firstDay} required />
         <TextField label="Last day (optional)" name="lastDay" type="date" defaultValue={v.lastDay} error={e.lastDay} />
       </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 font-semibold text-ink">Time of day (optional)</legend>
+        <p className="text-sm text-ink-muted">When customers must place the order, by the kitchen’s clock. Leave both empty for all day.</p>
+        <div className="grid items-end gap-5 sm:grid-cols-2">
+          <TextField label="From" name="from" type="time" defaultValue={v.from} error={e.from} />
+          <TextField label="Until" name="until" type="time" defaultValue={v.until} error={e.until} />
+        </div>
+      </fieldset>
+      {(kitchens.length > 1 || v.locationIds !== "") && (
+        <fieldset className="flex flex-col" aria-describedby={e.locationIds ? "kitchens-error" : "kitchens-hint"}>
+          <legend className="font-semibold text-ink">Kitchens (optional)</legend>
+          <p id="kitchens-hint" className="text-sm text-ink-muted">
+            Tick none for every kitchen.
+          </p>
+          {e.locationIds && (
+            <p id="kitchens-error" className="text-sm font-semibold text-danger-700">
+              <span aria-hidden="true">! </span>
+              {e.locationIds}
+            </p>
+          )}
+          {kitchens.map((k) => (
+            <Checkbox key={k.id} name="locationIds" value={k.id} label={k.name} defaultChecked={v.locationIds.split(",").includes(k.id)} />
+          ))}
+        </fieldset>
+      )}
       <TextField
         label="How many orders may use it (optional)"
         name="maxUses"

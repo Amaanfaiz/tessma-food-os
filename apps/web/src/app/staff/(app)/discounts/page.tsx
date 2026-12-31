@@ -4,7 +4,7 @@ import { ButtonLink, PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
-import { DISCOUNT_STATUS, offer, period, type Discount } from "@/lib/discounts";
+import { DISCOUNT_STATUS, offer, period, whereAndWhen, type Discount } from "@/lib/discounts";
 import { formatPence } from "@/lib/money";
 import { orderCount } from "@/lib/sales";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
@@ -41,6 +41,7 @@ async function Discounts() {
                 </div>
                 <p className="text-ink">{offer(d)}</p>
                 <p className="text-sm text-ink-muted">{period(d)}</p>
+                {whereAndWhen(d) && <p className="text-sm text-ink-muted">{whereAndWhen(d)}</p>}
                 <p className="text-sm text-ink-muted">
                   Used by {d.maxUses === null ? orderCount(d.timesUsed) : `${d.timesUsed.toLocaleString("en-GB")} of at most ${orderCount(d.maxUses)}`},{" "}
                   {formatPence(d.givenPence)} given in total

@@ -42,7 +42,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `order_messages` | Between a customer and the driver who has the order. Append-only; each belongs to one driver's trip ([ADR 0025](../decisions/0025-driver-messages.md)). |
 | `kitchen_messages` | What the kitchen wrote to the customer of an online order, and who did ([ADR 0033](../decisions/0033-kitchen-order-menu.md)). |
 | `order_feedback` | A customer's rating of a collected order, and who dealt with it. One per order ([ADR 0013](../decisions/0013-customer-feedback.md)). |
-| `discounts` | A code customers type to pay less: percentage or amount, dates, minimum spend, number of uses. Orders and their lines keep a copy of what it took off ([ADR 0012](../decisions/0012-discount-codes.md)). |
+| `discounts` | A code customers type to pay less: percentage or amount, dates, minimum spend, number of uses. Optionally hours of the day, and kitchens in `discount_locations` (none = all). Orders and their lines keep a copy of what it took off ([ADR 0012](../decisions/0012-discount-codes.md)). |
 | `catering_enquiries` | A customer asking for catering: the event, their contact details and a status. Not an order ([ADR 0011](../decisions/0011-catering-enquiries.md)). |
 | `catering_enquiry_events` | What happened with an enquiry: status, note, who (null = the customer) and when. Append-only. |
 | `catering_items`, `catering_settings` | Packages and extras a quote can be made of, and the deposit, days to answer and VAT rate ([ADR 0024](../decisions/0024-catering-quotes.md)). |
@@ -51,7 +51,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `loyalty_settings` | The loyalty rules of a tenant. Points aren't stored: they are added up from `orders` ([ADR 0016](../decisions/0016-loyalty.md)). |
 | `offer_consents` | Every yes or no to offers by email or text: the exact words, when, where and by whom. Append-only, deleted with the account ([ADR 0023](../decisions/0023-customer-list-and-offers.md)). |
 | `marketing_rules` | The three automatic messages of a tenant: on or off, when, the words, an optional discount code ([ADR 0029](../decisions/0029-automatic-messages.md)). No row = the suggestion, off. |
-| `marketing_messages` | Messages prepared for customers, word for word, one per customer and occasion. **Never sent.** Deleted with the account. |
+| `campaigns` | An offer to everyone who said yes: its words, an optional discount code, when it goes, and how many people got it ([ADR 0038](../decisions/0038-bulk-offers.md)). |
+| `marketing_messages` | Messages prepared for customers, word for word, one per customer and occasion (for an offer: the campaign's id). **Never sent.** Deleted with the account. |
 | `customer_sessions` | A signed-in customer: SHA-256 hash of the token, expiry. Separate from staff sessions. |
 | `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `kitchen` or `driver`), active flag, and whether the password is still temporary. |
 | `staff_locations` | The kitchens a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |

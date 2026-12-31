@@ -33,7 +33,7 @@ describe('discount codes (e2e)', () => {
     return body ? req.send(body) : req;
   };
   const settings = (over: object = {}) => ({
-    kind: 'percent', value: 10, minSpendPence: 0, firstDay: '2026-07-15', lastDay: null, maxUses: null, isActive: true, ...over,
+    kind: 'percent', value: 10, minSpendPence: 0, firstDay: '2026-07-15', lastDay: null, maxUses: null, hours: null, locationIds: [], isActive: true, ...over,
   });
   let made = 0;
   const create = async (over: object = {}) => {
@@ -128,6 +128,9 @@ describe('discount codes (e2e)', () => {
       ['lastDay', { lastDay: '2026-07-14' }],
       ['firstDay', { firstDay: '2026-02-30' }],
       ['maxUses', { maxUses: 0 }],
+      ['hours', { hours: { from: '21:00', until: '17:00' } }],
+      ['hours', { hours: undefined }],
+      ['locationIds', { locationIds: undefined }],
     ])('refuses an impossible %s: %o', async (path, over) => {
       const res = await call('post', '', admin, { code: 'BROKEN', ...settings(over), ...over }).expect(400);
       expect(res.body.error.details.map((d: { path: string }) => d.path)).toEqual([path]);
@@ -150,6 +153,30 @@ describe('discount codes (e2e)', () => {
       expect((await price(today.code)).discount.problem).toBe('This code isn’t valid.');
       clock.mockReturnValue(new Date('2026-07-15T23:00:00Z')); // midnight
       expect((await price(today.code)).discount.problem).toBe('This code has ended.');
+    });
+
+    it('works only in its hours, by the kitchen’s clock, also at checkout', async () => {
+      const { id, code } = await create({ hours: { from: '00:15', until: '01:00' } });
+      expect((await call('get', `/${id}`, admin)).body.data.hours).toEqual({ from: '00:15', until: '01:00' });
+      expect((await price(code)).discountPence).toBe(233); // 00:30
+      clock.mockReturnValue(new Date('2026-07-15T00:00:00Z')); // 01:00
+      expect((await price(code)).discount.problem).toBe('This code works from 00:15 to 01:00.');
+      expect((await checkout(order(code, 2100)).expect(409)).body.error.code).toBe('basket_changed');
+      await call('put', `/${id}`, admin, settings()).expect(200);
+      expect((await price(code)).discountPence).toBe(233);
+    });
+
+    it('works only at its kitchens, of this shop', async () => {
+      const elsewhere = await prisma.location.create({ data: { tenantId: a.tenant.id, companyId: a.location.companyId, name: 'Elsewhere Kitchen', slug: 'elsewhere', addressLine1: '1 Test Street', city: 'Testtown', postcode: a.location.postcode } });
+      const { id, code } = await create({ locationIds: [elsewhere.id] });
+      const basket = await price(code);
+      expect([basket.discount.problem, basket.totalPence]).toEqual(['This code only works at Elsewhere Kitchen.', 2333]);
+      await call('put', `/${id}`, admin, settings({ locationIds: [elsewhere.id, a.location.id] })).expect(200);
+      expect((await price(code)).discountPence).toBe(233);
+      expect((await call('get', `/${id}`, admin)).body.data.locationNames).toContain('Elsewhere Kitchen');
+      const other = await call('put', `/${id}`, admin, settings({ locationIds: [b.location.id] })).expect(400);
+      expect(other.body.error.details[0].path).toBe('locationIds');
+      expect((await call('get', `/${id}`, admin)).body.data.locationIds).toHaveLength(2); // nothing changed
     });
 
     it('unknown, switched off and odd codes all get the same answer', async () => {

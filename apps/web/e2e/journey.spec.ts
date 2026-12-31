@@ -1122,6 +1122,30 @@ test("a customer says yes to offers, and an admin finds them and stops the email
     await admin.goto(back);
   });
 
+  await test.step("an admin writes an offer with a code for the evening, and sends it to everyone who said yes", async () => {
+    const back = admin.url();
+    await admin.goto("/staff/discounts/new");
+    await field(admin, "Code").fill("EVENING15");
+    await field(admin, "Percent off").fill("15");
+    await field(admin, "First day").fill("2026-01-01");
+    await field(admin, "From").fill("17:00");
+    await field(admin, "Until").fill("21:00");
+    await admin.getByRole("button", { name: "Create code" }).click();
+    await expect(text(admin, "Only 17:00 to 21:00")).toBeVisible();
+    await admin.goto("/staff/marketing");
+    await admin.getByRole("link", { name: "Write an offer" }).click();
+    await field(admin, "Subject of the email").fill("Browser test offer");
+    await field(admin, "Text").fill("Hi {name}, use {code} tonight.");
+    await admin.getByRole("combobox", { name: /Discount code/ }).selectOption({ label: "EVENING15: 15% off" });
+    await admin.getByRole("button", { name: "Save and check it" }).click();
+    await expect(text(admin, /Code EVENING15: 15% off your order\. Order between 17:00 and 21:00\./)).toBeVisible();
+    await expect(text(admin, /1 customer: 1 by email, 0 by text/)).toBeVisible();
+    await admin.getByRole("button", { name: "Send now…" }).click();
+    await admin.getByRole("button", { name: "Yes, send it" }).click();
+    await expect(text(admin, /^Prepared for 1 customer/)).toBeVisible();
+    await admin.goto(back);
+  });
+
   await test.step("the admin stops the emails; the customer sees it, and the log keeps it", async () => {
     await admin.getByRole("button", { name: "Stop email offers…" }).click();
     await admin.getByRole("button", { name: "Yes, stop them" }).click();
