@@ -102,7 +102,7 @@ export class BasketService {
         },
       ]),
     );
-    const entered = discountCode ? await this.discounts.find(location.tenantId, discountCode, location, db) : null;
+    const entered = discountCode ? await this.discounts.find(location.tenantId, discountCode, location, customerId, db) : null;
     const rewards = await this.loyalty.rewards(location.tenantId, customerId, location.timeZone, usePoints, db);
     const deliverTo = delivery ? await this.deliverTo(location, delivery.postcode, db) : null;
     const basket = priceBasket(lines, catalogue, entered, rewards, deliverTo);

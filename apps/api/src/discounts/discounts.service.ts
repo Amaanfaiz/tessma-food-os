@@ -21,6 +21,7 @@ const select = {
   firstDay: true,
   lastDay: true,
   maxUses: true,
+  maxUsesPerCustomer: true,
   fromMinute: true,
   untilMinute: true,
   locations: { select: { locationId: true, location: { select: { name: true } } }, orderBy: { locationId: 'asc' } },
@@ -30,11 +31,12 @@ type Row = Prisma.DiscountGetPayload<{ select: typeof select }>;
 
 const toDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
-const toRow = ({ kind, value, minSpendPence, firstDay, lastDay, maxUses, hours, isActive }: DiscountSettings) => ({
+const toRow = ({ kind, value, minSpendPence, firstDay, lastDay, maxUses, maxUsesPerCustomer, hours, isActive }: DiscountSettings) => ({
   kind,
   value,
   minSpendPence,
   maxUses,
+  maxUsesPerCustomer,
   isActive,
   fromMinute: hours ? toMinute(hours.from) : null,
   untilMinute: hours ? toMinute(hours.until) : null,
@@ -43,7 +45,7 @@ const toRow = ({ kind, value, minSpendPence, firstDay, lastDay, maxUses, hours, 
 });
 
 /** For the activity log, in words: an empty list means every kitchen, not none. */
-const logged = ({ hours, locationIds, ...rest }: DiscountSettings) => ({ ...rest, timeOfDay: hours ? `${hours.from}–${hours.until}` : 'All day', kitchens: locationIds.length === 0 ? 'All' : locationIds.length });
+const logged = ({ hours, locationIds, maxUsesPerCustomer, ...rest }: DiscountSettings) => ({ ...rest, usesPerCustomer: maxUsesPerCustomer ?? 'No limit', timeOfDay: hours ? `${hours.from}–${hours.until}` : 'All day', kitchens: locationIds.length === 0 ? 'All' : locationIds.length });
 
 function statusOf(d: Row, uses: number, today: string): DiscountView['status'] {
   if (!d.isActive) return 'off';
@@ -66,6 +68,8 @@ export class DiscountsService {
     tenantId: string,
     code: string,
     kitchen: { id: string; timeZone: string },
+    /** null = a guest. */
+    customerId: string | null,
     db: Prisma.TransactionClient = this.prisma,
   ): Promise<EnteredDiscount & { id?: string }> {
     const row = CODE.test(code) ? await db.discount.findUnique({ where: { tenantId_code: { tenantId, code } }, select }) : null;
@@ -79,6 +83,14 @@ export class DiscountsService {
         }
         if (row.fromMinute !== null && row.untilMinute !== null && (minute < row.fromMinute || minute >= row.untilMinute)) {
           return { code, problem: `This code works from ${toTime(row.fromMinute)} to ${toTime(row.untilMinute)}.` };
+        }
+        if (row.maxUsesPerCustomer !== null) {
+          // Only an account says who someone is: a phone number is easily changed.
+          if (customerId === null) return { code, problem: 'Sign in to use this code.', needsAccount: true };
+          const used = await db.order.count({ where: { ...this.countsAsUse(tenantId, row.id), customerId } });
+          if (used >= row.maxUsesPerCustomer) {
+            return { code, problem: row.maxUsesPerCustomer === 1 ? 'You’ve already used this code.' : `You’ve used this code ${used} times, so it’s used up for you.` };
+          }
         }
         return { code, id: row.id, rule: { kind: row.kind, value: row.value, minSpendPence: row.minSpendPence } };
       case 'ended':
@@ -101,12 +113,12 @@ export class DiscountsService {
     const row = await db.discount.findFirstOrThrow({ where: { tenantId, id }, select });
     const uses = row.maxUses === null ? 0 : await db.order.count({ where: this.countsAsUse(tenantId, id) });
     const status = statusOf(row, uses, day);
-    const { code, kind, value, minSpendPence, fromMinute, untilMinute, maxUses } = row;
-    const terms = { code, kind, value, minSpendPence, fromMinute, untilMinute, maxUses, firstDay: toDay(row.firstDay), lastDay: row.lastDay && toDay(row.lastDay), kitchens: row.locations.map((l) => l.location.name) };
+    const { code, kind, value, minSpendPence, fromMinute, untilMinute, maxUses, maxUsesPerCustomer } = row;
+    const terms = { code, kind, value, minSpendPence, fromMinute, untilMinute, maxUses, maxUsesPerCustomer, firstDay: toDay(row.firstDay), lastDay: row.lastDay && toDay(row.lastDay), kitchens: row.locations.map((l) => l.location.name) };
     return { terms, usable: status === 'active' || status === 'scheduled' };
   }
 
-  /** One checkout at a time per code until the transaction ends, so its last use can't go to two customers. */
+  /** One checkout at a time per code until the transaction ends, so its last use can't go to two orders. */
   async lock(tx: Prisma.TransactionClient, tenantId: string, code: string): Promise<void> {
     if (CODE.test(code)) await tx.$queryRaw`SELECT 1 FROM discounts WHERE tenant_id = ${tenantId}::uuid AND code = ${code} FOR NO KEY UPDATE`;
   }

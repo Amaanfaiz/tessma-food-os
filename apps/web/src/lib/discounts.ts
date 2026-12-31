@@ -13,6 +13,8 @@ export type Discount = {
   firstDay: string;
   lastDay: string | null;
   maxUses: number | null;
+  /** They must be signed in. null = no limit. */
+  maxUsesPerCustomer: number | null;
   /** By the kitchen's clock, when ordering. null = all day. */
   hours: { from: string; until: string } | null;
   /** Empty = every kitchen. */
@@ -46,8 +48,13 @@ export function whereAndWhen({ hours, locationNames }: Pick<Discount, "hours" | 
   return parts.filter(Boolean).join(", ") || null;
 }
 
+/** How often one customer may use it: `often` in the form. */
+export const OFTEN = { once: "Once", times: "A number of times", any: "As often as they like" } as const;
+
+export const perCustomer = ({ maxUsesPerCustomer: n }: Pick<Discount, "maxUsesPerCustomer">) => (n === null ? null : `${n === 1 ? "Once" : `Up to ${n} times`} per customer, signed in`);
+
 /** The form's text fields. `locationIds`: with commas between them. */
-export const DISCOUNT_FIELDS = ["code", "kind", "value", "minSpend", "firstDay", "lastDay", "maxUses", "from", "until", "locationIds"] as const;
+export const DISCOUNT_FIELDS = ["code", "kind", "value", "minSpend", "firstDay", "lastDay", "maxUses", "from", "until", "locationIds", "often", "times"] as const;
 export type DiscountForm = Record<(typeof DISCOUNT_FIELDS)[number], string>;
 
 export const toForm = (d: Discount): DiscountForm => ({
@@ -61,6 +68,8 @@ export const toForm = (d: Discount): DiscountForm => ({
   from: d.hours?.from ?? "",
   until: d.hours?.until ?? "",
   locationIds: d.locationIds.join(","),
+  often: d.maxUsesPerCustomer === null ? "any" : d.maxUsesPerCustomer === 1 ? "once" : "times",
+  times: d.maxUsesPerCustomer === null || d.maxUsesPerCustomer === 1 ? "" : String(d.maxUsesPerCustomer),
 });
 
 const whole = (text: string) => (/^\d{1,6}$/.test(text) ? Number(text) : 0);
@@ -72,6 +81,7 @@ export const toSettings = (f: DiscountForm, isActive: boolean) => ({
   firstDay: f.firstDay,
   lastDay: f.lastDay === "" ? null : f.lastDay,
   maxUses: f.maxUses === "" ? null : whole(f.maxUses),
+  maxUsesPerCustomer: f.often === "any" ? null : f.often === "once" ? 1 : whole(f.times),
   hours: f.from === "" && f.until === "" ? null : { from: f.from, until: f.until },
   locationIds: f.locationIds === "" ? [] : f.locationIds.split(","),
   isActive,

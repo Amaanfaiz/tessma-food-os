@@ -18,6 +18,8 @@ const settings = z.strictObject({
   lastDay: calendarDate.nullable(),
   /** null = no limit. */
   maxUses: z.int('Enter 1 to 100000.').min(1, 'Enter 1 to 100000.').max(100_000, 'Enter 1 to 100000.').nullable(),
+  /** How many orders each customer may use it for; they must be signed in. null = no limit. Required, so leaving it out can't remove a limit by accident. */
+  maxUsesPerCustomer: z.int('Enter 1 to 100.').min(1, 'Enter 1 to 100.').max(100, 'Enter 1 to 100.').nullable(),
   /** The hours it works, by the kitchen's clock when ordering. null = all day. Required, so leaving it out can't remove a limit by accident. */
   hours: z.strictObject({ from: time, until: time }).nullable(),
   /** Where it works. Empty = at every kitchen. Required for the same reason. */

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -33,7 +33,7 @@ describe('discount codes (e2e)', () => {
     return body ? req.send(body) : req;
   };
   const settings = (over: object = {}) => ({
-    kind: 'percent', value: 10, minSpendPence: 0, firstDay: '2026-07-15', lastDay: null, maxUses: null, hours: null, locationIds: [], isActive: true, ...over,
+    kind: 'percent', value: 10, minSpendPence: 0, firstDay: '2026-07-15', lastDay: null, maxUses: null, maxUsesPerCustomer: null, hours: null, locationIds: [], isActive: true, ...over,
   });
   let made = 0;
   const create = async (over: object = {}) => {
@@ -128,6 +128,8 @@ describe('discount codes (e2e)', () => {
       ['lastDay', { lastDay: '2026-07-14' }],
       ['firstDay', { firstDay: '2026-02-30' }],
       ['maxUses', { maxUses: 0 }],
+      ['maxUsesPerCustomer', { maxUsesPerCustomer: 0 }],
+      ['maxUsesPerCustomer', { maxUsesPerCustomer: undefined }],
       ['hours', { hours: { from: '21:00', until: '17:00' } }],
       ['hours', { hours: undefined }],
       ['locationIds', { locationIds: undefined }],
@@ -236,6 +238,47 @@ describe('discount codes (e2e)', () => {
       expect(statuses[0]).toBe(statuses[2]); // the same request twice gets the same answer
       expect((await price(code)).discount.problem).toBe('This code has been used up.');
       expect((await call('get', `/${id}`, admin)).body.data).toMatchObject({ timesUsed: 1, status: 'used_up' });
+    });
+
+    describe('with a limit for each customer', () => {
+      const join = async (): Promise<string> => {
+        const who = { name: 'Test Customer', email: `c-${randomUUID().slice(0, 8)}@example.test`, password: randomBytes(18).toString('base64url') };
+        return (await server().post(`${shop(a)}/account/sign-up`).send(who).expect(201)).body.data.token;
+      };
+      const as = (token: string) => ({
+        problem: async (discountCode: string) => (await server().post(`${shop(a)}/locations/main/basket`).set('Authorization', `Bearer ${token}`).send({ lines: lines(), discountCode }).expect(200)).body.data.discount.problem,
+        buy: (body: object) => checkout(body).set('Authorization', `Bearer ${token}`),
+      });
+
+      it('a guest is asked to sign in, and can still order at the full price', async () => {
+        const { code } = await create({ maxUsesPerCustomer: 1 });
+        expect((await price(code)).discount).toEqual({ code, problem: 'Sign in to use this code.', needsAccount: true });
+        expect((await checkout(order(code, 2100)).expect(409)).body.error.code).toBe('basket_changed');
+        await checkout(order(code, 2333)).expect(200);
+      });
+
+      it('once each: also with two orders at the same moment, and someone else still can', async () => {
+        const { id, code } = await create({ maxUsesPerCustomer: 1 });
+        const [one, two] = [as(await join()), as(await join())];
+        const statuses = (await Promise.all([one.buy(order(code, 2100)), one.buy(order(code, 2100))])).map((r) => r.status);
+        expect(statuses.toSorted((x, y) => x - y)).toEqual([200, 409]);
+        expect(await one.problem(code)).toBe('You’ve already used this code.');
+        expect(await two.problem(code)).toBeNull();
+        await two.buy(order(code, 2100)).expect(200);
+        expect((await call('get', `/${id}`, admin)).body.data).toMatchObject({ timesUsed: 2, status: 'active', maxUsesPerCustomer: 1 });
+      });
+
+      it('a number of times; a cancelled order gives its use back', async () => {
+        const { code } = await create({ maxUsesPerCustomer: 2 });
+        const me = as(await join());
+        const first = (await me.buy(order(code, 2100)).expect(200)).body.data.id;
+        expect(await me.problem(code)).toBeNull();
+        await me.buy(order(code, 2100, { paymentToken: 'test_decline' })).expect(402); // doesn't count
+        await me.buy(order(code, 2100)).expect(200);
+        expect(await me.problem(code)).toBe('You’ve used this code 2 times, so it’s used up for you.');
+        await server().post(`/v1/orders/${first}/cancel`).set('Authorization', `Bearer ${admin}`).send({ reason: 'sold_out' }).expect(200);
+        expect(await me.problem(code)).toBeNull();
+      });
     });
 
     it('a declined payment gives the use back; an unfinished one holds it for a few minutes', async () => {

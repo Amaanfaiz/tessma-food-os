@@ -36,13 +36,13 @@ export const CUSTOMER_SIGN_IN_PATH = "/account/sign-in";
 export const CUSTOMER_SIGN_UP_PATH = "/account/sign-up";
 
 /**
- * Where to go after signing in. It comes from the address bar, so only our own checkout is accepted:
+ * Where to go after signing in. It comes from the address bar, so only our own basket and checkout are accepted:
  * anything else (another site, for one) goes to the account.
  */
 export const afterSignIn = (next: unknown): string =>
-  typeof next === "string" && /^\/order\/[a-z0-9-]{1,60}\/checkout$/.test(next) ? next : ACCOUNT_PATH;
+  typeof next === "string" && /^\/order\/[a-z0-9-]{1,60}\/(basket|checkout)$/.test(next) ? next : ACCOUNT_PATH;
 
-/** Without an account: on to the checkout they came from, or to the kitchens. */
+/** Without an account: on to the page they came from, or to the kitchens. */
 export const guestPath = (next: string) => (next === ACCOUNT_PATH ? "/order" : next);
 
 /** Keeps the destination when switching between signing in and signing up. */

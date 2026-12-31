@@ -1,13 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/TextField";
 import type { PricedBasket } from "@/lib/storefront-types";
 
 /** Type a code, or see and remove the one in use. `discount` is the server's answer; undefined while we wait for it. */
-export function DiscountCode({ code, discount, onChange }: { code: string; discount?: PricedBasket["discount"]; onChange: (code: string) => void }) {
+export function DiscountCode({ code, discount, signInHref, onChange }: { code: string; signInHref: string; discount?: PricedBasket["discount"]; onChange: (code: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const acted = useRef(false);
   const waiting = code !== "" && discount === undefined;
@@ -63,6 +64,11 @@ export function DiscountCode({ code, discount, onChange }: { code: string; disco
               <Button type="submit" variant="secondary" loading={waiting} loadingLabel="Checking…">
                 Use code
               </Button>
+              {discount?.needsAccount && (
+                <Link href={signInHref} className={buttonClass()}>
+                  Sign in
+                </Link>
+              )}
               {problem && (
                 <Button variant="remove" onClick={() => change("")}>
                   Clear<span className="sr-only"> code</span>

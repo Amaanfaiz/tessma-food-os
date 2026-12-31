@@ -1197,24 +1197,26 @@ enum DiscountKind {
 
 /// A code customers type in their basket (ADR 0012).
 model Discount {
-  id            String       @id @default(uuid(7)) @db.Uuid
-  tenantId      String       @map("tenant_id") @db.Uuid
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  tenantId           String       @map("tenant_id") @db.Uuid
   /// Capital letters and digits. Never changes: it may be printed somewhere.
-  code          String       @db.VarChar(20)
-  kind          DiscountKind
+  code               String       @db.VarChar(20)
+  kind               DiscountKind
   /// percent: whole percent, 1 to 99. amount: pence.
-  value         Int
-  minSpendPence Int          @default(0) @map("min_spend_pence")
+  value              Int
+  minSpendPence      Int          @default(0) @map("min_spend_pence")
   /// Calendar dates, both included. No last day = until it is switched off.
-  firstDay      DateTime     @map("first_day") @db.Date
-  lastDay       DateTime?    @map("last_day") @db.Date
+  firstDay           DateTime     @map("first_day") @db.Date
+  lastDay            DateTime?    @map("last_day") @db.Date
   /// How many orders may use it in total. Null = no limit.
-  maxUses       Int?         @map("max_uses")
+  maxUses            Int?         @map("max_uses")
+  /// How many orders each customer may use it for. They must be signed in. Null = no limit (ADR 0039).
+  maxUsesPerCustomer Int?         @map("max_uses_per_customer")
   /// The hours it works, by the kitchen's clock when ordering. Both null = all day (ADR 0038).
-  fromMinute    Int?         @map("from_minute")
-  untilMinute   Int?         @map("until_minute")
-  isActive      Boolean      @default(true) @map("is_active")
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  fromMinute         Int?         @map("from_minute")
+  untilMinute        Int?         @map("until_minute")
+  isActive           Boolean      @default(true) @map("is_active")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   orders         Order[]

@@ -17,7 +17,7 @@ export interface DiscountRule {
   minSpendPence: number;
 }
 /** A code the customer typed: the rule if it can be used now, otherwise why not. */
-export type EnteredDiscount = { code: string } & ({ rule: DiscountRule } | { problem: string });
+export type EnteredDiscount = { code: string } & ({ rule: DiscountRule } | { problem: string; /** It would work after signing in. */ needsAccount?: boolean });
 
 /** What loyalty offers this customer now (ADR 0016). */
 export interface Rewards {
@@ -95,7 +95,7 @@ export interface PricedBasket {
   itemCount: number;
   subtotalPence: number;
   /** The code the customer typed. With a `problem` it takes nothing off, but doesn't stop the order. */
-  discount: { code: string; problem: string | null } | null;
+  discount: { code: string; problem: string | null; needsAccount?: boolean } | null;
   /** What the code took off. */
   discountPence: number;
   /** An automatic offer, worked out on what is left after the code. */
@@ -179,7 +179,7 @@ export function priceBasket(
     lines,
     itemCount: ok.reduce((n, l) => n + l.quantity, 0),
     subtotalPence,
-    discount: entered && { code: entered.code, problem },
+    discount: entered && { code: entered.code, problem, ...('needsAccount' in entered && { needsAccount: true }) },
     discountPence,
     offer: rewards?.offer && offerPence > 0 ? { ...rewards.offer, amountPence: offerPence } : null,
     points,
