@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
+import { answerBy } from '../attention/order-attention.js';
 import { CollectionService } from '../collection/collection.service.js';
 import { ordersOffNow, ordersOffSelect } from '../collection/orders-off.js';
 import { orderReference } from '../common/order-reference.js';
@@ -40,8 +41,10 @@ const kitchenSelect = {
   ...originSelect,
   id: true,
   status: true,
+  createdAt: true,
   collectionAt: true,
   promisedAt: true,
+  location: { select: { collectionLeadMinutes: true } },
   fulfilment: true,
   allergies: true,
   cutlerySets: true,
@@ -69,6 +72,7 @@ const toKitchenOrder = (o: Prisma.OrderGetPayload<{ select: typeof kitchenSelect
   status: o.status,
   collectionAt: o.collectionAt.toISOString(),
   promisedAt: (o.promisedAt ?? o.collectionAt).toISOString(),
+  answerBy: o.status === 'placed' ? answerBy({ ...o, leadMinutes: o.location.collectionLeadMinutes }).toISOString() : null,
   isDelivery: o.fulfilment === 'delivery',
   allergies: o.allergies,
   cutlerySets: o.cutlerySets,
@@ -170,7 +174,7 @@ export class OrdersService {
         totalPence: true,
         vatPence: true,
         createdAt: true,
-        location: { select: { name: true, timeZone: true } },
+        location: { select: { collectionLeadMinutes: true, name: true, timeZone: true } },
         cancelReason: true,
         locationId: true,
         bill: { select: { tableId: true, closedAt: true } },

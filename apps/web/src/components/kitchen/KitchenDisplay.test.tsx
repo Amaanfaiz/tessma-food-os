@@ -13,6 +13,7 @@ const order = (reference: string, over: Partial<KitchenOrder> = {}): KitchenOrde
   status: "placed",
   collectionAt: "2026-12-15T13:00:00.000Z",
   promisedAt: "2026-12-15T13:00:00.000Z",
+  answerBy: "2026-12-15T12:40:00.000Z",
   isDelivery: false,
   channel: "online",
   tableLabel: null,
@@ -318,6 +319,7 @@ describe("KitchenDisplay", () => {
       createOscillator = () => ({ frequency: { value: 0 }, connect: (to: unknown) => to, start: notes, stop: vi.fn() });
     }
     const CHIME = 4; // notes in one chime
+    const ALARM = 12;
     let KitchenDisplay: typeof import("./KitchenDisplay").KitchenDisplay;
     const tap = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
     const grill = { lines: [{ ...order("X").lines[0], id: "g1", stationId: "grill" }] };
@@ -364,6 +366,30 @@ describe("KitchenDisplay", () => {
       await refresh();
       await refresh();
       expect(notes).toHaveBeenCalledTimes(CHIME);
+    });
+
+    it("sounds an alarm three times for an order nobody accepts, on every station's screen, then only warns", async () => {
+      const late = order("AAA111", { ...grill, answerBy: "2026-12-15T12:05:00.000Z" });
+      render(<KitchenDisplay initial={board(late)} station="fryer" />);
+      await tap("Sound: off");
+      const alarms = async (time: string, now: KitchenOrder) => {
+        notes.mockReset();
+        fetchMock.mockImplementation(async () => answer({ ...board(now), now: `2026-12-15T${time}.000Z` }));
+        await refresh();
+        await refresh();
+        return notes.mock.calls.length;
+      };
+      expect(await alarms("12:04:59", late)).toBe(0);
+      expect(screen.queryByText(/Nobody has accepted/)).toBeNull();
+      expect(await alarms("12:05:00", late)).toBe(ALARM);
+      expect(screen.getByRole("alert").textContent).toContain("Nobody has accepted: AAA111");
+      expect(screen.getByRole("link", { name: "See all orders" })).toBeTruthy();
+      expect(await alarms("12:06:00", late)).toBe(ALARM);
+      expect(await alarms("12:07:00", late)).toBe(ALARM);
+      expect(await alarms("12:08:00", late)).toBe(0);
+      expect(screen.getByText(/Nobody has accepted/)).toBeTruthy(); // that stays
+      expect(await alarms("12:08:10", { ...late, status: "accepted", answerBy: null })).toBe(0);
+      expect(screen.queryByText(/Nobody has accepted/)).toBeNull();
     });
 
     it("a station's screen rings only for its own dishes", async () => {
@@ -413,6 +439,13 @@ describe("KitchenDisplay", () => {
     const past = { collectionAt: "2026-12-15T11:30:00.000Z" };
     render(<KitchenDisplay initial={board(order("AAA111", past), order("BBB222", { ...past, status: "ready" }), order("CCC333"))} station="all" />);
     expect(screen.getAllByText("Late")).toHaveLength(1);
+  });
+
+  it("marks a new order nobody accepted in words, on its own card", () => {
+    render(<KitchenDisplay initial={board(order("AAA111", { answerBy: "2026-12-15T12:00:00.000Z" }), order("BBB222"))} station="all" />);
+    expect(screen.getByRole("article", { name: "Order AAA111" }).textContent).toContain("Not accepted");
+    expect(screen.getAllByText("Not accepted")).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "See all orders" })).toBeNull(); // already here
   });
 
   it("stops and says so when signed out", async () => {

@@ -27,6 +27,6 @@ Problems were spread over many pages: an admin had to open each one to find a lo
 - **The page asks again every 30 seconds** while it is in view. If the list can't be loaded it says so; it never claims that all is well.
 
 ## Known limits
-- Only seen by who has the page open: no sound, email or phone notification.
+- Only seen by who has the page open: no sound, email or phone notification. The kitchen screen sounds an alarm for orders nobody accepts ([ADR 0037](0037-unanswered-orders.md)).
 - An order waiting on the counter for a customer who never comes isn't listed; that needs a rule from the kitchen.
 - Nobody can put a line off, or give it to a colleague.

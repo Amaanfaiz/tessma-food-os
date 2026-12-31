@@ -57,14 +57,20 @@ export async function setKitchenSound(on: boolean) {
 }
 
 /** Two rising notes, twice. */
-export function ringNewOrder() {
+export const ringNewOrder = () => play([[0, 880], [0.18, 1175], [0.5, 880], [0.68, 1175]], "sine", 0.5);
+
+/** Nobody accepted it: an alarm, up and down for three seconds. A square wave sounds much louder than the chime, and nothing like it. */
+export const ringUnanswered = () => play(Array.from({ length: 12 }, (_, i) => [i * 0.25, i % 2 ? 1245 : 830]), "square", 0.9);
+
+function play(notes: number[][], type: OscillatorType, loudness: number) {
   if (getState() !== "on" || !audio) return;
-  for (const [delay, frequency] of [[0, 880], [0.18, 1175], [0.5, 880], [0.68, 1175]]) {
+  for (const [delay, frequency] of notes) {
     const start = audio.currentTime + delay;
     const note = audio.createOscillator();
     const volume = audio.createGain();
+    note.type = type;
     note.frequency.value = frequency;
-    volume.gain.setValueAtTime(0.5, start);
+    volume.gain.setValueAtTime(loudness, start);
     volume.gain.exponentialRampToValueAtTime(0.001, start + 0.3); // fades out, so it doesn't click
     note.connect(volume).connect(audio.destination);
     note.start(start);

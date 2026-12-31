@@ -17,15 +17,15 @@ export interface WatchedOrder {
   leadMinutes: number;
 }
 
+/** When somebody must have accepted a new order: after a few minutes, but one for tomorrow can wait until the kitchen has to start (ADR 0037). */
+export const answerBy = (o: Pick<WatchedOrder, 'createdAt' | 'collectionAt' | 'leadMinutes'>): Date =>
+  new Date(Math.max(o.collectionAt.getTime() - o.leadMinutes * MINUTE, o.createdAt.getTime() + ACCEPT_MINUTES * MINUTE));
+
 /** Why somebody should look at this order now, or null (ADR 0026). */
 export function orderAttention(o: WatchedOrder, now: Date): OrderKind | null {
   if (o.status === 'cancelled') return o.payment?.status === 'succeeded' && !o.payment.refundedAt ? 'refund' : null;
   if (o.status === 'ready' && o.deliveryProblem) return 'brought_back';
-  if (o.status === 'placed') {
-    // An order for tomorrow can wait until the kitchen has to start.
-    const mustStart = o.collectionAt.getTime() - o.leadMinutes * MINUTE;
-    if (Math.max(mustStart, o.createdAt.getTime() + ACCEPT_MINUTES * MINUTE) <= now.getTime()) return 'not_accepted';
-  }
+  if (o.status === 'placed' && answerBy(o) <= now) return 'not_accepted';
   if (['accepted', 'preparing', 'ready', 'out_for_delivery'].includes(o.status) && o.deliverUntil && o.deliverUntil < now) return 'late_delivery';
   if ((o.status === 'accepted' || o.status === 'preparing') && o.collectionAt < now) return 'late';
   return null;

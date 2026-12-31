@@ -183,6 +183,8 @@ here). `usePoints: true` in the basket and checkout uses as many points as possi
 - Online orders off ([ADR 0035](../decisions/0035-switching-online-orders-off.md)): `GET` and `PUT /v1/locations/:locationId/online-orders`
   with `{ on: true }` or `{ on: false, minutes }` (5 to 1440, or null = until switched on), for admins and that kitchen's staff →
   `{ ordersOff: { until } | null }`. The kitchen board, the shop's locations and the collection slots (then without days) say `ordersOff` too.
+- Unanswered orders ([ADR 0037](../decisions/0037-unanswered-orders.md)): each order on the kitchen board has `answerBy`, when somebody must
+  have accepted it; null once accepted.
 - Times when busy ([ADR 0036](../decisions/0036-times-when-busy.md)), both for admins and that kitchen's staff:
   `PUT /v1/locations/:locationId/extra-time` with `{ minutes }` (0 to 60) makes new orders take longer for an hour → `{ wait }`, which the
   kitchen board says too. `PUT /v1/orders/:orderId/delay` with `{ minutes }` (0 to 240) after the first promise, 0 = back to it → the order.
