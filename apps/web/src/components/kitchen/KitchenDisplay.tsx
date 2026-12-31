@@ -14,8 +14,9 @@ import type { NewMessage } from "@/lib/messages";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { packingText } from "@/lib/packing";
 import { ALL, NO_STATION, stationTabs, tickets, undoPrep, type Ticket } from "@/lib/kitchen-view";
-import { ringNewOrder, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
+import { ringNewOrder, ringUnanswered, setKitchenSound, useKitchenSound } from "@/lib/kitchen-sound";
 import { DELIVERY_PROBLEMS, originText, statusLabel, type KitchenBoard, type KitchenOrder, type PrepStatus, type Undo } from "@/lib/order-types";
+import { alarmDue, isUnanswered, unanswered } from "@/lib/unanswered";
 import { useKitchenBoard } from "@/lib/use-kitchen-board";
 import { KitchenDialog, OrderMenu } from "./OrderMenu";
 
@@ -70,6 +71,13 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
     const { fresh, cooking } = tickets(board.orders, station);
     if (before && [...fresh, ...cooking].some((t) => t.order.status !== "preparing" && !before.has(t.order.id))) ringNewOrder();
   }, [board, station]);
+
+  // On every station's screen: nobody may be at the one it belongs to.
+  const waiting = unanswered(board);
+  const sounded = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (alarmDue(board, sounded.current)) ringUnanswered();
+  }, [board]);
 
   async function send(orderId: string, ask: () => Promise<OrderStepResult>): Promise<OrderStepResult> {
     setBusy(orderId);
@@ -183,6 +191,19 @@ export function KitchenDisplay({ initial, station }: { initial: KitchenBoard; st
         ) : (
           offline && <ErrorState title="No connection">Showing orders from {slotTime(now, location.timeZone)}. Trying again…</ErrorState>
         )}
+        {waiting.length > 0 && !signedOut && (
+          <ErrorState title={`Nobody has accepted: ${waiting.map((o) => o.reference).join(", ")}`}>
+            Accept {waiting.length === 1 ? "it" : "them"}, or cancel with the three dots.
+            {station !== ALL && (
+              <>
+                {" "}
+                <Link href={`/staff/kitchen/${location.id}`} className="font-semibold underline">
+                  See all orders
+                </Link>
+              </>
+            )}
+          </ErrorState>
+        )}
         {problem && <ErrorState title={problem} />}
         {board.cancelled.length > 0 && (
           <ErrorState title={`Cancelled, stop cooking: ${board.cancelled.map((o) => o.reference).join(", ")}`} />
@@ -274,7 +295,7 @@ function TicketCard({
     </Button>
   );
   return (
-    <article aria-label={`Order ${order.reference}`} className={cx("flex h-full flex-col gap-3 rounded-lg border-2 bg-surface p-4", late ? "border-danger-600" : "border-border")}>
+    <article aria-label={`Order ${order.reference}`} className={cx("flex h-full flex-col gap-3 rounded-lg border-2 bg-surface p-4", late || isUnanswered(order, now) ? "border-danger-600" : "border-border")}>
       <header className="flex items-start justify-between gap-2">
         <div>
           <p className="text-2xl font-bold tracking-wider text-ink">{order.reference}</p>
@@ -286,7 +307,7 @@ function TicketCard({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
+          {isUnanswered(order, now) ? <Badge tone="danger">Not accepted</Badge> : late ? <Badge tone="danger">Late</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
           {/* In the corner, far from the big button below. */}
           <button type="button" aria-haspopup="dialog" aria-label={`More for order ${order.reference}: undo, message or cancel`} disabled={disabled} onClick={onMenu} className="-mr-2 -mt-2 inline-flex size-12 items-center justify-center rounded-md border border-border-strong bg-surface text-ink hover:bg-canvas disabled:opacity-60">
             <Icon name="more" className="size-7 stroke-[4]" />

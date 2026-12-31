@@ -430,6 +430,18 @@ describe('stations, order management and kitchen display (e2e)', () => {
     });
   });
 
+  it('says until when a new order can wait: five minutes, or until cooking has to start; gone once accepted', async () => {
+    const soon = await placeOrder(['burger'], '2026-12-15T12:30:00.000Z');
+    const later = await placeOrder(['burger'], '2026-12-15T19:00:00.000Z');
+    const answerBy = async (id: string) => (await board()).orders.find((o: { id: string }) => o.id === id).answerBy;
+    await prisma.order.updateMany({ where: { id: { in: [soon.id, later.id] } }, data: { createdAt: new Date('2026-12-15T12:07:00Z') } });
+    expect(await answerBy(soon.id)).toBe('2026-12-15T12:12:00.000Z');
+    expect(await answerBy(later.id)).toBe('2026-12-15T18:40:00.000Z');
+    await as(kitchen).post(soon.path('accept')).expect(200);
+    expect(await answerBy(soon.id)).toBeNull();
+    for (const o of [soon, later]) await as(admin).post(o.path('cancel'), { reason: 'other' }).expect(200);
+  });
+
   describe('how long it takes', () => {
     const wait = async () => (await board()).location.wait;
     const slots = async () => (await request(app.getHttpServer()).get(`/v1/storefront/${a.tenant.slug}/locations/main/collection-slots`).expect(200)).body.data;

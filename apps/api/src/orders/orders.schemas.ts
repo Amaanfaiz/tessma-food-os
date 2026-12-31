@@ -111,6 +111,8 @@ export interface KitchenOrder extends OrderOrigin {
   collectionAt: string;
   /** What the customer was told first. */
   promisedAt: string;
+  /** Of a new order: when somebody must have accepted it. After that the screen warns (ADR 0037). null = accepted. */
+  answerBy: string | null;
   isDelivery: boolean;
   allergies: string | null;
   /** To pack with it (ADR 0031). */

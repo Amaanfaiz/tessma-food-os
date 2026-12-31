@@ -38,6 +38,8 @@ export type KitchenOrder = OrderOrigin & {
   collectionAt: string;
   /** What the customer was told first. */
   promisedAt: string;
+  /** Of a new order: when somebody must have accepted it. null = accepted. */
+  answerBy: string | null;
   isDelivery: boolean;
   /** What the customer is allergic to. Must be confirmed when accepting (ADR 0021). */
   allergies: string | null;
