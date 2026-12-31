@@ -9,6 +9,7 @@ import type { Location } from "@/lib/api";
 import { formatPence } from "@/lib/money";
 import { averageOrder, change, columns, orderCount, PERIODS, type SalesReport } from "@/lib/sales";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import { runsKitchens } from "@/lib/staff-roles";
 
 type Props = PageProps<"/staff/sales">;
 
@@ -25,7 +26,7 @@ export default function SalesPage(props: Props) {
 
 async function Sales({ searchParams }: Props) {
   const { me } = await requireStaff();
-  if (me.user.role !== "admin") return <ErrorState title="Only admins can see sales." />;
+  if (!runsKitchens(me.user.role)) return <ErrorState title="Only admins and managers can see sales." />;
   const query = await searchParams;
   const period = PERIODS.find((p) => String(p.days) === query.days) ?? PERIODS[1];
   const locations = unwrap(await staffGet<Location[]>("/v1/locations"));

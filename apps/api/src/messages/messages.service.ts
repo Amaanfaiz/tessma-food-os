@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { lockOrder } from '../orders/order-status.js';
@@ -30,9 +31,9 @@ export class MessagesService {
     });
   }
 
-  async forStaff(tenantId: string, orderId: string): Promise<StaffMessageView[]> {
+  async forStaff(auth: AuthContext, orderId: string): Promise<StaffMessageView[]> {
     const order = await this.prisma.order.findFirst({
-      where: { tenantId, id: orderId },
+      where: { ...ownOrders(auth), id: orderId },
       select: { messages: { ...messagesSelect, select: { ...messagesSelect.select, driver: { select: { name: true } } } } },
     });
     if (!order) throw ApiError.notFound('Order');

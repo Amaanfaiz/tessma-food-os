@@ -6,11 +6,11 @@ import "server-only";
  */
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
-export type StaffRole = "admin" | "kitchen" | "driver";
+export type StaffRole = "admin" | "manager" | "kitchen" | "driver";
 export type StaffUser = { id: string; name: string; email: string; role: StaffRole };
 export type Me = { user: StaffUser & { mustChangePassword: boolean }; tenant: { id: string; name: string } };
-/** An account on the staff screen. `locationIds` is empty for admins, who may open every kitchen. */
-export type StaffAccount = StaffUser & { isActive: boolean; mustChangePassword: boolean; locationIds: string[] };
+/** An account on the staff screen. `locationIds` is empty for admins, who may open every kitchen. `canChange` false: they also work in a kitchen that isn't yours. */
+export type StaffAccount = StaffUser & { isActive: boolean; mustChangePassword: boolean; locationIds: string[]; canChange: boolean };
 export type IssuedPassword = { staff: StaffAccount; temporaryPassword: string };
 export type Company = { id: string; name: string };
 export type Brand = {
@@ -57,7 +57,7 @@ export type SpecialDay = {
   /** Orders already taken for that date outside its hours. */
   affectedOrders: number;
 };
-export type SignInData = { token: string; expiresAt: string; user: StaffUser };
+export type SignInData = { token: string; expiresAt: string; user: StaffUser & { mustChangePassword: boolean } };
 export type TaxRate = { id: string; name: string; rateBps: number; isActive: boolean };
 export type Product = {
   id: string;

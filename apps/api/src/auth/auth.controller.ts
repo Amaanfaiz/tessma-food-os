@@ -31,7 +31,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async signIn(
     @Body({ schema: signInSchema }) body: z.infer<typeof signInSchema>,
-  ): Promise<{ data: { token: string; expiresAt: string; user: StaffUserDto } }> {
+  ): Promise<{ data: { token: string; expiresAt: string; user: StaffUserDto & { mustChangePassword: boolean } } }> {
     const result = await this.auth.signIn(body.email, body.password);
     return { data: { ...result, expiresAt: result.expiresAt.toISOString() } };
   }

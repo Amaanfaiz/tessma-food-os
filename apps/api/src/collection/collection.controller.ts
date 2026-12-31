@@ -36,7 +36,7 @@ export class CollectionController {
 
   /** Replaces the opening hours and slot rules together. */
   @ApiBearerAuth()
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Put('locations/:locationId/collection-settings')
   async setSettings(
     @CurrentAuth() auth: AuthContext,
@@ -47,7 +47,7 @@ export class CollectionController {
   }
 
   @ApiBearerAuth()
-  @Roles('admin', 'kitchen')
+  @Roles('admin', 'manager', 'kitchen')
   @Get('locations/:locationId/online-orders')
   async getOnlineOrders(
     @TenantId() tenantId: string,
@@ -58,7 +58,7 @@ export class CollectionController {
 
   /** The kitchen's own staff may switch it too: they see how busy it is (ADR 0035). */
   @ApiBearerAuth()
-  @Roles('admin', 'kitchen')
+  @Roles('admin', 'manager', 'kitchen')
   @Put('locations/:locationId/online-orders')
   async setOnlineOrders(
     @CurrentAuth() auth: AuthContext,
@@ -70,7 +70,7 @@ export class CollectionController {
 
   /** New orders take longer for the next hour. For the kitchen's own staff too (ADR 0036). */
   @ApiBearerAuth()
-  @Roles('admin', 'kitchen')
+  @Roles('admin', 'manager', 'kitchen')
   @Put('locations/:locationId/extra-time')
   async setExtraTime(
     @CurrentAuth() auth: AuthContext,
@@ -92,7 +92,7 @@ export class CollectionController {
 
   /** Closes the kitchen or changes its hours on one date, replacing what was set for it. */
   @ApiBearerAuth()
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Put('locations/:locationId/special-days/:date')
   async setSpecialDay(
     @CurrentAuth() auth: AuthContext,
@@ -105,7 +105,7 @@ export class CollectionController {
 
   /** Back to the weekday's normal hours. */
   @ApiBearerAuth()
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Delete('locations/:locationId/special-days/:date')
   async removeSpecialDay(
     @CurrentAuth() auth: AuthContext,

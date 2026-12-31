@@ -14,7 +14,7 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
         │                         ├─ OrderStatusEvent (audit trail)
         │                         └─ Payment (one per order)
         └─ StaffUser ─┬─ StaffSession
-                      ├─ StaffLocation ── Location (kitchen staff only)
+                      ├─ StaffLocation ── Location (everyone but admins)
                       └─ AuditEvent (actor)
 ```
 
@@ -55,8 +55,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `campaigns` | An offer to everyone who said yes: its words, an optional discount code, when it goes, and how many people got it ([ADR 0038](../decisions/0038-bulk-offers.md)). |
 | `marketing_messages` | Messages prepared for customers, word for word, one per customer and occasion (for an offer: the campaign's id). **Never sent.** Deleted with the account. |
 | `customer_sessions` | A signed-in customer: SHA-256 hash of the token, expiry. Separate from staff sessions. |
-| `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `kitchen` or `driver`), active flag, and whether the password is still temporary. |
-| `staff_locations` | The kitchens a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
+| `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `manager`, `kitchen` or `driver`), active flag, and whether the password is still temporary. |
+| `staff_locations` | The kitchens a manager runs, a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |
 | `audit_events` | Who changed what and when: action, record, new values. Append-only. |
 

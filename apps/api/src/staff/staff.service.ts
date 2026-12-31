@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types.js';
 import { hashPassword, temporaryPassword } from '../auth/password.js';
 import { ApiError, withWriteErrors } from '../common/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import type { StaffRole } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateStaff, IssuedPassword, StaffAccount, UpdateStaff } from './staff.schemas.js';
 
@@ -17,12 +18,23 @@ const staffSelect = {
   locations: { select: { locationId: true }, orderBy: { locationId: 'asc' } },
 } as const satisfies Prisma.StaffUserSelect;
 
-const toAccount = ({ locations, ...staff }: Prisma.StaffUserGetPayload<{ select: typeof staffSelect }>): StaffAccount => ({
-  ...staff,
-  locationIds: locations.map((l) => l.locationId),
-});
+/** Whose accounts someone may see: null = everyone's (admins), else those in these kitchens (managers). */
+type Scope = string[] | null;
+/** Managers hire for their kitchens. Only an admin makes managers and admins. */
+const MANAGED_ROLES: StaffRole[] = ['kitchen', 'driver'];
 
-/** Staff accounts, their role and their kitchens (ADR 0009). Accounts are switched off, never deleted: the history names them. */
+const forbidden = (message: string) => new ApiError(HttpStatus.FORBIDDEN, 'forbidden', message);
+const mayGive = (scope: Scope, role: StaffRole) => {
+  if (scope && !MANAGED_ROLES.includes(role)) throw forbidden('Only an admin can give this role.');
+};
+
+const toAccount = ({ locations, ...staff }: Prisma.StaffUserGetPayload<{ select: typeof staffSelect }>, scope: Scope): StaffAccount => {
+  const ids = locations.map((l) => l.locationId);
+  const own = scope ? ids.filter((id) => scope.includes(id)) : ids;
+  return { ...staff, locationIds: own, canChange: own.length === ids.length };
+};
+
+/** Staff accounts, their role and their kitchens (ADR 0009, 0043). Accounts are switched off, never deleted: the history names them. */
 @Injectable()
 export class StaffService {
   constructor(
@@ -30,15 +42,13 @@ export class StaffService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(tenantId: string): Promise<StaffAccount[]> {
-    const rows = await this.prisma.staffUser.findMany({ where: { tenantId }, select: staffSelect, orderBy: [{ name: 'asc' }, { id: 'asc' }] });
-    return rows.map(toAccount);
+  async list({ tenantId, locationIds: scope }: AuthContext): Promise<StaffAccount[]> {
+    const rows = await this.prisma.staffUser.findMany({ where: this.visible(tenantId, scope), select: staffSelect, orderBy: [{ name: 'asc' }, { id: 'asc' }] });
+    return rows.map((row) => toAccount(row, scope));
   }
 
-  async get(tenantId: string, staffId: string, db: Prisma.TransactionClient = this.prisma): Promise<StaffAccount> {
-    const row = await db.staffUser.findFirst({ where: { tenantId, id: staffId }, select: staffSelect });
-    if (!row) throw ApiError.notFound('Staff account');
-    return toAccount(row);
+  get({ tenantId, locationIds }: AuthContext, staffId: string): Promise<StaffAccount> {
+    return this.find(this.prisma, tenantId, locationIds, staffId);
   }
 
   async create(auth: AuthContext, { name, email, role, locationIds }: CreateStaff): Promise<IssuedPassword> {
@@ -47,14 +57,15 @@ export class StaffService {
     const passwordHash = await hashPassword(password);
     const staff = await withWriteErrors(
       () =>
-        this.asAdmin(auth, async (tx) => {
+        this.change(auth, async (tx, scope) => {
+          mayGive(scope, role);
           const { id } = await tx.staffUser.create({
             data: { tenantId, name, email, role, passwordHash, mustChangePassword: true },
             select: { id: true },
           });
-          const kitchens = await this.setKitchens(tx, tenantId, id, role === 'admin' ? [] : locationIds);
+          const kitchens = await this.setKitchens(tx, tenantId, scope, id, role === 'admin' ? [] : locationIds);
           await this.record(tx, auth, 'staff.created', id, { role, locationIds: kitchens });
-          return this.get(tenantId, id, tx);
+          return this.find(tx, tenantId, scope, id);
         }),
       { notFound: 'Staff account', conflict: 'This email already has an account.' },
     );
@@ -63,18 +74,19 @@ export class StaffService {
 
   async update(auth: AuthContext, staffId: string, { name, role, isActive, locationIds }: UpdateStaff): Promise<StaffAccount> {
     const { tenantId } = auth;
-    return this.asAdmin(auth, async (tx) => {
-      const before = await this.get(tenantId, staffId, tx);
+    return this.change(auth, async (tx, scope) => {
+      const before = await this.changeable(tx, tenantId, scope, staffId);
       if (staffId === auth.userId && (role !== 'admin' || !isActive)) {
         throw ApiError.conflict('You can’t remove your own admin access. Ask another admin.');
       }
+      mayGive(scope, role);
       await tx.staffUser.update({ where: { tenantId_id: { tenantId, id: staffId } }, data: { name, role, isActive } });
-      const kitchens = await this.setKitchens(tx, tenantId, staffId, role === 'admin' ? [] : locationIds);
+      const kitchens = await this.setKitchens(tx, tenantId, scope, staffId, role === 'admin' ? [] : locationIds);
       // Otherwise an old session would work again once the account is switched back on.
       if (!isActive) await tx.staffSession.deleteMany({ where: { tenantId, userId: staffId } });
       // The names themselves stay out of the append-only log.
       await this.record(tx, auth, 'staff.updated', staffId, { role, isActive, locationIds: kitchens, nameChanged: name !== before.name });
-      return this.get(tenantId, staffId, tx);
+      return this.find(tx, tenantId, scope, staffId);
     });
   }
 
@@ -83,30 +95,52 @@ export class StaffService {
     if (staffId === auth.userId) throw ApiError.conflict('To change your own password, use “Change password”.');
     const password = temporaryPassword();
     const passwordHash = await hashPassword(password);
-    const staff = await this.asAdmin(auth, async (tx) => {
-      const { count } = await tx.staffUser.updateMany({ where: { tenantId, id: staffId }, data: { passwordHash, mustChangePassword: true } });
-      if (count === 0) throw ApiError.notFound('Staff account');
+    const staff = await this.change(auth, async (tx, scope) => {
+      await this.changeable(tx, tenantId, scope, staffId);
+      await tx.staffUser.update({ where: { tenantId_id: { tenantId, id: staffId } }, data: { passwordHash, mustChangePassword: true } });
       await tx.staffSession.deleteMany({ where: { tenantId, userId: staffId } });
       await this.record(tx, auth, 'staff.password_reset', staffId);
-      return this.get(tenantId, staffId, tx);
+      return this.find(tx, tenantId, scope, staffId);
     });
     return { staff, temporaryPassword: password };
   }
 
+  private visible(tenantId: string, scope: Scope): Prisma.StaffUserWhereInput {
+    return { tenantId, ...(scope && { role: { in: MANAGED_ROLES }, locations: { some: { tenantId, locationId: { in: scope } } } }) };
+  }
+
+  /** Someone you may not see gets the same answer as someone who doesn't exist. */
+  private async find(db: Prisma.TransactionClient, tenantId: string, scope: Scope, staffId: string): Promise<StaffAccount> {
+    const row = await db.staffUser.findFirst({ where: { ...this.visible(tenantId, scope), id: staffId }, select: staffSelect });
+    if (!row) throw ApiError.notFound('Staff account');
+    return toAccount(row, scope);
+  }
+
+  /** A manager can't change, or take over by a password reset, an account that also opens somebody else's kitchen. */
+  private async changeable(tx: Prisma.TransactionClient, tenantId: string, scope: Scope, staffId: string): Promise<StaffAccount> {
+    const staff = await this.find(tx, tenantId, scope, staffId);
+    if (!staff.canChange) throw forbidden('They also work in another kitchen. Ask an admin to change this account.');
+    return staff;
+  }
+
   /**
-   * One account change at a time per tenant, by someone who is still an admin when it is their turn.
-   * So two admins removing each other at the same moment can't leave the business without one.
+   * One account change at a time per tenant, by someone who is still an admin or manager when it is their turn,
+   * and with the kitchens they have then. So two admins removing each other can't leave the business without one.
    */
-  private asAdmin<T>({ tenantId, userId }: AuthContext, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  private change<T>({ tenantId, userId }: AuthContext, work: (tx: Prisma.TransactionClient, scope: Scope) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM tenants WHERE id = ${tenantId}::uuid FOR NO KEY UPDATE`;
-      const stillAdmin = await tx.staffUser.count({ where: { tenantId, id: userId, role: 'admin', isActive: true } });
-      if (stillAdmin === 0) throw new ApiError(HttpStatus.FORBIDDEN, 'forbidden', 'Your role does not allow this.');
-      return work(tx);
+      const me = await tx.staffUser.findFirst({
+        where: { tenantId, id: userId, role: { in: ['admin', 'manager'] }, isActive: true },
+        select: { role: true, locations: { select: { locationId: true } } },
+      });
+      if (!me) throw forbidden('Your role does not allow this.');
+      return work(tx, me.role === 'admin' ? null : me.locations.map((l) => l.locationId));
     });
   }
 
-  private async setKitchens(tx: Prisma.TransactionClient, tenantId: string, userId: string, locationIds: string[]): Promise<string[]> {
+  private async setKitchens(tx: Prisma.TransactionClient, tenantId: string, scope: Scope, userId: string, locationIds: string[]): Promise<string[]> {
+    if (scope && locationIds.some((id) => !scope.includes(id))) throw ApiError.notFound('Location');
     const found = await tx.location.count({ where: { tenantId, id: { in: locationIds } } });
     if (found !== locationIds.length) throw ApiError.notFound('Location');
     await tx.staffLocation.deleteMany({ where: { tenantId, userId } });

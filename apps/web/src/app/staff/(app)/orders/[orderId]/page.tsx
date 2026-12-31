@@ -15,6 +15,7 @@ import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { canCancel, DELIVERY_PROBLEMS, originText, statusLabel, type OrderDetail } from "@/lib/order-types";
 import type { StaffMessage } from "@/lib/messages";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import { runsKitchens } from "@/lib/staff-roles";
 
 /** "Paid in cash", "Refunded (simulated)", "Not paid yet", "Held on the card until accepted" */
 function paymentText({ paymentStatus, paymentMethod, paymentSimulated, cancellation, openTable }: OrderDetail): string {
@@ -42,8 +43,8 @@ async function Order({ params, searchParams }: Pick<PageProps<"/staff/orders/[or
   if (!result.ok && (result.status === 404 || result.status === 400)) notFound();
   const order = unwrap(result);
   const { me } = await requireStaff();
-  // Admins only, for complaints. The rest of the page still works without them.
-  const messages = order.delivery && me.user.role === "admin" ? await staffGet<StaffMessage[]>(`/v1/orders/${encodeURIComponent(orderId)}/messages`) : null;
+  // For complaints, so not for kitchen staff. The rest of the page still works without them.
+  const messages = order.delivery && runsKitchens(me.user.role) ? await staffGet<StaffMessage[]>(`/v1/orders/${encodeURIComponent(orderId)}/messages`) : null;
   const when = (iso: string) => `${slotTime(iso, order.timeZone)}, ${slotDay(iso, order.timeZone)}`;
   const { delivery } = order;
   const status = statusLabel(order.status, delivery !== null);

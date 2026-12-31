@@ -9,6 +9,7 @@ import type { OrderPage } from "@/lib/order-types";
 import { averageOrder, change, PERIODS, type SalesReport } from "@/lib/sales";
 import { formatPence } from "@/lib/money";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import { runsKitchens } from "@/lib/staff-roles";
 
 export default function StaffHome() {
   return (
@@ -20,11 +21,10 @@ export default function StaffHome() {
 
 async function Overview() {
   const { me } = await requireStaff();
-  const isAdmin = me.user.role === "admin";
   const [attention, orders, sales] = await Promise.all([
     staffGet<AttentionGroup[]>("/v1/attention"),
     staffGet<OrderPage>("/v1/orders?view=open&limit=100"),
-    isAdmin ? staffGet<SalesReport>("/v1/reports/sales?days=1") : null, // the API refuses it to anyone else
+    runsKitchens(me.user.role) ? staffGet<SalesReport>("/v1/reports/sales?days=1") : null, // the API refuses it to anyone else
   ]);
   const open = unwrap(orders);
   const today = sales && unwrap(sales);

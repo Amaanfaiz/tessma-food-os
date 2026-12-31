@@ -39,9 +39,9 @@ export class AttentionService {
     private readonly clock: Clock,
   ) {}
 
-  /** Kitchen staff: the orders of their own kitchens. Admins: also ratings and catering, which only they can open. */
+  /** Everyone: the orders of their own kitchens. Managers: also their ratings. Admins: also catering, which only they can open. */
   async list(auth: AuthContext): Promise<AttentionGroup[]> {
-    const groups = await Promise.all([this.orders(auth), this.kitchens(auth), auth.role === 'admin' ? this.customers(auth.tenantId) : []]);
+    const groups = await Promise.all([this.orders(auth), this.kitchens(auth), auth.role === 'kitchen' ? [] : this.ratings(auth), auth.role === 'admin' ? this.catering(auth.tenantId) : []]);
     return groups.flat().filter((g) => g.count > 0);
   }
 
@@ -105,17 +105,25 @@ export class AttentionService {
     return [{ kind: 'orders_off', count: items.length, items: items.slice(0, SHOWN) }];
   }
 
-  private async customers(tenantId: string): Promise<AttentionGroup[]> {
-    const lowRating = { tenantId, handledAt: null, rating: { lte: LOW_RATING } };
-    const isNew = { tenantId, status: 'new' as const };
-    const [ratings, ratingCount, answeredIds, enquiries, enquiryCount] = await Promise.all([
+  private async ratings(auth: AuthContext): Promise<AttentionGroup[]> {
+    const where = { tenantId: auth.tenantId, order: ownOrders(auth), handledAt: null, rating: { lte: LOW_RATING } };
+    const [ratings, count] = await Promise.all([
       this.prisma.orderFeedback.findMany({
-        where: lowRating,
+        where,
         orderBy: { id: 'asc' },
         take: SHOWN,
         select: { rating: true, order: { select: { id: true, location: { select: { name: true } } } } },
       }),
-      this.prisma.orderFeedback.count({ where: lowRating }),
+      this.prisma.orderFeedback.count({ where }),
+    ]);
+    return [
+      { kind: 'low_rating', count, items: ratings.map(({ rating, order }) => ({ id: order.id, reference: orderReference(order.id), locationName: order.location.name, rating })) },
+    ];
+  }
+
+  private async catering(tenantId: string): Promise<AttentionGroup[]> {
+    const isNew = { tenantId, status: 'new' as const };
+    const [answeredIds, enquiries, enquiryCount] = await Promise.all([
       // The last thing that happened was the customer answering: no member of staff has followed it up yet.
       this.prisma.$queryRaw<{ id: string }[]>`
         SELECT e.id FROM catering_enquiries e
@@ -135,11 +143,6 @@ export class AttentionService {
       select: enquirySelect,
     });
     return [
-      {
-        kind: 'low_rating',
-        count: ratingCount,
-        items: ratings.map(({ rating, order }) => ({ id: order.id, reference: orderReference(order.id), locationName: order.location.name, rating })),
-      },
       { kind: 'quote_answered', count: answeredIds.length, items: answered.map(toEnquiry) },
       { kind: 'new_enquiry', count: enquiryCount, items: enquiries.map(toEnquiry) },
     ];

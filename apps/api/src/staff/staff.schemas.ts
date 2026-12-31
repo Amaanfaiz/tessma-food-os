@@ -32,8 +32,10 @@ export interface StaffAccount {
   isActive: boolean;
   /** Still has a temporary password. */
   mustChangePassword: boolean;
-  /** Kitchens they may open. Empty for admins, who may open all. */
+  /** Kitchens they may open. Empty for admins, who may open all. A manager is only told their own. */
   locationIds: string[];
+  /** False: they also work in a kitchen that isn't yours, so an admin has to do it. */
+  canChange: boolean;
 }
 /** The only time a temporary password is shown. */
 export interface IssuedPassword {

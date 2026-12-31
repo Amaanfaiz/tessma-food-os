@@ -1,19 +1,20 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles, TenantId } from '../auth/decorators.js';
+import type { AuthContext } from '../auth/auth.types.js';
+import { CurrentAuth, Roles } from '../auth/decorators.js';
 import { salesReportSchema, type SalesReport, type SalesReportQuery } from './reports.schemas.js';
 import { ReportsService } from './reports.service.js';
 
-/** How the business is doing. Admins only. */
+/** How the business is doing. Managers see their own kitchens, admins all of them. */
 @ApiTags('reports')
 @ApiBearerAuth()
-@Roles('admin')
+@Roles('admin', 'manager')
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
   @Get('sales')
-  async sales(@TenantId() tenantId: string, @Query({ schema: salesReportSchema }) query: SalesReportQuery): Promise<{ data: SalesReport }> {
-    return { data: await this.reports.sales(tenantId, query) };
+  async sales(@CurrentAuth() auth: AuthContext, @Query({ schema: salesReportSchema }) query: SalesReportQuery): Promise<{ data: SalesReport }> {
+    return { data: await this.reports.sales(auth, query) };
   }
 }

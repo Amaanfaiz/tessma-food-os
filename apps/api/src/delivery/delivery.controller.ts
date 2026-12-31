@@ -29,7 +29,7 @@ export class DeliveryController {
   }
 
   @ApiBearerAuth()
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Put('locations/:locationId/delivery')
   async pause(
     @CurrentAuth() auth: AuthContext,
@@ -40,6 +40,7 @@ export class DeliveryController {
   }
 
   @ApiBearerAuth()
+  /** Areas have fees and minimum orders, and prices are the admin's (ADR 0043). */
   @Roles('admin')
   @Post('locations/:locationId/delivery-areas')
   async add(

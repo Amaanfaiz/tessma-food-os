@@ -17,12 +17,13 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
   password gets `403 password_change_required` everywhere else, except on routes marked `@TemporaryPasswordOk()`.
 - **Secure by default**: a global guard rejects any request without a live session (`401
   unauthenticated`). Only routes marked `@Public()` skip it (health, sign-in, the storefront).
-- **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Without `@Roles`, admins and kitchen staff may call it;
+- **Roles**: `@Roles('admin')` on a route; other roles get `403 forbidden`. Without `@Roles`, admins, managers and kitchen staff may call it;
   a driver only gets routes that name `driver` ([ADR 0020](../decisions/0020-drivers.md)). Reading organisation
   data: any role. Changing it: admin. Moving an order along: any role (ADR 0006).
-- **Kitchen staff only reach their own kitchens** ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)):
+- **Managers, kitchen staff and drivers only reach their own kitchens** ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md), [0043](../decisions/0043-kitchen-managers.md)):
   the guard answers 404 on any route with a `:locationId` that isn't theirs, so name that parameter
-  `locationId`. Orders have no location in the path: filter them with `ownOrders(auth)`.
+  `locationId`. Orders have no location in the path: filter them with `ownOrders(auth)`,
+  and anything else with `auth.locationIds` (null = all). A new route also goes in the list in `test/managers.e2e-spec.ts`, or managers may use it.
 - **The tenant comes from the session**, never from the request: use `@TenantId()` and filter
   every query by it. A record belonging to another tenant is answered exactly like a missing one
   (`404 not_found`), so other businesses' ids can't be probed.
@@ -71,17 +72,17 @@ Clients switch on `code`, never on `message` (messages may be reworded).
 - The server is always the authority; client-side checks are only for fast feedback.
 
 ## Staff accounts ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md))
-Admins only, reading too: `GET /v1/staff`, `GET /v1/staff/:staffId`, `POST /v1/staff` with `{ name, email, role,
+Admins, and managers for the kitchen staff and drivers of their own kitchens (`canChange: false` = also works elsewhere): `GET /v1/staff`, `GET /v1/staff/:staffId`, `POST /v1/staff` with `{ name, email, role,
 locationIds }`, `PUT /v1/staff/:staffId` with `{ name, role, isActive, locationIds }`, `POST
 /v1/staff/:staffId/reset-password`. Creating and resetting answer `{ staff, temporaryPassword }`, the only time it is shown.
 
 ## Sales report ([ADR 0010](../decisions/0010-sales-figures-from-orders.md))
-Admins only: `GET /v1/reports/sales?days=1|7|28|91&locationId=` → totals, the period to compare with, and sales per
+Admins, and managers for their own kitchens: `GET /v1/reports/sales?days=1|7|28|91&locationId=` → totals, the period to compare with, and sales per
 day, brand, kitchen and best-selling dish. Orders count once paid, on the day they were placed.
 
 ## Customer feedback ([ADR 0013](../decisions/0013-customer-feedback.md))
 Public: `POST /v1/storefront/:tenantSlug/orders/:orderId/feedback` with `{ rating, comment }`, once the order is
-collected. Admins only: `GET /v1/feedback?view=attention|all`, `POST /v1/feedback/:feedbackId/handled` with `{ note }`.
+collected. Admins, and managers for their own kitchens: `GET /v1/feedback?view=attention|all`, `POST /v1/feedback/:feedbackId/handled` with `{ note }`.
 
 ## Discount codes ([ADR 0012](../decisions/0012-discount-codes.md))
 Admins only: `GET` and `POST /v1/discounts`, `GET` and `PUT /v1/discounts/:discountId`. For customers, the basket
@@ -137,8 +138,8 @@ moved on). Public, by the token in the link: `GET /v1/storefront/:tenantSlug/cat
 and `POST …/answer` `{ answer: accepted | declined }`; the same answer twice is a 200, another one a 409.
 
 ## Needs attention ([ADR 0026](../decisions/0026-needs-attention.md))
-`GET /v1/attention`, admins and kitchen staff → `[{ kind, count, items }]`, most urgent first, without empty kinds and with at most five
-items each. Orders: `refund`, `brought_back`, `not_accepted`, `late_delivery`, `late`. Kitchens: `orders_off`. Admins also get `low_rating`, `quote_answered` and `new_enquiry`.
+`GET /v1/attention`, everyone but drivers → `[{ kind, count, items }]`, most urgent first, without empty kinds and with at most five
+items each. Orders: `refund`, `brought_back`, `not_accepted`, `late_delivery`, `late`. Kitchens: `orders_off`. Managers and admins also get `low_rating`, admins `quote_answered` and `new_enquiry`.
 
 ## Customer accounts ([ADR 0015](../decisions/0015-customer-accounts.md))
 Under `/v1/storefront/:tenantSlug/account`. Public: `POST sign-up` `{ name, email, password }` (201) and `POST sign-in`

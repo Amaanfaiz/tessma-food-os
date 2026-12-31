@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
-import { CurrentAuth, Roles, TenantId } from '../auth/decorators.js';
+import { CurrentAuth, Roles } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import {
   createStaffSchema,
@@ -13,22 +13,22 @@ import {
 } from './staff.schemas.js';
 import { StaffService } from './staff.service.js';
 
-/** Staff accounts. Admins only, reading too: names and emails are personal data. */
+/** Staff accounts: admins all of them, managers the kitchen staff and drivers of their own kitchens. Not for others, as names and emails are personal data. */
 @ApiTags('staff')
 @ApiBearerAuth()
-@Roles('admin')
+@Roles('admin', 'manager')
 @Controller('staff')
 export class StaffController {
   constructor(private readonly staff: StaffService) {}
 
   @Get()
-  async list(@TenantId() tenantId: string): Promise<{ data: StaffAccount[] }> {
-    return { data: await this.staff.list(tenantId) };
+  async list(@CurrentAuth() auth: AuthContext): Promise<{ data: StaffAccount[] }> {
+    return { data: await this.staff.list(auth) };
   }
 
   @Get(':staffId')
-  async get(@TenantId() tenantId: string, @Param('staffId', { schema: uuid }) staffId: string): Promise<{ data: StaffAccount }> {
-    return { data: await this.staff.get(tenantId, staffId) };
+  async get(@CurrentAuth() auth: AuthContext, @Param('staffId', { schema: uuid }) staffId: string): Promise<{ data: StaffAccount }> {
+    return { data: await this.staff.get(auth, staffId) };
   }
 
   /** Answers with a temporary password, shown only this once. */

@@ -58,7 +58,8 @@ export class StationsService {
       () =>
         this.prisma.$transaction(async (tx) => {
           const station = await tx.station.update({
-            where: { tenantId_id: { tenantId, id: stationId } },
+            // The address has no kitchen in it, so the guard can't check it.
+            where: { tenantId_id: { tenantId, id: stationId }, ...(auth.locationIds && { locationId: { in: auth.locationIds } }) },
             data: input,
             select: stationSelect,
           });

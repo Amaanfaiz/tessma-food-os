@@ -322,7 +322,7 @@ test("kitchen staff can run the kitchen but not change the menu", async ({ page 
   await expect(page.getByRole("link", { name: "Activity", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Loyalty", exact: true })).toHaveCount(0);
   await page.goto("/staff/sales");
-  await expect(text(page, "Only admins can see sales.")).toBeVisible();
+  await expect(text(page, "Only admins and managers can see sales.")).toBeVisible();
   await page.goto("/staff/brands/00000000-0000-7000-8000-000000000301/menu");
   await expect(page.getByRole("heading", { name: /BUNMOB/ })).toBeVisible();
   await expect(text(page, "Classic Smash Burger")).toBeVisible();
@@ -397,6 +397,72 @@ test("an admin adds someone, who chooses their own password and only then gets i
   await expect(cook.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
 
   expect([...adminProblems, ...cookProblems]).toEqual([]);
+});
+
+test("a manager runs their own kitchen and hires for it, but sees nothing of the rest", async ({ browser }) => {
+  const { page: admin, problems: adminProblems } = await openWindow(browser);
+  const { page: manager, problems: managerProblems } = await openWindow(browser);
+
+  await admin.goto("/staff/sign-in");
+  await signIn(admin, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+  await admin.getByRole("link", { name: "Team", exact: true }).click();
+  await admin.getByRole("link", { name: "Add someone" }).click();
+  await field(admin, "Name").fill("Mo Example");
+  await field(admin, "Email").fill("mo@tessma.example.test");
+  await admin.getByRole("radio", { name: /^Manager/ }).check();
+  await expect(admin.getByRole("group", { name: "Kitchens they run" })).toBeVisible();
+  await field(admin, "Altrincham Kitchen").check();
+  await admin.getByRole("button", { name: "Create account" }).click();
+  const temporary = (await text(admin, /^([a-z2-9]{4}-){3}[a-z2-9]{4}$/).textContent()) ?? "";
+
+  await manager.goto("/staff/sign-in");
+  await signIn(manager, "mo@tessma.example.test", temporary);
+  const own = `own-${temporary}`;
+  await field(manager, "Current password").fill(temporary);
+  await field(manager, "New password").fill(own);
+  await field(manager, "New password again").fill(own);
+  await manager.getByRole("button", { name: "Save password" }).click();
+  await expect(manager.getByRole("heading", { name: "Hello, Mo Example" })).toBeVisible();
+  await expect(text(manager, "Sales so far")).toBeVisible();
+  const links = manager.getByRole("navigation", { name: "Staff" }).getByRole("link");
+  await expect(links).toHaveText(["Overview", "Orders", "Kitchen", "Till", "Tables", "Hours and settings", "Menus", "Team", "Sales", "Feedback"]);
+
+  // Their kitchen: hours and tables, but not the address, the brands or the delivery fees.
+  await links.getByText("Hours and settings").click();
+  await manager.getByRole("link", { name: "Altrincham Kitchen" }).click();
+  await expect(manager.getByRole("heading", { name: "Opening hours and collection" })).toBeVisible();
+  await expect(text(manager, "An admin changes the address and the brands.")).toBeVisible();
+  await expect(text(manager, "Areas, fees and minimum orders are set by an admin.")).toBeVisible();
+  await expect(manager.getByRole("button", { name: "Add area" })).toHaveCount(0);
+
+  // Their team: no managers or admins to see or to make.
+  await links.getByText("Team", { exact: true }).click();
+  await expect(manager.getByRole("link", { name: "Demo Kitchen" })).toBeVisible();
+  await expect(manager.getByRole("link", { name: /Demo Admin|Mo Example/ })).toHaveCount(0);
+  await manager.getByRole("link", { name: "Add someone" }).click();
+  await expect(manager.getByRole("radio").filter({ visible: true })).toHaveCount(2);
+  await field(manager, "Name").fill("Dee Example");
+  await field(manager, "Email").fill("dee@tessma.example.test");
+  await manager.getByRole("radio", { name: /^Driver/ }).check();
+  await manager.getByRole("button", { name: "Create account" }).click();
+  await expect(text(manager, "Account created.")).toBeVisible();
+
+  for (const [path, message] of [
+    ["/staff/customers", "Only admins can see customers."],
+    ["/staff/activity", "Only admins can see the activity log."],
+    ["/staff/discounts", "Only admins can see discount codes."],
+  ]) {
+    await manager.goto(path);
+    await expect(text(manager, message)).toBeVisible();
+  }
+
+  // The admin sees what they did.
+  await admin.getByRole("link", { name: "Back to the team" }).click();
+  await admin.getByRole("link", { name: "Mo Example" }).click();
+  await admin.getByRole("link", { name: "See what they changed" }).click();
+  await expect(admin.getByRole("list", { name: "Activity, newest first" })).toContainText("Dee Example");
+
+  expect([...adminProblems, ...managerProblems]).toEqual([]);
 });
 
 test("a customer asks for catering and an admin follows it up", async ({ browser }) => {

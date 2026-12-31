@@ -21,7 +21,7 @@ import {
 } from './tables.schemas.js';
 import { TablesService } from './tables.service.js';
 
-/** Admins set the tables up. Waiting on them is for the kitchen's own staff too, like the till (ADR 0028). */
+/** Admins and the kitchen's managers set the tables up. Waiting on them is for the kitchen's own staff too, like the till (ADR 0028). */
 @ApiTags('tables')
 @ApiBearerAuth()
 @Controller('locations/:locationId/tables')
@@ -41,13 +41,13 @@ export class TablesController {
     return { data: await this.tables.detail(tenantId, locationId, tableId) };
   }
 
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Post()
   async add(@CurrentAuth() auth: AuthContext, @Param('locationId', { schema: uuid }) locationId: string, @Body({ schema: newTableSchema }) body: NewTable): Promise<{ data: TableDto }> {
     return { data: await this.tables.add(auth, locationId, body) };
   }
 
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Patch(':tableId')
   async change(
     @CurrentAuth() auth: AuthContext,

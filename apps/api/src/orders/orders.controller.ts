@@ -57,7 +57,7 @@ export class OrdersController {
   }
 
   /** The kitchen's own staff may switch it too: they see how busy it is (ADR 0032). */
-  @Roles('admin', 'kitchen')
+  @Roles('admin', 'manager', 'kitchen')
   @Put('locations/:locationId/auto-accept')
   async setAutoAccept(
     @CurrentAuth() auth: AuthContext,
@@ -79,7 +79,7 @@ export class OrdersController {
 
   /** Not on /messages: that is the customer and their driver. */
   @HttpCode(200)
-  @Roles('admin', 'kitchen')
+  @Roles('admin', 'manager', 'kitchen')
   @Post('orders/:orderId/kitchen-messages')
   async messageCustomer(
     @CurrentAuth() auth: AuthContext,
@@ -90,7 +90,7 @@ export class OrdersController {
   }
 
   /** For the kitchen, like messages: a driver can't change what the kitchen promises. */
-  @Roles('admin', 'kitchen')
+  @Roles('admin', 'manager', 'kitchen')
   @Put('orders/:orderId/delay')
   async delay(
     @CurrentAuth() auth: AuthContext,
@@ -145,7 +145,7 @@ export class OrdersController {
   }
 
   /** Says no to a customer who asked to cancel (ADR 0041). Saying yes is cancelling the order. */
-  @Roles('admin', 'kitchen')
+  @Roles('admin', 'manager', 'kitchen')
   @HttpCode(200)
   @Post('orders/:orderId/cancel-request/decline')
   async declineCancel(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: KitchenOrder }> {

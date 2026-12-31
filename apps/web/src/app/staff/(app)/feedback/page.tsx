@@ -9,6 +9,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { slotDay, slotTime } from "@/lib/collection-text";
 import { LOW_RATING, ratingText, ratingTone, type Feedback, type FeedbackPage } from "@/lib/feedback";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import { runsKitchens } from "@/lib/staff-roles";
 
 type Props = PageProps<"/staff/feedback">;
 
@@ -25,7 +26,7 @@ export default function StaffFeedbackPage(props: Props) {
 
 async function FeedbackList({ searchParams }: Props) {
   const { me } = await requireStaff();
-  if (me.user.role !== "admin") return <ErrorState title="Only admins can see customer feedback." />;
+  if (!runsKitchens(me.user.role)) return <ErrorState title="Only admins and managers can see customer feedback." />;
   const query = await searchParams;
   const view = query.view === "all" ? "all" : "attention";
   const done = typeof query.done === "string" && /^[0-9A-F]{6}$/.test(query.done) ? query.done : null;

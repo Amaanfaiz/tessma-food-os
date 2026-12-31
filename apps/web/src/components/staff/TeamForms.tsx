@@ -8,21 +8,23 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { ForgetOnLeave } from "@/components/ui/ForgetOnLeave";
 import { FormAlert } from "@/components/ui/FormAlert";
 import { TextField } from "@/components/ui/TextField";
-import type { StaffAccount } from "@/lib/api";
+import type { StaffAccount, StaffRole } from "@/lib/api";
 import { initialFormState, type FormState } from "@/lib/forms";
-import { STAFF_ROLES } from "@/lib/staff-roles";
+import { MANAGED_ROLES, STAFF_ROLES } from "@/lib/staff-roles";
 
 type Kitchen = { id: string; name: string };
+/** `isAdmin`: may also make managers and admins. */
+type FormProps = { kitchens: Kitchen[]; isAdmin: boolean };
 
-export function NewStaffForm({ kitchens }: { kitchens: Kitchen[] }) {
+export function NewStaffForm(props: FormProps) {
   return (
     <ForgetOnLeave>
-      <NewStaff kitchens={kitchens} />
+      <NewStaff {...props} />
     </ForgetOnLeave>
   );
 }
 
-function NewStaff({ kitchens }: { kitchens: Kitchen[] }) {
+function NewStaff({ kitchens, isAdmin }: FormProps) {
   const [state, action, pending] = useActionState(createStaffAction, initialFormState as IssuedState);
   if (state.issued) {
     return (
@@ -50,7 +52,7 @@ function NewStaff({ kitchens }: { kitchens: Kitchen[] }) {
         defaultValue={state.values?.email}
         error={state.fieldErrors?.email}
       />
-      <Access state={state} kitchens={kitchens} />
+      <Access state={state} kitchens={kitchens} isAdmin={isAdmin} />
       <div>
         <Button type="submit" loading={pending} loadingLabel="Creating…">
           Create account
@@ -61,7 +63,7 @@ function NewStaff({ kitchens }: { kitchens: Kitchen[] }) {
 }
 
 /** `isSelf`: your own account. You can't take away your own admin access, so those fields aren't offered. */
-export function EditStaffForm({ staff, kitchens, isSelf }: { staff: StaffAccount; kitchens: Kitchen[]; isSelf: boolean }) {
+export function EditStaffForm({ staff, kitchens, isAdmin, isSelf }: FormProps & { staff: StaffAccount; isSelf: boolean }) {
   const [state, action, pending] = useActionState(updateStaffAction.bind(null, staff.id), initialFormState);
   const v = state.values;
   return (
@@ -76,7 +78,7 @@ export function EditStaffForm({ staff, kitchens, isSelf }: { staff: StaffAccount
         </>
       ) : (
         <>
-          <Access state={state} kitchens={kitchens} staff={staff} />
+          <Access state={state} kitchens={kitchens} isAdmin={isAdmin} staff={staff} />
           <Checkbox
             name="isActive"
             label="Active"
@@ -95,16 +97,17 @@ export function EditStaffForm({ staff, kitchens, isSelf }: { staff: StaffAccount
 }
 
 /** Role, and which kitchens. Admins have them all, so then there is nothing to choose. */
-function Access({ state, kitchens, staff }: { state: FormState; kitchens: Kitchen[]; staff?: StaffAccount }) {
+function Access({ state, kitchens, isAdmin, staff }: FormProps & { state: FormState; staff?: StaffAccount }) {
   const { values: v, fieldErrors: e = {} } = state;
   const [role, setRole] = useState<string>(v?.role || staff?.role || "kitchen");
+  const roles = (Object.keys(STAFF_ROLES) as StaffRole[]).filter((r) => isAdmin || MANAGED_ROLES.includes(r));
   const chosen = v ? v.locationIds.split(",") : (staff?.locationIds ?? (kitchens.length === 1 ? [kitchens[0].id] : []));
   return (
     <>
       <fieldset className="flex flex-col gap-1" aria-describedby={e.role ? "role-error" : undefined}>
         <legend className="mb-1 font-semibold text-ink">Role</legend>
         <FieldError id="role-error" message={e.role} />
-        {Object.entries(STAFF_ROLES).map(([key, r]) => (
+        {roles.map((key) => (
           <label key={key} className="flex min-h-11 items-start gap-3 py-1">
             <input
               type="radio"
@@ -115,15 +118,15 @@ function Access({ state, kitchens, staff }: { state: FormState; kitchens: Kitche
               className="mt-1 size-5 shrink-0 accent-primary-600"
             />
             <span>
-              <span className="font-medium text-ink">{r.label}</span>
-              <span className="block text-sm text-ink-muted">{r.description}</span>
+              <span className="font-medium text-ink">{STAFF_ROLES[key].label}</span>
+              <span className="block text-sm text-ink-muted">{STAFF_ROLES[key].description}</span>
             </span>
           </label>
         ))}
       </fieldset>
       {role !== "admin" && (
         <fieldset className="flex flex-col gap-1" aria-describedby={e.locationIds ? "kitchens-error" : undefined}>
-          <legend className="mb-1 font-semibold text-ink">{role === "driver" ? "Kitchens they deliver for" : "Kitchens they can open"}</legend>
+          <legend className="mb-1 font-semibold text-ink">{role === "driver" ? "Kitchens they deliver for" : role === "manager" ? "Kitchens they run" : "Kitchens they can open"}</legend>
           <FieldError id="kitchens-error" message={e.locationIds} />
           {kitchens.length === 0 && <p className="text-ink-muted">Add a location first.</p>}
           {kitchens.map((k) => (

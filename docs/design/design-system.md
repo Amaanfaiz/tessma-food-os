@@ -86,7 +86,7 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 
 - **Menu.** Admins have fourteen pages, so they are grouped: every day, menus and kitchens, customers
   and offers, business. From 1280 px the groups stand down the side; below that they are behind a
-  **Menu** button. Kitchen staff and drivers have few links and get one row. All links are in
+  **Menu** button. Managers get the same with the pages of their own kitchen. Kitchen staff and drivers have few links and get one row. All links are in
   `src/lib/staff-nav.ts`; put a new page in a group there.
 - **Page.** `PageHeader` (title, way back, one main action), then `Tabs`, then the list, then `MoreLink`.
 - **Lists.** `DataTable` when people compare columns; cards when each item is a few lines of text.

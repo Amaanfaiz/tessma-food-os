@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ADMIN_GROUPS, isCurrent, ROW_LINKS } from "@/lib/staff-nav";
+import { GROUPS, isCurrent, ROW_LINKS } from "@/lib/staff-nav";
 import { MenuNav, RowNav, SideNav } from "./StaffNav";
 
 const { path } = vi.hoisted(() => ({ path: vi.fn() }));
@@ -16,20 +16,25 @@ describe("staff navigation", () => {
   it("marks the section you are in, also on a page inside it", () => {
     expect(isCurrent("/staff", "/staff/orders")).toBe(false);
     expect(isCurrent("/staff/kitchen", "/staff/kitchen-board")).toBe(false);
-    render(<SideNav />);
+    render(<SideNav groups={GROUPS.admin} />);
     expect(current()).toEqual(["Orders"]);
   });
 
   it("every page has one place; kitchen staff and drivers get none of the admin pages", () => {
-    const admin = ADMIN_GROUPS.flatMap((g) => g.links.map((l) => l.href));
+    const admin = GROUPS.admin.flatMap((g) => g.links.map((l) => l.href));
     expect(new Set(admin).size).toBe(admin.length);
     render(<RowNav links={ROW_LINKS.kitchen} />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Orders", "Kitchen", "Till", "Tables", "Brands", "Locations"]);
     expect(ROW_LINKS.driver.map((l) => l.label)).toEqual(["Deliveries"]);
   });
 
+  it("a manager gets the pages of a kitchen, and none about the whole business", () => {
+    const pages = GROUPS.manager.flatMap((g) => g.links.map((l) => l.href));
+    expect(pages).toEqual(["/staff", "/staff/orders", "/staff/kitchen", "/staff/till", "/staff/tables", "/staff/locations", "/staff/brands", "/staff/team", "/staff/sales", "/staff/feedback"]);
+  });
+
   it("the menu opens and closes with its button, a choice, Escape or a press beside it", async () => {
-    render(<MenuNav />);
+    render(<MenuNav groups={GROUPS.admin} />);
     const isOpen = () => screen.queryByRole("navigation", { name: "Staff" }) !== null;
     expect([isOpen(), button().getAttribute("aria-expanded")]).toEqual([false, "false"]);
     await userEvent.click(button());

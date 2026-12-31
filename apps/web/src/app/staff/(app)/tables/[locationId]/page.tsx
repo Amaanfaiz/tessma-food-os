@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/staff/PageHeader";
 import { FloorList } from "@/components/tables/FloorList";
 import { EmptyState, LoadingState } from "@/components/ui/states";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import { runsKitchens } from "@/lib/staff-roles";
 import type { Floor } from "@/lib/tables";
 
 type Props = PageProps<"/staff/tables/[locationId]">;
@@ -40,12 +41,12 @@ async function Tables({ params }: Props) {
         <FloorList floor={{ ...floor, tables }} />
       ) : (
         <EmptyState title="No tables yet">
-          {me.user.role === "admin" ? (
+          {runsKitchens(me.user.role) ? (
             <Link href={`/staff/locations/${floor.location.id}#tables`} className="inline-flex min-h-11 items-center font-semibold text-primary-700 underline">
               Add tables to this kitchen
             </Link>
           ) : (
-            "An admin can add them under Locations."
+            "An admin or your manager can add them."
           )}
         </EmptyState>
       )}

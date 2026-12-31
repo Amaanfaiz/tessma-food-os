@@ -6,7 +6,7 @@ import { MenuNav, RowNav, SideNav } from "@/components/staff/StaffNav";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { requireAnyRole } from "@/lib/session";
-import { ROW_LINKS } from "@/lib/staff-nav";
+import { GROUPS, ROW_LINKS } from "@/lib/staff-nav";
 import { STAFF_ROLES } from "@/lib/staff-roles";
 
 export const metadata: Metadata = { title: "Staff · Tessma Food OS", robots: { index: false } };
@@ -41,12 +41,12 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
 /** Which links someone gets depends on their role, so none are shown until that is known. */
 async function Navigation() {
   const { role } = (await requireAnyRole()).me.user;
-  return role === "admin" ? <MenuNav /> : <RowNav links={ROW_LINKS[role]} />;
+  return role === "admin" || role === "manager" ? <MenuNav groups={GROUPS[role]} /> : <RowNav links={ROW_LINKS[role]} />;
 }
 
 async function Sidebar() {
-  const { me } = await requireAnyRole();
-  return me.user.role === "admin" ? <SideNav /> : null;
+  const { role } = (await requireAnyRole()).me.user;
+  return role === "admin" || role === "manager" ? <SideNav groups={GROUPS[role]} /> : null;
 }
 
 async function SignedInAs() {

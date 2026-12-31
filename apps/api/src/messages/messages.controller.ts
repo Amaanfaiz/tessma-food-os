@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Public, Roles, TenantId } from '../auth/decorators.js';
+import type { AuthContext } from '../auth/auth.types.js';
+import { CurrentAuth, Public, Roles } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { slug } from '../storefront/storefront.schemas.js';
 import { sendMessageSchema, type MessageView, type NewMessage, type StaffMessageView } from './messages.schemas.js';
@@ -25,16 +26,16 @@ export class CustomerMessagesController {
   }
 }
 
-/** Admins only, for complaints: the kitchen has no need to read them. */
+/** Admins and the kitchen's managers, for complaints: its staff have no need to read them. */
 @ApiTags('orders')
 @ApiBearerAuth()
-@Roles('admin')
+@Roles('admin', 'manager')
 @Controller('orders/:orderId/messages')
 export class StaffMessagesController {
   constructor(private readonly messages: MessagesService) {}
 
   @Get()
-  async list(@TenantId() tenantId: string, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: StaffMessageView[] }> {
-    return { data: await this.messages.forStaff(tenantId, orderId) };
+  async list(@CurrentAuth() auth: AuthContext, @Param('orderId', { schema: uuid }) orderId: string): Promise<{ data: StaffMessageView[] }> {
+    return { data: await this.messages.forStaff(auth, orderId) };
   }
 }

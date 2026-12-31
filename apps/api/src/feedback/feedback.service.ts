@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
-import type { AuthContext } from '../auth/auth.types.js';
+import { ownOrders, type AuthContext } from '../auth/auth.types.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
@@ -40,7 +40,7 @@ const toView = (f: Prisma.OrderFeedbackGetPayload<{ select: typeof select }>): F
   handled: f.handledAt && { at: f.handledAt.toISOString(), by: f.handledBy?.name ?? '', note: f.handledNote },
 });
 
-/** Ratings of finished orders: customers send them, admins follow up (ADR 0013). */
+/** Ratings of finished orders: customers send them, admins and the kitchen's managers follow up (ADR 0013). */
 @Injectable()
 export class FeedbackService {
   constructor(
@@ -72,16 +72,17 @@ export class FeedbackService {
     if (sent.rating !== rating || sent.comment !== comment) throw ApiError.conflict('This order has already been rated.');
   }
 
-  async list(tenantId: string, { view, cursor, limit }: ListFeedback): Promise<FeedbackPage> {
-    const attention = { tenantId, handledAt: null, rating: { lte: LOW_RATING } };
+  async list(auth: AuthContext, { view, cursor, limit }: ListFeedback): Promise<FeedbackPage> {
+    const mine = { tenantId: auth.tenantId, order: ownOrders(auth) };
+    const attention = { ...mine, handledAt: null, rating: { lte: LOW_RATING } };
     const [rows, all, waiting] = await Promise.all([
       this.prisma.orderFeedback.findMany({
-        where: { ...(view === 'attention' ? attention : { tenantId }), ...(cursor && { id: { lt: cursor } }) },
+        where: { ...(view === 'attention' ? attention : mine), ...(cursor && { id: { lt: cursor } }) },
         orderBy: { id: 'desc' }, // ids are made in order of time
         take: limit + 1,
         select,
       }),
-      this.prisma.orderFeedback.aggregate({ where: { tenantId }, _count: true, _avg: { rating: true } }),
+      this.prisma.orderFeedback.aggregate({ where: mine, _count: true, _avg: { rating: true } }),
       this.prisma.orderFeedback.count({ where: attention }),
     ]);
     const page = rows.slice(0, limit);
@@ -92,14 +93,16 @@ export class FeedbackService {
     };
   }
 
-  async handle({ tenantId, userId }: AuthContext, id: string, { note }: HandleFeedback): Promise<FeedbackView> {
+  async handle(auth: AuthContext, id: string, { note }: HandleFeedback): Promise<FeedbackView> {
+    const { tenantId, userId } = auth;
+    const mine = { tenantId, id, order: ownOrders(auth) };
     return this.prisma.$transaction(async (tx) => {
       // Only the first one counts, so a colleague's note is never overwritten.
       const { count } = await tx.orderFeedback.updateMany({
-        where: { tenantId, id, handledAt: null },
+        where: { ...mine, handledAt: null },
         data: { handledAt: this.clock.now(), handledByUserId: userId, handledNote: note },
       });
-      const row = await tx.orderFeedback.findFirst({ where: { tenantId, id }, select });
+      const row = await tx.orderFeedback.findFirst({ where: mine, select });
       if (!row) throw ApiError.notFound('Feedback');
       if (count === 0) throw ApiError.conflict(`${row.handledBy?.name ?? 'Someone'} has already dealt with this.`);
       // The note itself stays out of the audit log: it may say something about a person.

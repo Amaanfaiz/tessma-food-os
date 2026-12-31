@@ -38,7 +38,7 @@ describe('staff sign-in and sessions (e2e)', () => {
     const { token, expiresAt, user } = res.body.data;
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(new Date(expiresAt).getTime() - before).toBeGreaterThan(11.9 * 3_600_000);
-    expect(user).toEqual({ id: admin.id, name: 'Test admin', email: admin.email, role: 'admin' });
+    expect(user).toEqual({ id: admin.id, name: 'Test admin', email: admin.email, role: 'admin', mustChangePassword: false });
     expect(JSON.stringify(res.body)).not.toContain('scrypt');
 
     // Only the hash of the token is stored.
