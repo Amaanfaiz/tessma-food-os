@@ -5,6 +5,7 @@ import { Clock } from '../common/clock.js';
 import { orderReference } from '../common/order-reference.js';
 import { LOW_RATING } from '../feedback/feedback.schemas.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { KitchenDishesService } from '../menu/kitchen-dishes.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ORDER_KINDS, type AttentionEnquiry, type AttentionGroup, type AttentionOrder, type OrderKind } from './attention.schemas.js';
 import { ACCEPT_MINUTES, orderAttention } from './order-attention.js';
@@ -37,11 +38,12 @@ export class AttentionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
+    private readonly dishes: KitchenDishesService,
   ) {}
 
-  /** Everyone: the orders of their own kitchens. Managers: also their ratings. Admins: also catering, which only they can open. */
+  /** Everyone: the orders of their own kitchens. Managers: also their ratings. Admins: also prices to approve and catering, which only they can open. */
   async list(auth: AuthContext): Promise<AttentionGroup[]> {
-    const groups = await Promise.all([this.orders(auth), this.kitchens(auth), auth.role === 'kitchen' ? [] : this.ratings(auth), auth.role === 'admin' ? this.catering(auth.tenantId) : []]);
+    const groups = await Promise.all([this.orders(auth), this.kitchens(auth), auth.role === 'admin' ? this.prices(auth.tenantId) : [], auth.role === 'kitchen' ? [] : this.ratings(auth), auth.role === 'admin' ? this.catering(auth.tenantId) : []]);
     return groups.flat().filter((g) => g.count > 0);
   }
 
@@ -103,6 +105,17 @@ export class AttentionService {
       return off ? [{ id, name, timeZone, until: off.until }] : [];
     });
     return [{ kind: 'orders_off', count: items.length, items: items.slice(0, SHOWN) }];
+  }
+
+  private async prices(tenantId: string): Promise<AttentionGroup[]> {
+    const [items, count] = await Promise.all([this.dishes.requests(tenantId, SHOWN), this.prisma.kitchenPrice.count({ where: { tenantId, status: 'pending' } })]);
+    return [
+      {
+        kind: 'price_request',
+        count,
+        items: items.map(({ id, dish, kitchen, nowPence, pricePence, brandPricePence }) => ({ id, dish, locationName: kitchen.name, nowPence, pricePence, brandPricePence })),
+      },
+    ];
   }
 
   private async ratings(auth: AuthContext): Promise<AttentionGroup[]> {

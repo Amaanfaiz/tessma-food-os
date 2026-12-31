@@ -337,7 +337,7 @@ test("an admin finds every page behind the menu button on a phone", async ({ pag
   const links = page.getByRole("navigation", { name: "Staff" }).getByRole("link");
   await expect(links).toHaveCount(0);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(links).toHaveCount(16);
+  await expect(links).toHaveCount(17);
   await links.getByText("Sales", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sales", exact: true })).toBeVisible();
   await expect(links).toHaveCount(0);
@@ -425,7 +425,7 @@ test("a manager runs their own kitchen and hires for it, but sees nothing of the
   await expect(manager.getByRole("heading", { name: "Hello, Mo Example" })).toBeVisible();
   await expect(text(manager, "Sales so far")).toBeVisible();
   const links = manager.getByRole("navigation", { name: "Staff" }).getByRole("link");
-  await expect(links).toHaveText(["Overview", "Orders", "Kitchen", "Till", "Tables", "Hours and settings", "Menus", "Team", "Sales", "Feedback"]);
+  await expect(links).toHaveText(["Overview", "Orders", "Kitchen", "Till", "Tables", "Sold out and prices", "Hours and settings", "Menus", "Team", "Sales", "Feedback"]);
 
   // Their kitchen: hours and tables, but not the address, the brands or the delivery fees.
   await links.getByText("Hours and settings").click();
@@ -434,6 +434,40 @@ test("a manager runs their own kitchen and hires for it, but sees nothing of the
   await expect(text(manager, "An admin changes the address and the brands.")).toBeVisible();
   await expect(text(manager, "Areas, fees and minimum orders are set by an admin.")).toBeVisible();
   await expect(manager.getByRole("button", { name: "Add area" })).toHaveCount(0);
+
+  // Sold out in their kitchen: customers see it at once.
+  const { page: customer, problems: customerProblems } = await openWindow(browser);
+  await links.getByText("Sold out and prices").click();
+  await expect(manager.getByRole("heading", { name: "Dishes · Altrincham Kitchen" })).toBeVisible();
+  await manager.getByRole("link", { name: "BUNMOB", exact: true }).click();
+  await manager.getByRole("button", { name: "Mark sold out: Double Smash Burger" }).click();
+  await expect(text(manager, "Sold out here")).toBeVisible();
+  await customer.goto("/order/altrincham/bunmob");
+  await expect(customer.getByRole("button", { name: "Add Double Smash Burger" })).toHaveCount(0);
+  await manager.getByRole("button", { name: "Back on the menu: Double Smash Burger" }).click();
+  await expect(text(manager, "Sold out here")).toHaveCount(0);
+  await customer.reload();
+  await expect(customer.getByRole("button", { name: "Add Double Smash Burger" })).toBeVisible();
+
+  // A new price waits for the admin, and then for the next morning.
+  await manager.getByRole("button", { name: "Change price: Double Smash Burger" }).click();
+  await field(manager, "New price in this kitchen (£)").fill("cheap");
+  await manager.getByRole("button", { name: "Ask an admin" }).click();
+  await expect(text(manager, "Enter the price in pounds and pence, like 8.95.")).toBeVisible();
+  await field(manager, "New price in this kitchen (£)").fill("77.70");
+  await manager.getByRole("button", { name: "Ask an admin" }).click();
+  await expect(text(manager, "Mo Example asked for £77.70.")).toBeVisible();
+  const { page: approver, problems: approverProblems } = await openWindow(browser);
+  await approver.goto("/staff/sign-in");
+  await signIn(approver, "admin@tessma.example.test", password("BROWSER_TEST_ADMIN_PASSWORD"));
+  await approver.getByRole("link", { name: "Double Smash Burger" }).click();
+  await approver.getByRole("button", { name: "Yes, change the price of Double Smash Burger" }).click();
+  await expect(text(approver, /^Approved. Double Smash Burger at Altrincham Kitchen costs £77.70 from /)).toBeVisible();
+  await manager.reload();
+  await expect(text(manager, /^£77.70 from /)).toBeVisible();
+  await customer.reload();
+  await expect(customer.getByRole("button", { name: "Add Double Smash Burger" })).toBeVisible();
+  await expect(text(customer, "£77.70")).toHaveCount(0);
 
   // Their team: no managers or admins to see or to make.
   await links.getByText("Team", { exact: true }).click();
@@ -462,7 +496,7 @@ test("a manager runs their own kitchen and hires for it, but sees nothing of the
   await admin.getByRole("link", { name: "See what they changed" }).click();
   await expect(admin.getByRole("list", { name: "Activity, newest first" })).toContainText("Dee Example");
 
-  expect([...adminProblems, ...managerProblems]).toEqual([]);
+  expect([...adminProblems, ...managerProblems, ...customerProblems, ...approverProblems]).toEqual([]);
 });
 
 test("a customer asks for catering and an admin follows it up", async ({ browser }) => {

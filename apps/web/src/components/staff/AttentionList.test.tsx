@@ -47,6 +47,12 @@ describe("AttentionList", () => {
     expect(links()).toEqual(["/staff/kitchen/k1", "/staff/kitchen/k2"]);
   });
 
+  it("shows a price that waits for an admin", () => {
+    render(<AttentionList groups={[{ kind: "price_request", count: 1, items: [{ id: "p1", dish: "Burger", locationName: "Test Kitchen", nowPence: 900, pricePence: 1050, brandPricePence: 900 }] }]} />);
+    expect(rows()).toEqual(["Price to approveBurgerTest Kitchen · from £9.00 to £10.50"]);
+    expect(links()).toEqual(["/staff/dishes"]);
+  });
+
   it("ratings and catering, and how many more there are", () => {
     const groups: AttentionGroup[] = [
       { kind: "low_rating", count: 9, items: [{ id: "o1", reference: "AAA111", locationName: "Test Kitchen", rating: 1 }] },

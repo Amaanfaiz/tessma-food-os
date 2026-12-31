@@ -28,6 +28,8 @@ Every endpoint follows these rules. They are enforced by shared code in `apps/ap
   every query by it. A record belonging to another tenant is answered exactly like a missing one
   (`404 not_found`), so other businesses' ids can't be probed.
 
+- **Never read a price or "available" straight from `products` for a customer or an order**: use `kitchenMenu()`, which knows what differs at that kitchen ([ADR 0044](../decisions/0044-dishes-per-kitchen.md)).
+
 ## Responses
 - Success: `{ "data": ... }` (an object or an array). Lists are sorted by a documented field.
   Pagination (`?cursor=&limit=`) is added when a list can grow large.

@@ -26,6 +26,13 @@ const ACTIONS: Record<string, string> = {
   "category.updated": "Changed menu category",
   "product.created": "Added dish",
   "product.updated": "Changed dish",
+  "product.sold_out_here": "Marked sold out in one kitchen:",
+  "product.back_here": "Put back on the menu of one kitchen:",
+  "product.price_asked": "Asked for another price for",
+  "product.price_set_here": "Set a price in one kitchen for",
+  "product.price_withdrawn": "Took back the price asked for",
+  "product.price_approved": "Approved a price for",
+  "product.price_declined": "Said no to a price for",
   "modifier_group.created": "Added option group",
   "modifier_group.updated": "Changed option group",
   "modifier.created": "Added option",
@@ -101,6 +108,7 @@ export function actionText(action: string): string {
 
 const LABELS: Record<string, string> = {
   isActive: "Active",
+  startsOn: "Starts",
   isAvailable: "Available",
   primaryColor: "Colour",
   slug: "Web address",

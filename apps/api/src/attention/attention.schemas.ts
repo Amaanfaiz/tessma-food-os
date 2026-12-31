@@ -28,6 +28,15 @@ export interface AttentionRating {
   locationName: string;
   rating: number;
 }
+/** A manager's new price waits for an admin (ADR 0044). `pricePence` null = the brand's price again. */
+export interface AttentionPrice {
+  id: string;
+  dish: string;
+  locationName: string;
+  nowPence: number;
+  pricePence: number | null;
+  brandPricePence: number;
+}
 /** No name or contact details: those are on the enquiry's own page. */
 export interface AttentionEnquiry {
   id: string;
@@ -44,4 +53,4 @@ interface Group<K extends string, T> {
   count: number;
   items: T[];
 }
-export type AttentionGroup = Group<'orders_off', AttentionKitchen> | Group<OrderKind, AttentionOrder> | Group<'low_rating', AttentionRating> | Group<'quote_answered' | 'new_enquiry', AttentionEnquiry>;
+export type AttentionGroup = Group<'orders_off', AttentionKitchen> | Group<OrderKind, AttentionOrder> | Group<'price_request', AttentionPrice> | Group<'low_rating', AttentionRating> | Group<'quote_answered' | 'new_enquiry', AttentionEnquiry>;

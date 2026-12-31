@@ -1,6 +1,7 @@
 import { EVENT_TYPES, type EventType } from "./catering";
 import { calendarDay, slotDay, slotTime } from "./collection-text";
 import { ratingText } from "./feedback";
+import { wantedPrice } from "./kitchen-dishes";
 import { formatPence } from "./money";
 import { DELIVERY_PROBLEMS, type DeliveryProblem } from "./order-types";
 
@@ -18,6 +19,8 @@ export type AttentionOrder = {
 /** Takes no online orders. `until` null = until someone switches them on. */
 export type AttentionKitchen = { id: string; name: string; timeZone: string; until: string | null };
 export type AttentionRating = { id: string; reference: string; locationName: string; rating: number };
+/** A manager's new price. null = the brand's price again. */
+export type AttentionPrice = { id: string; dish: string; locationName: string; nowPence: number; pricePence: number | null; brandPricePence: number };
 export type AttentionEnquiry = {
   id: string;
   reference: string;
@@ -30,6 +33,7 @@ type Group<K extends string, T> = { kind: K; count: number; items: T[] };
 export type AttentionGroup =
   | Group<"refund" | "payment_lost" | "brought_back" | "not_accepted" | "late_delivery" | "late", AttentionOrder>
   | Group<"orders_off", AttentionKitchen>
+  | Group<"price_request", AttentionPrice>
   | Group<"low_rating", AttentionRating>
   | Group<"quote_answered" | "new_enquiry", AttentionEnquiry>;
 
@@ -70,6 +74,19 @@ function describe(group: AttentionGroup): { label: string; href: string; lines: 
           tone: "warning",
           title: k.name,
           detail: k.until ? `No online orders until ${slotTime(k.until, k.timeZone)}` : "No online orders until someone switches them on",
+        })),
+      };
+    case "price_request":
+      return {
+        label: "Price to approve",
+        href: "/staff/dishes",
+        lines: group.items.map((p) => ({
+          key: `price-${p.id}`,
+          href: "/staff/dishes",
+          label: "Price to approve",
+          tone: "info",
+          title: p.dish,
+          detail: `${p.locationName} · from ${formatPence(p.nowPence)} to ${wantedPrice(p.pricePence, p.brandPricePence)}`,
         })),
       };
     case "low_rating":

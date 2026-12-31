@@ -18,5 +18,5 @@ export async function loadBrandMenu(brandId: string) {
     staffGet<Menu>(`/v1/brands/${id}/menu`),
     staffGet<TaxRate[]>("/v1/tax-rates"),
   ]);
-  return { isAdmin: me.user.role === "admin", brand: found(brand), menu: found(menu), taxRates: unwrap(taxRates) };
+  return { isAdmin: me.user.role === "admin", isManager: me.user.role === "manager", brand: found(brand), menu: found(menu), taxRates: unwrap(taxRates) };
 }

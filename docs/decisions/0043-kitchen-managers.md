@@ -26,7 +26,7 @@ rating of every kitchen waits for an admin, who can't watch them all.
 - Account changes look up the manager's role and kitchens again when it is their turn, so one that was just taken away no longer counts.
 
 ## Known limits
-- "Sold out" and prices are the same in all kitchens of a brand, so managers can't change them yet. Next step:
-  both per kitchen, with a price waiting for an admin's yes.
+- "Sold out" and prices are the same in all kitchens of a brand, so managers can't change them yet.
+  Done since: [ADR 0044](0044-dishes-per-kitchen.md).
 - A manager of one brand in one kitchen comes after that.
 - "This email already has an account" tells a manager that the address is in use.
