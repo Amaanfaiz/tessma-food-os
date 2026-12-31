@@ -69,6 +69,8 @@ model Tenant {
   marketingRules    MarketingRule[]
   campaigns         Campaign[]
   marketingMessages MarketingMessage[]
+  soldOutDishes     KitchenSoldOut[]
+  kitchenPrices     KitchenPrice[]
 
   @@map("tenants")
 }
@@ -169,6 +171,8 @@ model Location {
   stations      Station[]
   tables        DiningTable[]
   discounts     DiscountLocation[]
+  soldOutDishes KitchenSoldOut[]
+  kitchenPrices KitchenPrice[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, slug])
@@ -248,6 +252,61 @@ model DeliveryPostcode {
   @@id([tenantId, locationId, code])
   @@index([tenantId, locationId, areaId])
   @@map("delivery_postcodes")
+}
+
+/// A dish that is sold out at one kitchen (ADR 0044). A row means "sold out"; taking it away puts the dish back.
+model KitchenSoldOut {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  since      DateTime @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+  product  Product  @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([locationId, productId])
+  @@index([tenantId, productId])
+  @@map("kitchen_sold_out")
+}
+
+enum KitchenPriceStatus {
+  /// Waits for an admin. At most one per dish and kitchen (partial unique index in the migration).
+  pending
+  approved
+  declined
+  /// Taken back by the kitchen, or replaced by a newer question.
+  withdrawn
+
+  @@map("kitchen_price_status")
+}
+
+/// A price a kitchen asked for (ADR 0044). The approved one with the latest first day counts. Never deleted: it is the history.
+model KitchenPrice {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  locationId      String             @map("location_id") @db.Uuid
+  productId       String             @map("product_id") @db.Uuid
+  /// Integer pence. Null: the brand's own price again.
+  pricePence      Int?               @map("price_pence")
+  status          KitchenPriceStatus @default(pending)
+  /// The kitchen's local date. Only when approved (database check).
+  startsOn        DateTime?          @map("starts_on") @db.Date
+  askedByUserId   String             @map("asked_by_user_id") @db.Uuid
+  askedAt         DateTime           @map("asked_at") @db.Timestamptz(3)
+  decidedByUserId String?            @map("decided_by_user_id") @db.Uuid
+  decidedAt       DateTime?          @map("decided_at") @db.Timestamptz(3)
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location  Location   @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Cascade)
+  product   Product    @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  askedBy   StaffUser  @relation("KitchenPriceAsked", fields: [tenantId, askedByUserId], references: [tenantId, id], onDelete: Restrict)
+  decidedBy StaffUser? @relation("KitchenPriceDecided", fields: [tenantId, decidedByUserId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, locationId, productId])
+  @@index([tenantId, status])
+  @@map("kitchen_prices")
 }
 
 /// Which brands trade from which location (a multi-brand kitchen has several).
@@ -635,6 +694,8 @@ model Product {
   taxRate        TaxRate                @relation(fields: [tenantId, taxRateId], references: [tenantId, id], onDelete: Restrict)
   modifierGroups ProductModifierGroup[]
   orderLines     OrderLine[]
+  soldOutAt      KitchenSoldOut[]
+  kitchenPrices  KitchenPrice[]
 
   @@unique([tenantId, id])
   @@index([tenantId, brandId])
@@ -1021,6 +1082,8 @@ model StaffUser {
   messages        OrderMessage[]
   kitchenMessages KitchenMessage[]
   cancelRequests  CancelRequest[]
+  pricesAsked     KitchenPrice[]         @relation("KitchenPriceAsked")
+  pricesDecided   KitchenPrice[]         @relation("KitchenPriceDecided")
 
   @@unique([tenantId, id])
   @@map("staff_users")

@@ -24,7 +24,7 @@ export default function MenuPage({ params }: PageProps<"/staff/brands/[brandId]/
 
 async function MenuAdmin({ params }: { params: Promise<{ brandId: string }> }) {
   const { brandId } = await params;
-  const { isAdmin, brand, menu, taxRates } = await loadBrandMenu(brandId);
+  const { isAdmin, isManager, brand, menu, taxRates } = await loadBrandMenu(brandId);
   const rateName = new Map(taxRates.map((r) => [r.id, `${r.rateBps / 100}% VAT`]));
   const base = `/staff/brands/${brand.id}/menu`;
   const productCount = menu.categories.reduce((n, c) => n + c.products.length, 0);
@@ -34,7 +34,21 @@ async function MenuAdmin({ params }: { params: Promise<{ brandId: string }> }) {
       <PageHeader title={`${brand.name} menu`} back={{ href: `/staff/brands/${brand.id}`, label: brand.name }}>
         {isAdmin && menu.categories.length > 0 && <ButtonLink href={`${base}/products/new`}>New product</ButtonLink>}
       </PageHeader>
-      {!isAdmin && <p className="text-ink-muted">You can view the menu. Only admins can change it.</p>}
+      {!isAdmin && (
+        <p className="text-ink-muted">
+          You can view the menu. Only admins can change it.
+          {isManager && (
+            <>
+              {" "}
+              For your own kitchen, go to{" "}
+              <Link href="/staff/dishes" className="font-semibold text-primary-700 underline">
+                Sold out and prices
+              </Link>
+              .
+            </>
+          )}
+        </p>
+      )}
 
       <section aria-labelledby="products-heading" className="flex flex-col gap-4">
         <h2 id="products-heading" className="text-xl font-bold text-ink">

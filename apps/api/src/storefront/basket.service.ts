@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/api-error.js';
+import { Clock } from '../common/clock.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
+import { kitchenMenu } from '../menu/kitchen-menu.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { priceBasket, type CatalogueProduct, type EnteredDelivery, type PricedBasket } from './basket-pricing.js';
 import type { BasketRequest } from './storefront.schemas.js';
@@ -31,6 +33,7 @@ export class BasketService {
     private readonly discounts: DiscountsService,
     private readonly loyalty: LoyaltyService,
     private readonly deliveries: DeliveryService,
+    private readonly clock: Clock,
   ) {}
 
   async price(tenantSlug: string, locationSlug: string, request: BasketRequest, customerId: string | null): Promise<PricedBasket> {
@@ -88,15 +91,13 @@ export class BasketService {
         })
       : [];
 
+    const here = await kitchenMenu(db, location, this.clock.now(), { id: { in: productIds } });
     const catalogue = new Map<string, CatalogueProduct>(
       products.map((p) => [
         p.id,
         {
-          id: p.id,
-          name: p.name,
-          pricePence: p.pricePence,
+          ...here({ id: p.id, name: p.name, pricePence: p.pricePence, isAvailable: p.isAvailable }),
           vatRateBps: p.taxRate.rateBps,
-          isAvailable: p.isAvailable,
           brand: p.brand,
           groups: p.modifierGroups.map(({ group: { modifiers, ...g } }) => ({ ...g, options: modifiers })),
         },

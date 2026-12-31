@@ -6,6 +6,8 @@ const lines = (changes: unknown) => details(changes).map((d) => `${d.label}: ${d
 describe("activity log wording", () => {
   it("says what was done, also for an action it doesn't know", () => {
     expect(actionText("product.updated")).toBe("Changed dish");
+    expect(actionText("product.price_approved")).toBe("Approved a price for");
+    expect(lines({ pricePence: 1050, startsOn: "2026-07-15", kitchen: "Test Kitchen" })).toEqual(["Price: £10.50", "Starts: Wednesday 15 July 2026", "Kitchen: Test Kitchen"]);
     expect(actionText("loyalty_card.stamped")).toBe("Loyalty card stamped");
   });
 

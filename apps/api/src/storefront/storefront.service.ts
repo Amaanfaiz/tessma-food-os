@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ordersOffNow, ordersOffSelect, type OrdersOff } from '../collection/orders-off.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
+import { kitchenMenu } from '../menu/kitchen-menu.js';
 import type { Allergen, Diet, FoodPhoto, FoodPicture, Spice } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -134,7 +135,7 @@ export class StorefrontService {
       where: {
         tenantId,
         order: { tenantId, locationId, createdAt: { gte: since }, status: { notIn: ['pending_payment', 'cancelled'] } },
-        product: { tenantId, isAvailable: true, brand: { isActive: true, locations: { some: { tenantId, locationId, isActive: true } } } },
+        product: { tenantId, isAvailable: true, soldOutAt: { none: { tenantId, locationId } }, brand: { isActive: true, locations: { some: { tenantId, locationId, isActive: true } } } },
       },
       _sum: { quantity: true },
       orderBy: [{ _sum: { quantity: 'desc' } }, { productId: 'asc' }],
@@ -152,7 +153,7 @@ export class StorefrontService {
         location: { slug: locationSlug, isActive: true },
         brand: { slug: brandSlug, isActive: true },
       },
-      select: { tenantId: true, brand: { select: { id: true, ...brandSummary } } },
+      select: { tenantId: true, location: { select: { id: true, timeZone: true } }, brand: { select: { id: true, ...brandSummary } } },
     });
     if (!link) throw ApiError.notFound('Menu');
     const { id: brandId, ...brand } = link.brand;
@@ -195,12 +196,13 @@ export class StorefrontService {
       },
     });
 
+    const here = await kitchenMenu(this.prisma, { ...link.location, tenantId: link.tenantId }, this.clock.now(), { brandId });
     return {
       brand,
       categories: categories.map((c) => ({
         ...c,
         products: c.products.map(({ modifierGroups, ...p }) => ({
-          ...p,
+          ...here(p),
           optionGroups: modifierGroups.map(({ group: { modifiers, ...g } }) => ({ ...g, options: modifiers })),
         })),
       })),

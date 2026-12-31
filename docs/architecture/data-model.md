@@ -56,6 +56,8 @@ Tenant ─┬─ Company ─┬─ Brand ──┬─ Category ── Product �
 | `marketing_messages` | Messages prepared for customers, word for word, one per customer and occasion (for an offer: the campaign's id). **Never sent.** Deleted with the account. |
 | `customer_sessions` | A signed-in customer: SHA-256 hash of the token, expiry. Separate from staff sessions. |
 | `staff_users` | A member of staff: email, scrypt password hash, role (`admin`, `manager`, `kitchen` or `driver`), active flag, and whether the password is still temporary. |
+| `kitchen_sold_out` | A dish that is sold out at one kitchen; no row = on sale there ([ADR 0044](../decisions/0044-dishes-per-kitchen.md)). |
+| `kitchen_prices` | Prices kitchens asked for: waiting, approved with a first day, declined or withdrawn. The newest approved one that has started counts, otherwise the product's own; null = back to that (ADR 0044). |
 | `staff_locations` | The kitchens a manager runs, a member of the kitchen staff may open, or a driver delivers for. Admins have none: they see all ([ADR 0009](../decisions/0009-staff-accounts-and-kitchen-access.md)). |
 | `staff_sessions` | A signed-in session: SHA-256 hash of the token (never the token), expiry. |
 | `audit_events` | Who changed what and when: action, record, new values. Append-only. |

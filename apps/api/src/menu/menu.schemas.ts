@@ -8,7 +8,7 @@ export const MAX_PRICE_PENCE = 100_000; // £1,000: a typo guard, not a business
 export const MAX_DELTA_PENCE = 10_000;
 
 const name = (max: number) => z.string().trim().min(1, 'Enter a name.').max(max, `Use ${max} characters or fewer.`);
-const pence = (max: number) =>
+export const pence = (max: number) =>
   z
     .number('Enter an amount in pence.')
     .int('Use whole pence.')

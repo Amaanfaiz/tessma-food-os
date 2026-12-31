@@ -11,6 +11,7 @@ const DAILY = [
   { href: "/staff/till", label: "Till" },
   { href: "/staff/tables", label: "Tables" },
 ];
+const DISHES = { href: "/staff/dishes", label: "Sold out and prices" };
 const KITCHENS = [
   { href: "/staff/brands", label: "Brands" },
   { href: "/staff/locations", label: "Locations" },
@@ -20,7 +21,7 @@ const KITCHENS = [
 export const ADMIN_GROUPS: NavGroup[] = [
   { title: null, links: [OVERVIEW] },
   { title: "Every day", links: DAILY },
-  { title: "Menus and kitchens", links: KITCHENS },
+  { title: "Menus and kitchens", links: [...KITCHENS, DISHES] },
   {
     title: "Customers and offers",
     links: [
@@ -48,6 +49,7 @@ const MANAGER_GROUPS: NavGroup[] = [
   {
     title: "Your kitchen",
     links: [
+      DISHES,
       { href: "/staff/locations", label: "Hours and settings" },
       { href: "/staff/brands", label: "Menus" },
       { href: "/staff/team", label: "Team" },

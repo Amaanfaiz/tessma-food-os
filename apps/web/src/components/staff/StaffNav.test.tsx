@@ -30,7 +30,7 @@ describe("staff navigation", () => {
 
   it("a manager gets the pages of a kitchen, and none about the whole business", () => {
     const pages = GROUPS.manager.flatMap((g) => g.links.map((l) => l.href));
-    expect(pages).toEqual(["/staff", "/staff/orders", "/staff/kitchen", "/staff/till", "/staff/tables", "/staff/locations", "/staff/brands", "/staff/team", "/staff/sales", "/staff/feedback"]);
+    expect(pages).toEqual(["/staff", "/staff/orders", "/staff/kitchen", "/staff/till", "/staff/tables", "/staff/dishes", "/staff/locations", "/staff/brands", "/staff/team", "/staff/sales", "/staff/feedback"]);
   });
 
   it("the menu opens and closes with its button, a choice, Escape or a press beside it", async () => {
