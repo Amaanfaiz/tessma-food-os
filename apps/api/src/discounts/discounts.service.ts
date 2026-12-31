@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
 import { localTime } from '../collection/collection-slots.js';
+import { toMinute, toTime } from '../collection/collection.schemas.js';
 import { PENDING_HOLD_MINUTES } from '../collection/collection.service.js';
 import { ApiError, prismaErrorCode } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { EnteredDiscount } from '../storefront/basket-pricing.js';
+import type { DiscountTerms } from './discount-terms.js';
 import { CODE, type DiscountSettings, type DiscountView, type NewDiscount } from './discounts.schemas.js';
 
 const select = {
@@ -19,17 +21,29 @@ const select = {
   firstDay: true,
   lastDay: true,
   maxUses: true,
+  fromMinute: true,
+  untilMinute: true,
+  locations: { select: { locationId: true, location: { select: { name: true } } }, orderBy: { locationId: 'asc' } },
   isActive: true,
 } as const satisfies Prisma.DiscountSelect;
 type Row = Prisma.DiscountGetPayload<{ select: typeof select }>;
 
 const toDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
-const toRow = ({ firstDay, lastDay, ...rest }: DiscountSettings) => ({
-  ...rest,
+const toRow = ({ kind, value, minSpendPence, firstDay, lastDay, maxUses, hours, isActive }: DiscountSettings) => ({
+  kind,
+  value,
+  minSpendPence,
+  maxUses,
+  isActive,
+  fromMinute: hours ? toMinute(hours.from) : null,
+  untilMinute: hours ? toMinute(hours.until) : null,
   firstDay: toDate(firstDay),
   lastDay: lastDay === null ? null : toDate(lastDay),
 });
+
+/** For the activity log, in words: an empty list means every kitchen, not none. */
+const logged = ({ hours, locationIds, ...rest }: DiscountSettings) => ({ ...rest, timeOfDay: hours ? `${hours.from}–${hours.until}` : 'All day', kitchens: locationIds.length === 0 ? 'All' : locationIds.length });
 
 function statusOf(d: Row, uses: number, today: string): DiscountView['status'] {
   if (!d.isActive) return 'off';
@@ -51,14 +65,21 @@ export class DiscountsService {
   async find(
     tenantId: string,
     code: string,
-    timeZone: string,
+    kitchen: { id: string; timeZone: string },
     db: Prisma.TransactionClient = this.prisma,
   ): Promise<EnteredDiscount & { id?: string }> {
     const row = CODE.test(code) ? await db.discount.findUnique({ where: { tenantId_code: { tenantId, code } }, select }) : null;
     if (!row) return { code, problem: 'This code isn’t valid.' };
     const uses = row.maxUses === null ? 0 : await db.order.count({ where: this.countsAsUse(tenantId, row.id) });
-    switch (statusOf(row, uses, localTime(this.clock.now(), timeZone).date)) {
+    const { date, minute } = localTime(this.clock.now(), kitchen.timeZone);
+    switch (statusOf(row, uses, date)) {
       case 'active':
+        if (row.locations.length > 0 && !row.locations.some((l) => l.locationId === kitchen.id)) {
+          return { code, problem: `This code only works at ${row.locations.map((l) => l.location.name).join(', ')}.` };
+        }
+        if (row.fromMinute !== null && row.untilMinute !== null && (minute < row.fromMinute || minute >= row.untilMinute)) {
+          return { code, problem: `This code works from ${toTime(row.fromMinute)} to ${toTime(row.untilMinute)}.` };
+        }
         return { code, id: row.id, rule: { kind: row.kind, value: row.value, minSpendPence: row.minSpendPence } };
       case 'ended':
         return { code, problem: 'This code has ended.' };
@@ -67,6 +88,22 @@ export class DiscountsService {
       default:
         return { code, problem: 'This code isn’t valid.' };
     }
+  }
+
+  /** Running on that day, whatever the kitchen or the hour. */
+  async isRunning(tenantId: string, id: string, day: string, db: Prisma.TransactionClient = this.prisma): Promise<boolean> {
+    const { terms, usable } = await this.onDay(tenantId, id, day, db);
+    return usable && terms.firstDay <= day;
+  }
+
+  /** Its terms, and whether it still works on that day or starts later. For messages, which name no kitchen or hour. */
+  async onDay(tenantId: string, id: string, day: string, db: Prisma.TransactionClient = this.prisma): Promise<{ terms: DiscountTerms; usable: boolean }> {
+    const row = await db.discount.findFirstOrThrow({ where: { tenantId, id }, select });
+    const uses = row.maxUses === null ? 0 : await db.order.count({ where: this.countsAsUse(tenantId, id) });
+    const status = statusOf(row, uses, day);
+    const { code, kind, value, minSpendPence, fromMinute, untilMinute, maxUses } = row;
+    const terms = { code, kind, value, minSpendPence, fromMinute, untilMinute, maxUses, firstDay: toDay(row.firstDay), lastDay: row.lastDay && toDay(row.lastDay), kitchens: row.locations.map((l) => l.location.name) };
+    return { terms, usable: status === 'active' || status === 'scheduled' };
   }
 
   /** One checkout at a time per code until the transaction ends, so its last use can't go to two customers. */
@@ -88,7 +125,8 @@ export class DiscountsService {
     try {
       const { id } = await this.prisma.$transaction(async (tx) => {
         const row = await tx.discount.create({ data: { tenantId, code, ...toRow(settings) }, select: { id: true } });
-        const changes = { code, ...settings };
+        await this.setLocations(tx, tenantId, row.id, settings.locationIds);
+        const changes = { code, ...logged(settings) };
         await this.audit.record({ tenantId, actorUserId: userId, action: 'discount.created', entityType: 'discount', entityId: row.id, changes }, tx);
         return row;
       });
@@ -103,9 +141,19 @@ export class DiscountsService {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.discount.updateMany({ where: { tenantId, id }, data: toRow(settings) });
       if (count === 0) throw ApiError.notFound('Discount');
-      await this.audit.record({ tenantId, actorUserId: userId, action: 'discount.updated', entityType: 'discount', entityId: id, changes: { ...settings } }, tx);
+      await this.setLocations(tx, tenantId, id, settings.locationIds);
+      await this.audit.record({ tenantId, actorUserId: userId, action: 'discount.updated', entityType: 'discount', entityId: id, changes: logged(settings) }, tx);
     });
     return this.get(tenantId, id);
+  }
+
+  private async setLocations(tx: Prisma.TransactionClient, tenantId: string, discountId: string, locationIds: string[]): Promise<void> {
+    // Of this shop only: another shop's kitchen looks like one that doesn't exist.
+    if ((await tx.location.count({ where: { tenantId, id: { in: locationIds } } })) < locationIds.length) {
+      throw new ApiError(400, 'validation_failed', 'Some values are not valid.', [{ path: 'locationIds', message: 'One of these kitchens doesn’t exist.' }]);
+    }
+    await tx.discountLocation.deleteMany({ where: { tenantId, discountId } });
+    await tx.discountLocation.createMany({ data: locationIds.map((locationId) => ({ tenantId, discountId, locationId })) });
   }
 
   private async views(tenantId: string, rows: Row[]): Promise<DiscountView[]> {
@@ -118,13 +166,17 @@ export class DiscountsService {
       _sum: { discountPence: true },
     });
     const byId = new Map(used.map((u) => [u.discountId, u]));
-    return rows.map((r) => {
+    return rows.map((row) => {
+      const { fromMinute, untilMinute, locations, ...r } = row;
       const timesUsed = byId.get(r.id)?._count ?? 0;
       return {
         ...r,
         firstDay: toDay(r.firstDay),
         lastDay: r.lastDay && toDay(r.lastDay),
-        status: statusOf(r, timesUsed, today),
+        hours: fromMinute !== null && untilMinute !== null ? { from: toTime(fromMinute), until: toTime(untilMinute) } : null,
+        locationIds: locations.map((l) => l.locationId),
+        locationNames: locations.map((l) => l.location.name),
+        status: statusOf(row, timesUsed, today),
         timesUsed,
         givenPence: byId.get(r.id)?._sum.discountPence ?? 0,
       };

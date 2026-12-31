@@ -15,7 +15,7 @@ const IN_AREA: Record<Area, Prisma.AuditEventWhereInput> = {
   menu: startsWith('brand.', 'category.', 'product.', 'modifier', 'tax_rate.'),
   locations: startsWith('location.', 'station.', 'table.created', 'table.updated'),
   team: startsWith('staff.', 'auth.password'),
-  discounts: startsWith('discount.', 'loyalty.', 'marketing.'),
+  discounts: startsWith('discount.', 'loyalty.', 'marketing.', 'campaign.'),
   customers: startsWith('catering_', 'feedback.', 'customer.'),
   orders: ORDERS,
   sign_ins: SIGN_INS,
@@ -66,6 +66,7 @@ export class AuditLogService {
       dining_table: async (where) => (await this.prisma.diningTable.findMany({ where, select: { id: true, label: true } })).map((t) => ({ id: t.id, name: t.label })),
       staff_user: (where) => this.prisma.staffUser.findMany({ where, select }),
       discount: async (where) => (await this.prisma.discount.findMany({ where, select: { id: true, code: true } })).map((d) => ({ id: d.id, name: d.code })),
+      campaign: async (where) => (await this.prisma.campaign.findMany({ where, select: { id: true, subject: true } })).map((c) => ({ id: c.id, name: c.subject })),
       order_feedback: async (where) =>
         (await this.prisma.orderFeedback.findMany({ where, select: { id: true, orderId: true } })).map((f) => ({ id: f.id, name: orderReference(f.orderId) })),
       // Looked up, never stored: someone who deleted their account is gone from here too.

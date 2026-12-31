@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { MarketingForm, RunMarketing } from "@/components/staff/MarketingForms";
-import { MoreLink, PageHeader } from "@/components/staff/PageHeader";
+import { MessageWords } from "@/components/staff/MessageWords";
+import { ButtonLink, MoreLink, PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
@@ -9,7 +10,8 @@ import { Tabs } from "@/components/ui/Tabs";
 import type { Location } from "@/lib/api";
 import { CHANNELS, dateTimeText } from "@/lib/customer-list";
 import type { Discount } from "@/lib/discounts";
-import { KINDS, peopleText, PROBLEMS, type MarketingRule, type MarketingView, type PreparedMessage, type PreparedPage } from "@/lib/marketing";
+import { KINDS, MESSAGE_LABELS, peopleText, PROBLEMS, type MarketingRule, type MarketingView, type PreparedMessage, type PreparedPage } from "@/lib/marketing";
+import { OFFER_STATUS, whenText, type OfferSummary } from "@/lib/offers";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
 
 type Props = PageProps<"/staff/marketing">;
@@ -33,19 +35,57 @@ async function Marketing({ searchParams }: Props) {
   const query = await searchParams;
   const view = unwrap(await staffGet<MarketingView>("/v1/marketing"));
   const total = view.rules.reduce((sum, r) => sum + r.prepared, 0);
-  const rule = query.view === "prepared" ? null : view.rules.find((r) => r.kind === query.view) ?? view.rules[0];
+  const rule = view.rules.find((r) => r.kind === query.view) ?? null;
+  const isPrepared = !rule && query.view === "prepared";
+  const isOffers = !rule && !isPrepared;
   const tab = (key: string, label: string, current: boolean) => ({ href: `/staff/marketing?view=${key}`, label, current });
   return (
     <>
       <p className="max-w-2xl text-pretty text-ink">
-        Automatic messages for customers who said yes to offers. By email if they allow it, otherwise by text, and at most one in {view.limits.oneInDays} days, with a birthday
-        message as the only exception. They are prepared here so you can check them.
+        {isOffers
+          ? "Write an offer and send it to everyone who said yes to offers, now or at a time you choose. By email if they allow it, otherwise by text."
+          : `Automatic messages for customers who said yes to offers. By email if they allow it, otherwise by text. Not within ${view.limits.oneInDays} days of another message, except for a birthday. They are prepared here so you can check them.`}
       </p>
       <Tabs
         label="Marketing messages"
-        tabs={[...view.rules.map((r) => tab(r.kind, `${KINDS[r.kind].label}: ${r.isActive ? "on" : "off"}`, r === rule)), tab("prepared", `Prepared (${total.toLocaleString("en-GB")})`, rule === null)]}
+        tabs={[tab("offers", "Offers", isOffers), ...view.rules.map((r) => tab(r.kind, `${KINDS[r.kind].label}: ${r.isActive ? "on" : "off"}`, r === rule)), tab("prepared", `Prepared (${total.toLocaleString("en-GB")})`, isPrepared)]}
       />
-      {rule ? <Rule rule={rule} limits={view.limits} /> : <Prepared cursor={typeof query.cursor === "string" ? query.cursor : null} />}
+      {rule && <Rule rule={rule} limits={view.limits} />}
+      {isOffers && <Offers />}
+      {isPrepared && <Prepared cursor={typeof query.cursor === "string" ? query.cursor : null} />}
+    </>
+  );
+}
+
+async function Offers() {
+  const [offers, locations] = await Promise.all([staffGet<OfferSummary[]>("/v1/marketing/campaigns"), staffGet<Location[]>("/v1/locations")]);
+  const timeZone = unwrap(locations)[0]?.timeZone ?? "Europe/London";
+  const list = unwrap(offers);
+  return (
+    <>
+      <div>
+        <ButtonLink href="/staff/marketing/offers/new">Write an offer</ButtonLink>
+      </div>
+      {list.length === 0 ? (
+        <EmptyState title="No offers yet">For Christmas or New Year, for example. Nothing goes out until you say so.</EmptyState>
+      ) : (
+        <ul className="flex max-w-3xl flex-col gap-3">
+          {list.map((o) => (
+            <li key={o.id}>
+              <Card className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link href={`/staff/marketing/offers/${o.id}`} className="inline-flex min-h-11 items-center break-words text-lg font-semibold text-primary-700 underline">
+                    {o.subject}
+                  </Link>
+                  <Badge tone={OFFER_STATUS[o.status].tone}>{OFFER_STATUS[o.status].label}</Badge>
+                </div>
+                <p className="text-ink">{whenText(o, timeZone)}</p>
+                {o.code && <p className="text-sm text-ink-muted">Code {o.code}</p>}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -69,7 +109,7 @@ async function Rule({ rule, limits }: { rule: MarketingRule; limits: MarketingVi
               Example, as saved
             </h2>
             <Card>
-              <Words subject={rule.example.subject} body={rule.example.body} />
+              <MessageWords subject={rule.example.subject} body={rule.example.body} />
             </Card>
             <p className="text-sm text-ink-muted">The last lines are always added: people must know how to stop these messages.</p>
           </section>
@@ -118,21 +158,12 @@ function Message({ message: m, timeZone }: { message: PreparedMessage; timeZone:
             "A customer"
           )}
         </h2>
-        <Badge>{KINDS[m.kind].label}</Badge>
+        <Badge>{MESSAGE_LABELS[m.kind]}</Badge>
       </div>
-      {m.body === null ? <p className="text-ink-muted">Birthdays are private, so the name and the words aren’t shown.</p> : <Words subject={m.subject} body={m.body} />}
+      {m.body === null ? <p className="text-ink-muted">Birthdays are private, so the name and the words aren’t shown.</p> : <MessageWords subject={m.subject} body={m.body} />}
       <p className="text-sm text-ink-muted">
         {CHANNELS[m.channel]} · prepared {dateTimeText(m.at, timeZone)} · not sent
       </p>
     </Card>
-  );
-}
-
-function Words({ subject, body }: { subject: string | null; body: string }) {
-  return (
-    <div className="flex flex-col gap-2 text-ink">
-      {subject && <p className="break-words font-semibold">{subject}</p>}
-      <p className="whitespace-pre-line break-words">{body}</p>
-    </div>
   );
 }

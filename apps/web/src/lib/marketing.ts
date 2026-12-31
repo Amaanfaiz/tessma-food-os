@@ -2,6 +2,8 @@ import type { OfferChannel } from "./customer-list";
 
 /** Automatic messages, prepared but never sent (ADR 0029). Admins only. */
 export type MarketingKind = "birthday" | "welcome" | "away";
+/** On a prepared message: also one of an offer. */
+export const MESSAGE_LABELS = { birthday: "Birthday", welcome: "Welcome", away: "We miss you", offer: "Offer" } as const;
 export type MarketingRule = {
   kind: MarketingKind;
   isActive: boolean;
@@ -19,7 +21,7 @@ export type MarketingRule = {
 export type MarketingView = { rules: MarketingRule[]; limits: { oneInDays: number; welcomeLateDays: number; awayUntilDays: number } };
 export type PreparedMessage = {
   id: string;
-  kind: MarketingKind;
+  kind: keyof typeof MESSAGE_LABELS;
   channel: OfferChannel;
   at: string;
   /** null for a birthday message: staff don't see whose birthday it is. */

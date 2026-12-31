@@ -14,7 +14,8 @@ const person = (name: string, over: Partial<CustomerSummary> = {}): CustomerSumm
 const page = (customers: CustomerSummary[], nextCursor: string | null = null): CustomerPage => ({
   customers, nextCursor, rules: { regularOrders: 3, regularDays: 90, newDays: 30, awayDays: 60 },
 });
-const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
+// Waits: a button says "Loading…" for a moment after the results are there.
+const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
 const show = (first: CustomerPage) => render(<CustomerList view="regular" label="Regulars" first={first} timeZone="Europe/London" />);
 
 describe("CustomerList", () => {

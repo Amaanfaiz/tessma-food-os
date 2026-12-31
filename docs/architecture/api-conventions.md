@@ -159,6 +159,10 @@ Automatic messages ([ADR 0029](../decisions/0029-automatic-messages.md)), admins
 `PUT /v1/marketing/rules/:kind` (`welcome`, `birthday` or `away`) `{ isActive, days, subject, text, discountId }`; `POST /v1/marketing/run` →
 `{ prepared }`; `GET /v1/marketing/messages?cursor=` → `{ messages, nextCursor }`, without name and words for a birthday. Nothing is sent.
 
+Offers to everyone who said yes ([ADR 0038](../decisions/0038-bulk-offers.md)), admins only: `GET` and `POST /v1/marketing/campaigns`, `GET` and
+`PUT /v1/marketing/campaigns/:campaignId` `{ subject, text, discountId }`; `POST …/release` `{ at: { day, time } }`, or `{ at: null }` for now;
+`POST …/stop`. Only a draft can change (409). A discount takes `hours` (`{ from, until }` or `null`) and `locationIds` (empty = all).
+
 Loyalty ([ADR 0016](../decisions/0016-loyalty.md)): admins `GET` and `PUT /v1/loyalty`; the customer `GET rewards` (null = no loyalty
 here). `usePoints: true` in the basket and checkout uses as many points as possible. A priced basket has `offer`, `points` and
 `pointsToEarn`.

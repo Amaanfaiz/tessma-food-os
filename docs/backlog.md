@@ -25,7 +25,7 @@ Ordered by what blocks real use. "Approval" = needs the manager first (cost, acc
 | 20 | Feedback: tell staff about a low rating, reply to the customer, ratings over time (ADR 0013) | Admins have to look for it |
 | 21 | Customer accounts: verify the email, reset a forgotten password (ADR 0015) | Needs an email or SMS service, so approval first |
 | 22 | Loyalty: messages by email or phone, points that expire, correcting points by hand, points still owed in total (ADR 0016) | Works on the site only, and the manager hasn't confirmed the numbers |
-| 23 | Really sending the automatic messages, with an unsubscribe link and quiet hours; single campaigns; how many people ordered after one; own rules for the customer lists (ADR 0023, 0029) | Messages are prepared, nothing is sent; needs an email or SMS service, so approval first |
+| 23 | Really sending the automatic messages and offers, with an unsubscribe link; a test message to yourself; choosing who gets an offer; push notifications; codes for some days of the week; own rules for the customer lists (ADR 0023, 0029, 0038) | Messages are prepared, nothing is sent; needs an email or SMS service, so approval first |
 | 25 | Tables: split bills, moving guests, bookings, tips, ordering by QR code, a waiter role (ADR 0028) | One bill per table, paid at once; kitchen staff accounts do the waiting |
 | 24 | Phone notifications for messages between customer and driver; delete messages after a set time (ADR 0025) | Messages are only seen while the page is open; push needs approval, the time is for the manager |
 
