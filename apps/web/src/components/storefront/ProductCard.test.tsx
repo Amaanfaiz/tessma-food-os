@@ -13,7 +13,7 @@ const dish: StorefrontProduct = {
   name: "Onion Rings",
   description: "Crisp.",
   pricePence: 400,
-  allergens: ["milk"],
+  allergens: ["milk"], diets: [], spice: [],
   picture: "onion_rings", photo: null,
   isAvailable: true,
   optionGroups: [],

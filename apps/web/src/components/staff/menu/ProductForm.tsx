@@ -9,6 +9,7 @@ import { FormAlert } from "@/components/ui/FormAlert";
 import { TextField } from "@/components/ui/TextField";
 import { ALLERGENS, type Allergen } from "@/lib/allergens";
 import type { Category, ModifierGroup, Product, TaxRate } from "@/lib/api";
+import { DIETS, SPICE, type Diet, type Spice } from "@/lib/diets";
 import { initialFormState } from "@/lib/forms";
 import { formatPriceDelta, penceToInput } from "@/lib/money";
 
@@ -27,6 +28,8 @@ export function ProductForm({ brandId, product, categories, taxRates, modifierGr
   const e = state.fieldErrors ?? {};
   const list = (csv: string | undefined, fallback: string[]) => (csv === undefined ? fallback : csv ? csv.split(",") : []);
   const allergens = list(v?.allergens, product?.allergens ?? []);
+  const diets = list(v?.diets, product?.diets ?? []);
+  const spice = list(v?.spice, product?.spice ?? []);
   const groupIds = list(v?.modifierGroupIds, product?.modifierGroupIds ?? []);
   const activeRates = taxRates.filter((r) => r.isActive || r.id === product?.taxRateId);
 
@@ -98,6 +101,35 @@ export function ProductForm({ brandId, product, categories, taxRates, modifierGr
             aria-invalid={e.allergensConfirmed ? true : undefined}
             aria-errormessage={e.allergensConfirmed ? "confirm-error" : undefined}
           />
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-1" aria-describedby={e.diets ? "diets-error diets-help" : "diets-help"}>
+        <legend className="mb-1 font-semibold text-ink">Suitable for</legend>
+        <p id="diets-help" className="text-sm text-ink-muted">
+          Customers can filter by this. Tick only what the recipe and the supplier prove, as the dish is served. Halal needs the supplier’s certificate.
+        </p>
+        {e.diets && (
+          <p id="diets-error" className="text-sm font-semibold text-danger-700">
+            <span aria-hidden="true">! </span>
+            {e.diets}
+          </p>
+        )}
+        <div className="grid gap-x-6 sm:grid-cols-3">
+          {(Object.keys(DIETS) as Diet[]).map((d) => (
+            <Checkbox key={d} name="diets" value={d} label={DIETS[d]} defaultChecked={diets.includes(d)} />
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-1" aria-describedby="spice-help">
+        <legend className="mb-1 font-semibold text-ink">How spicy</legend>
+        <p id="spice-help" className="text-sm text-ink-muted">
+          Tick every level it can be ordered at. Leave all unticked if you’re not sure.
+        </p>
+        <div className="grid gap-x-6 sm:grid-cols-4">
+          {(Object.keys(SPICE) as Spice[]).map((s) => (
+            <Checkbox key={s} name="spice" value={s} label={SPICE[s]} defaultChecked={spice.includes(s)} />
+          ))}
         </div>
       </fieldset>
 

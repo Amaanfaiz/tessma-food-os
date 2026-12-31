@@ -23,6 +23,14 @@ export class StorefrontController {
     return { data: await this.storefront.getStorefront(tenantSlug) };
   }
 
+  @Get('locations/:locationSlug/popular')
+  async getPopular(
+    @Param('tenantSlug', { schema: slug }) tenantSlug: string,
+    @Param('locationSlug', { schema: slug }) locationSlug: string,
+  ): Promise<{ data: string[] }> {
+    return { data: await this.storefront.getPopular(tenantSlug, locationSlug) };
+  }
+
   @Get('locations/:locationSlug/brands/:brandSlug/menu')
   async getMenu(
     @Param('tenantSlug', { schema: slug }) tenantSlug: string,

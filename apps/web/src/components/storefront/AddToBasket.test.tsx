@@ -5,7 +5,7 @@ import type { StorefrontProduct } from "@/lib/storefront-types";
 import { AddToBasket } from "./AddToBasket";
 
 const brand = { slug: "b", name: "Brand", description: "", primaryColor: "#b3261e", picture: null, photo: null };
-const FRIES: StorefrontProduct = { id: "f", name: "Fries", description: "", pricePence: 300, allergens: [], picture: "fries", photo: null, isAvailable: true, optionGroups: [] };
+const FRIES: StorefrontProduct = { id: "f", name: "Fries", description: "", pricePence: 300, allergens: [], diets: [], spice: [], picture: "fries", photo: null, isAvailable: true, optionGroups: [] };
 const BURGER: StorefrontProduct = {
   ...FRIES,
   id: "g",

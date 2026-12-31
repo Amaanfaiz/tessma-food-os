@@ -69,6 +69,8 @@ export type Product = {
   taxRateId: string;
   vatRateBps: number;
   allergens: string[];
+  diets: string[];
+  spice: string[];
   picture: string | null;
   photo: string | null;
   isAvailable: boolean;

@@ -153,6 +153,35 @@ describe('menu catalogue: roles, brand boundaries and tenant isolation (e2e)', (
       await as(adminA).patch(`/v1/products/${id}`, { allergensConfirmed: true }).expect(400); // nothing to change
     });
 
+    it('diets and spice: nothing is confirmed by itself, vegan includes vegetarian, and only an admin says so', async () => {
+      const path = `/v1/brands/${a.brands[0].id}/products`;
+      const created = (await as(adminA).post(path, product({ name: 'Diet Burger', allergens: [] })).expect(201)).body.data;
+      expect(created).toMatchObject({ diets: [], spice: [] });
+      const url = `/v1/products/${created.id}`;
+      const vegan = await as(adminA).patch(url, { diets: ['vegan', 'halal'], spice: ['mild', 'hot'] }).expect(200);
+      expect(vegan.body.data.diets).toEqual(['vegetarian', 'vegan', 'halal']);
+      expect(vegan.body.data.spice).toEqual(['mild', 'hot']);
+      expect(detailPaths(await as(adminA).patch(url, { diets: ['keto'] }).expect(400))).toEqual(['diets.0']);
+      expect(detailPaths(await as(adminA).patch(url, { spice: ['hot', 'hot'] }).expect(400))).toEqual(['spice']);
+      await as(kitchenA).patch(url, { diets: [] }).expect(403);
+      await as(adminB).patch(url, { diets: [] }).expect(404);
+      expect((await as(adminA).patch(url, { diets: [], spice: [] }).expect(200)).body.data).toMatchObject({ diets: [], spice: [] });
+    });
+
+    it('a diet can never contradict the allergens, whichever of the two is changed', async () => {
+      const path = `/v1/brands/${a.brands[0].id}/products`;
+      expect(detailPaths(await as(adminA).post(path, product({ diets: ['vegan'] })).expect(400))).toEqual(['diets']); // contains milk
+      expect(detailPaths(await as(adminA).post(path, product({ diets: ['vegetarian'], allergens: ['fish'] })).expect(400))).toEqual(['diets']);
+      const { id } = (await as(adminA).post(path, product({ name: 'Plain Salad', allergens: [], diets: ['vegan'] })).expect(201)).body.data;
+      const res = await as(adminA).patch(`/v1/products/${id}`, { allergens: ['milk'], allergensConfirmed: true }).expect(400);
+      expect(res.body.error.details[0].message).toContain('milk');
+      const both = await as(adminA).patch(`/v1/products/${id}`, { allergens: ['milk'], allergensConfirmed: true, diets: ['vegetarian'] }).expect(200);
+      expect(both.body.data).toMatchObject({ allergens: ['milk'], diets: ['vegetarian'] });
+      // Also when something else than the menu page writes it.
+      await expect(prisma.product.update({ where: { id }, data: { diets: ['vegetarian', 'vegan'] } })).rejects.toThrow();
+      await expect(prisma.product.update({ where: { id }, data: { diets: ['vegan'], allergens: [] } })).rejects.toThrow();
+    });
+
     it('a drawing can be chosen, changed and taken away; only known ones, and only by an admin', async () => {
       const path = `/v1/brands/${a.brands[0].id}/products`;
       const created = (await as(adminA).post(path, product({ name: 'Drawn Burger', picture: 'burger' })).expect(201)).body.data;

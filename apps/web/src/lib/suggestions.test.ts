@@ -4,7 +4,7 @@ import type { StorefrontProduct } from "./storefront-types";
 import { suggestionsFor } from "./suggestions";
 
 const dish = (id: string, pricePence: number, over: Partial<StorefrontProduct> = {}): StorefrontProduct => ({
-  id, name: id, description: "", pricePence, allergens: [], picture: null, photo: null, isAvailable: true, optionGroups: [], ...over,
+  id, name: id, description: "", pricePence, allergens: [], diets: [], spice: [], picture: null, photo: null, isAvailable: true, optionGroups: [], ...over,
 });
 const group = { id: "g", name: "Size", minSelect: 1, maxSelect: 1, options: [] };
 const biryani = dish("biryani", 1000, { optionGroups: [group] });

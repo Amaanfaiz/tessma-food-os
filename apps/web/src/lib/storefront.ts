@@ -55,6 +55,17 @@ export async function getStorefrontMenu(locationSlug: string, brandSlug: string)
   return orThrow(await apiRequest<StorefrontMenu>(path, { cacheable: true }));
 }
 
+/** Ids of what people order most here. Only a help, so a failure is an empty list. */
+export async function getPopularDishes(locationSlug: string): Promise<string[]> {
+  return cachedPopular(locationSlug).catch(() => []);
+}
+async function cachedPopular(locationSlug: string): Promise<string[]> {
+  "use cache";
+  cacheTag(STOREFRONT_TAG);
+  cacheLife("hours");
+  return orThrow(await apiRequest<string[]>(`/v1/storefront/${TENANT()}/locations/${encodeURIComponent(locationSlug)}/popular`, { cacheable: true })) ?? [];
+}
+
 /** A location from the shop's list, or null. */
 export async function getStorefrontLocation(locationSlug: string) {
   const shop = await getStorefront();

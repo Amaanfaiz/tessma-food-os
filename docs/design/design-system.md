@@ -73,6 +73,8 @@ some mid-tone colours (4.48:1 on `#777777`), which the test caught; black is use
 | `Price` | Integer pence → `£8.95`; reduced price announced as "Was …, now …" |
 | `AllergenList` | The 14 UK allergens by their legal names; says "No allergens declared." rather than nothing |
 | `QuantityStepper` | Labelled −/+ buttons, limits, count announced to screen readers |
+| `DishSearch`, `DishFilterDialog` (storefront) | Search and filters above a menu; the results take the place of the page (ADR 0042) |
+| `DietLine` | "Vegan · Halal": only what an admin has confirmed |
 | `RemoveDialog` (storefront) | Asks before the last one of a dish leaves the basket from the menu, or which one when they were chosen differently |
 | `useModal` | For every native modal: opens it, and closes it when its page is left, because Next.js keeps that page hidden |
 | `OrderMenu`, `KitchenDialog` (kitchen) | The three dots on an order: undo, message, details, cancel. Only the next step is a big button (ADR 0033) |

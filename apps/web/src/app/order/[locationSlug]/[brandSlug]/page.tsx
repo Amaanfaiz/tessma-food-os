@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BasketBar } from "@/components/storefront/BasketBar";
 import { BrandSwitcher } from "@/components/storefront/BrandSwitcher";
+import { DishSearch } from "@/components/storefront/DishSearch";
 import { EmptyCard } from "@/components/storefront/EmptyCard";
 import { OrdersOffNote } from "@/components/storefront/OrdersOffNote";
 import { ProductCard } from "@/components/storefront/ProductCard";
@@ -11,7 +12,7 @@ import { cx } from "@/components/ui/cx";
 import { BrandImage } from "@/components/ui/FoodPhoto";
 import { Icon } from "@/components/ui/Icon";
 import { LoadingState } from "@/components/ui/states";
-import { getStorefrontLocation, getStorefrontMenu } from "@/lib/storefront";
+import { getPopularDishes, getStorefrontLocation, getStorefrontMenu } from "@/lib/storefront";
 import { suggestionsFor } from "@/lib/suggestions";
 
 export default function BrandMenuPage({ params }: PageProps<"/order/[locationSlug]/[brandSlug]">) {
@@ -24,7 +25,7 @@ export default function BrandMenuPage({ params }: PageProps<"/order/[locationSlu
 
 async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; brandSlug: string }> }) {
   const { locationSlug, brandSlug } = await params;
-  const [found, menu] = await Promise.all([getStorefrontLocation(locationSlug), getStorefrontMenu(locationSlug, brandSlug)]);
+  const [found, menu, popular] = await Promise.all([getStorefrontLocation(locationSlug), getStorefrontMenu(locationSlug, brandSlug), getPopularDishes(locationSlug)]);
   if (!found || !menu) notFound();
   const { location } = found;
   const { brand, categories } = menu;
@@ -79,7 +80,7 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
             Please check back soon.
           </EmptyCard>
         ) : (
-          <>
+          <DishSearch locationSlug={location.slug} menu={menu} popular={popular} place={brand.name} kitchenName={location.brands.length > 1 ? location.name : undefined}>
             {categories.length > 1 && (
               <nav aria-label="Menu sections" className="sticky top-0 z-10 -mx-4 -my-3 border-b border-border bg-canvas/95 backdrop-blur">
                 {/* One row that scrolls sideways, so it never covers the menu. */}
@@ -115,7 +116,7 @@ async function BrandMenu({ params }: { params: Promise<{ locationSlug: string; b
                 </ul>
               </section>
             ))}
-          </>
+          </DishSearch>
         )}
       </BrandTheme>
       <BasketBar locationSlug={location.slug} />

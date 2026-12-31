@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ordersOffNow, ordersOffSelect, type OrdersOff } from '../collection/orders-off.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
-import type { Allergen, FoodPhoto, FoodPicture } from '../generated/prisma/enums.js';
+import type { Allergen, Diet, FoodPhoto, FoodPicture, Spice } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /**
@@ -55,6 +55,9 @@ export interface StorefrontProduct {
   description: string;
   pricePence: number;
   allergens: Allergen[];
+  /** What the business has confirmed. Empty = not confirmed, so never read it as "no". */
+  diets: Diet[];
+  spice: Spice[];
   picture: FoodPicture | null;
   /** Which of the web app's photos to show, if any. */
   photo: FoodPhoto | null;
@@ -71,6 +74,7 @@ export interface StorefrontInfo {
 }
 
 const brandSummary = { slug: true, name: true, description: true, primaryColor: true, picture: true, photo: true } as const;
+const POPULAR = { days: 30, most: 8 };
 const order = [{ sortOrder: 'asc' as const }, { name: 'asc' as const }];
 
 @Injectable()
@@ -116,6 +120,29 @@ export class StorefrontService {
     };
   }
 
+  /** The dishes people order most at this kitchen, that can be ordered now. Only ids: how often is nobody else's business. */
+  async getPopular(tenantSlug: string, locationSlug: string): Promise<string[]> {
+    const location = await this.prisma.location.findFirst({
+      where: { slug: locationSlug, isActive: true, tenant: { slug: tenantSlug } },
+      select: { id: true, tenantId: true },
+    });
+    if (!location) throw ApiError.notFound('Location');
+    const { tenantId, id: locationId } = location;
+    const since = new Date(this.clock.now().getTime() - POPULAR.days * 24 * 60 * 60_000);
+    const rows = await this.prisma.orderLine.groupBy({
+      by: ['productId'],
+      where: {
+        tenantId,
+        order: { tenantId, locationId, createdAt: { gte: since }, status: { notIn: ['pending_payment', 'cancelled'] } },
+        product: { tenantId, isAvailable: true, brand: { isActive: true, locations: { some: { tenantId, locationId, isActive: true } } } },
+      },
+      _sum: { quantity: true },
+      orderBy: [{ _sum: { quantity: 'desc' } }, { productId: 'asc' }],
+      take: POPULAR.most,
+    });
+    return rows.map((r) => r.productId);
+  }
+
   /** One brand's menu as sold at one location. */
   async getMenu(tenantSlug: string, locationSlug: string, brandSlug: string): Promise<StorefrontMenu> {
     const link = await this.prisma.brandLocation.findFirst({
@@ -144,6 +171,8 @@ export class StorefrontService {
             description: true,
             pricePence: true,
             allergens: true,
+            diets: true,
+            spice: true,
             picture: true,
             photo: true,
             isAvailable: true,

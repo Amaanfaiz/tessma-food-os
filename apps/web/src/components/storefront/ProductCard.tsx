@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { AllergenList } from "@/components/ui/AllergenList";
 import { Card } from "@/components/ui/Card";
+import { DietLine } from "@/components/ui/DietLine";
 import { DishImage } from "@/components/ui/FoodPhoto";
 import { Price } from "@/components/ui/Price";
 import { isPhoto } from "@/lib/photos";
@@ -13,11 +15,14 @@ export function ProductCard({
   brand,
   locationSlug,
   suggestions = [],
+  children,
 }: {
   product: StorefrontProduct;
   brand: StorefrontBrand;
   locationSlug: string;
   suggestions?: Suggestion[];
+  /** Something to know about it here, above the price. */
+  children?: ReactNode;
 }) {
   return (
     <Card className="flex h-full flex-row-reverse gap-3 p-3 sm:gap-4 sm:p-4">
@@ -31,7 +36,9 @@ export function ProductCard({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <h3 className="text-lg/snug font-semibold text-ink">{product.name}</h3>
         {product.description && <p className="text-sm text-pretty text-ink-muted">{product.description}</p>}
+        <DietLine diets={product.diets} spice={product.spice} />
         <AllergenList allergens={product.allergens} />
+        {children}
         <div className="mt-auto flex min-h-12 flex-wrap items-end justify-between gap-x-3 gap-y-1 pt-1">
           <Price pence={product.pricePence} className="self-center" />
           {product.isAvailable ? (

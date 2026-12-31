@@ -1,3 +1,4 @@
+import type { Diet, Spice } from "./diets";
 import type { KitchenMessage, Message } from "./messages";
 
 /** Shapes the public storefront API returns (no internal fields). Safe for client components. */
@@ -33,6 +34,10 @@ export type StorefrontProduct = {
   description: string;
   pricePence: number;
   allergens: string[];
+  /** Confirmed by the business. Empty = not confirmed, never "no". */
+  diets: Diet[];
+  /** Every level it can be ordered at. */
+  spice: Spice[];
   picture: string | null;
   photo: string | null;
   isAvailable: boolean;
