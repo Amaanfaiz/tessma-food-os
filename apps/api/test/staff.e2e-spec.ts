@@ -87,6 +87,7 @@ describe('staff accounts and kitchen access (e2e)', { timeout: 20_000 }, () => {
     const { staff, temporaryPassword, token } = await hire({ email: `New.Person-${mark}@Example.test` });
     expect(staff).toEqual({
       id: staff.id,
+      canChange: true,
       name: 'Sam Example',
       email: `new.person-${mark}@example.test`,
       role: 'kitchen',

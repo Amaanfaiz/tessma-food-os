@@ -982,6 +982,8 @@ model OrderStatusEvent {
 enum StaffRole {
   /// Manages brands, locations and menus.
   admin
+  /// Runs their own kitchens (ADR 0043).
+  manager
   /// Sees and progresses orders on the kitchen display.
   kitchen
   /// Takes deliveries to customers, and sees nothing else (ADR 0020).

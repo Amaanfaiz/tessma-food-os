@@ -1,6 +1,6 @@
 # 0009: Staff accounts and who may open which kitchen
 
-Date: 22 Dec 2026. Status: accepted for local accounts; to revisit with the sign-in provider (ADR 0003).
+Date: 22 Dec 2026. Status: accepted for local accounts; to revisit with the sign-in provider (ADR 0003). Managers were added in ADR 0043.
 
 ## Context
 Only the seed script could create accounts, and any member of staff could open every kitchen of the

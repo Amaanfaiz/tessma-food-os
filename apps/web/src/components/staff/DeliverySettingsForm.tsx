@@ -9,8 +9,8 @@ import { TextField } from "@/components/ui/TextField";
 import { termsText, toAreaForm, type AreaForm as Values, type DeliveryArea, type DeliverySettings } from "@/lib/delivery";
 import { initialFormState } from "@/lib/forms";
 
-/** Where a kitchen delivers. No areas means no delivery. */
-export function DeliverySettingsForm({ locationId, settings: { paused, areas } }: { locationId: string; settings: DeliverySettings }) {
+/** Where a kitchen delivers. No areas means no delivery. `canChangeAreas`: areas have fees, and prices are the admin's. */
+export function DeliverySettingsForm({ locationId, settings: { paused, areas }, canChangeAreas }: { locationId: string; settings: DeliverySettings; canChangeAreas: boolean }) {
   const [state, action, pending] = useActionState(changeDeliveryAction.bind(null, locationId), initialFormState);
   const buttons = `delivery-buttons-${locationId}`;
   return (
@@ -39,26 +39,34 @@ export function DeliverySettingsForm({ locationId, settings: { paused, areas } }
                   <p className="text-ink">{area.postcodes.join(", ")}</p>
                   <p className="text-ink-muted">{termsText(area)}</p>
                 </div>
-                <Button type="submit" form={buttons} name="remove" value={area.id} variant="remove" disabled={pending} aria-label={`Remove ${area.name}`}>
-                  Remove
-                </Button>
+                {canChangeAreas && (
+                  <Button type="submit" form={buttons} name="remove" value={area.id} variant="remove" disabled={pending} aria-label={`Remove ${area.name}`}>
+                    Remove
+                  </Button>
+                )}
               </div>
-              <details>
-                <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary-700 underline">
-                  Change<span className="sr-only"> {area.name}</span>
-                </summary>
-                <div className="pt-2">
-                  <AreaForm locationId={locationId} area={area} />
-                </div>
-              </details>
+              {canChangeAreas && (
+                <details>
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary-700 underline">
+                    Change<span className="sr-only"> {area.name}</span>
+                  </summary>
+                  <div className="pt-2">
+                    <AreaForm locationId={locationId} area={area} />
+                  </div>
+                </details>
+              )}
             </li>
           ))}
         </ul>
       )}
-      <div className="flex flex-col gap-4">
-        <h3 className="text-lg font-semibold text-ink">Add an area</h3>
-        <AreaForm locationId={locationId} area={null} />
-      </div>
+      {canChangeAreas ? (
+        <div className="flex flex-col gap-4">
+          <h3 className="text-lg font-semibold text-ink">Add an area</h3>
+          <AreaForm locationId={locationId} area={null} />
+        </div>
+      ) : (
+        <p className="text-sm text-ink-muted">Areas, fees and minimum orders are set by an admin.</p>
+      )}
     </div>
   );
 }

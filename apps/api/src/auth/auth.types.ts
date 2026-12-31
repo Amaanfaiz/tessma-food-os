@@ -8,7 +8,7 @@ export interface AuthContext {
   tenantId: string;
   userId: string;
   role: StaffRole;
-  /** The kitchens this person may open; null = all of the tenant's (admins). */
+  /** The kitchens this person may open; null = all of the tenant's (admins only). */
   locationIds: string[] | null;
   /** Signed in with a temporary password: only choosing their own is allowed. */
   mustChangePassword: boolean;

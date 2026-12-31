@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { apiRequest, type Brand, type CollectionSettings, type Location, type SignInData, type SpecialDay } from "@/lib/api";
 import { calendarDay } from "@/lib/collection-text";
 import { formStateFromApi, textValues, type FormState } from "@/lib/forms";
-import { clearSessionCookie, getSessionToken, setSessionCookie, SIGN_IN_PATH } from "@/lib/session";
+import { clearSessionCookie, getSessionToken, PASSWORD_PATH, setSessionCookie, SIGN_IN_PATH } from "@/lib/session";
 import { failedState as failed, tokenOrSignIn } from "@/lib/staff-action";
 import { WEEKDAYS } from "@/lib/weekdays";
 
@@ -28,7 +28,8 @@ export async function signInAction(prev: FormState, formData: FormData): Promise
   const result = await apiRequest<SignInData>("/v1/auth/sign-in", { method: "POST", body: { email: values.email, password } });
   if (!result.ok) return formStateFromApi(result, values, prev);
   await setSessionCookie(result.data.token, result.data.expiresAt);
-  redirect("/staff");
+  // Straight there, not by way of /staff: Next.js keeps that page hidden, and it would send them back here after the change.
+  redirect(result.data.user.mustChangePassword ? PASSWORD_PATH : "/staff");
 }
 
 export async function signOutAction(): Promise<void> {

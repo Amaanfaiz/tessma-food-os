@@ -16,6 +16,7 @@ import { calendarDay } from "@/lib/collection-text";
 import { termsText, type DeliverySettings } from "@/lib/delivery";
 import type { StationSetup } from "@/lib/order-types";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
+import { runsKitchens } from "@/lib/staff-roles";
 import type { OrdersOff } from "@/lib/storefront-types";
 import type { Floor } from "@/lib/tables";
 import { WEEKDAYS } from "@/lib/weekdays";
@@ -50,24 +51,35 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
   const delivery = unwrap(deliveryResult);
   const { tables } = unwrap(floor);
   const isAdmin = me.user.role === "admin";
+  const address = (
+    <p className="text-ink">
+      {location.addressLine1}, {location.city} {location.postcode}
+    </p>
+  );
+  const brandNames =
+    allBrands
+      .filter((b) => location.brandIds.includes(b.id))
+      .map((b) => b.name)
+      .join(", ") || "None yet";
   return (
     <>
       <PageHeader title={location.name} back={{ href: "/staff/locations", label: "Locations" }}>
         {!location.isActive && <Badge tone="warning">Inactive</Badge>}
       </PageHeader>
-      {isAdmin ? (
+      {runsKitchens(me.user.role) ? (
         <div className="grid gap-10 lg:grid-cols-2">
           <section aria-labelledby="details-heading" className="flex flex-col gap-4">
             <h2 id="details-heading" className="text-xl font-bold text-ink">
               Details
             </h2>
-            <LocationForm location={location} companies={[]} />
+            {isAdmin ? <LocationForm location={location} companies={[]} /> : address}
           </section>
           <section aria-labelledby="brands-heading" className="flex flex-col gap-4">
             <h2 id="brands-heading" className="text-xl font-bold text-ink">
               Brands
             </h2>
-            <LocationBrandsForm location={location} brands={allBrands} />
+            {isAdmin ? <LocationBrandsForm location={location} brands={allBrands} /> : <p className="text-ink">{brandNames}</p>}
+            {!isAdmin && <p className="text-sm text-ink-muted">An admin changes the address and the brands.</p>}
           </section>
           <section aria-labelledby="collection-heading" className="flex flex-col gap-4">
             <h2 id="collection-heading" className="text-xl font-bold text-ink">
@@ -91,7 +103,7 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
             <h2 id="delivery-heading" className="text-xl font-bold text-ink">
               Delivery
             </h2>
-            <DeliverySettingsForm locationId={location.id} settings={delivery} />
+            <DeliverySettingsForm locationId={location.id} settings={delivery} canChangeAreas={isAdmin} />
           </section>
           <section aria-labelledby="special-days-heading" className="flex flex-col gap-4 lg:order-last">
             <h2 id="special-days-heading" className="text-xl font-bold text-ink">
@@ -114,16 +126,8 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
         </div>
       ) : (
         <div className="flex flex-col gap-2 text-ink">
-          <p>
-            {location.addressLine1}, {location.city} {location.postcode}
-          </p>
-          <p>
-            Brands:{" "}
-            {allBrands
-              .filter((b) => location.brandIds.includes(b.id))
-              .map((b) => b.name)
-              .join(", ") || "none yet"}
-          </p>
+          {address}
+          <p>Brands: {brandNames}</p>
           <h2 className="mt-4 text-xl font-bold text-ink">Opening hours</h2>
           <ul>
             {WEEKDAYS.map(({ weekday, name }) => {
@@ -159,7 +163,7 @@ async function LocationDetail({ params }: { params: Promise<{ locationId: string
               </ul>
             </>
           )}
-          <p className="text-sm text-ink-muted">Only admins can change locations.</p>
+          <p className="text-sm text-ink-muted">Only admins and managers can change this.</p>
         </div>
       )}
     </>

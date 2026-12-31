@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { AuthContext } from '../auth/auth.types.js';
 import { localTime } from '../collection/collection-slots.js';
 import { ApiError } from '../common/api-error.js';
 import { Clock } from '../common/clock.js';
@@ -24,10 +25,13 @@ export class ReportsService {
     private readonly clock: Clock,
   ) {}
 
-  async sales(tenantId: string, { days, locationId }: SalesReportQuery): Promise<SalesReport> {
+  async sales({ tenantId, locationIds }: AuthContext, { days, locationId }: SalesReportQuery): Promise<SalesReport> {
+    if (locationId && locationIds && !locationIds.includes(locationId)) throw ApiError.notFound('Location');
+    /** The kitchens to count; null = all of them. */
+    const only = locationId ? [locationId] : locationIds;
     const now = this.clock.now();
     const kitchen = await this.prisma.location.findFirst({
-      where: { tenantId, id: locationId },
+      where: { tenantId, ...(only && { id: { in: only } }) },
       orderBy: { id: 'asc' },
       select: { timeZone: true },
     });
@@ -47,7 +51,7 @@ export class ReportsService {
         AND o.created_at >= ${new Date(Date.parse(`${first}T00:00:00Z`) - DAY)}
         AND o.created_at <= ${until}
         AND ${localDate} BETWEEN ${first}::date AND ${last}::date
-        ${locationId ? Prisma.sql`AND o.location_id = ${locationId}::uuid` : Prisma.empty}`;
+        ${only ? Prisma.sql`AND o.location_id = ANY(${only}::uuid[])` : Prisma.empty}`;
     const paid = Prisma.sql`SELECT o.*, l.name AS location_name, ${localDate} AS local_date FROM ${paidOrders(from, to, now)}`;
     const lines = Prisma.sql`(${paid}) o
       JOIN order_lines n ON n.tenant_id = o.tenant_id AND n.order_id = o.id

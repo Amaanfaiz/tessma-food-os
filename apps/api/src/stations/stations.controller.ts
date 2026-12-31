@@ -26,7 +26,7 @@ export class StationsController {
     return { data: await this.stations.getSetup(tenantId, locationId) };
   }
 
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Post('locations/:locationId/stations')
   async create(
     @CurrentAuth() auth: AuthContext,
@@ -36,7 +36,7 @@ export class StationsController {
     return { data: await this.stations.create(auth, locationId, body) };
   }
 
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Patch('stations/:stationId')
   async update(
     @CurrentAuth() auth: AuthContext,
@@ -47,7 +47,7 @@ export class StationsController {
   }
 
   /** Replaces which station cooks each category. */
-  @Roles('admin')
+  @Roles('admin', 'manager')
   @Put('locations/:locationId/station-routes')
   async setRoutes(
     @CurrentAuth() auth: AuthContext,

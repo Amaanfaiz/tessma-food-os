@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types.js';
-import { CurrentAuth, Public, Roles, TenantId } from '../auth/decorators.js';
+import { CurrentAuth, Public, Roles } from '../auth/decorators.js';
 import { uuid } from '../organisation/organisation.schemas.js';
 import { slug } from '../storefront/storefront.schemas.js';
 import {
@@ -36,17 +36,17 @@ export class CustomerFeedbackController {
   }
 }
 
-/** The staff side. Admins only: people write names and complaints in comments. */
+/** The staff side. Not for kitchen staff: people write names and complaints in comments. */
 @ApiTags('feedback')
 @ApiBearerAuth()
-@Roles('admin')
+@Roles('admin', 'manager')
 @Controller('feedback')
 export class FeedbackController {
   constructor(private readonly feedback: FeedbackService) {}
 
   @Get()
-  async list(@TenantId() tenantId: string, @Query({ schema: listFeedbackSchema }) query: ListFeedback): Promise<{ data: FeedbackPage }> {
-    return { data: await this.feedback.list(tenantId, query) };
+  async list(@CurrentAuth() auth: AuthContext, @Query({ schema: listFeedbackSchema }) query: ListFeedback): Promise<{ data: FeedbackPage }> {
+    return { data: await this.feedback.list(auth, query) };
   }
 
   @Post(':feedbackId/handled')

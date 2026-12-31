@@ -41,8 +41,31 @@ export const ADMIN_GROUPS: NavGroup[] = [
     ],
   },
 ];
+/** The pages of a manager's own kitchens (ADR 0043). */
+const MANAGER_GROUPS: NavGroup[] = [
+  { title: null, links: [OVERVIEW] },
+  { title: "Every day", links: DAILY },
+  {
+    title: "Your kitchen",
+    links: [
+      { href: "/staff/locations", label: "Hours and settings" },
+      { href: "/staff/brands", label: "Menus" },
+      { href: "/staff/team", label: "Team" },
+    ],
+  },
+  {
+    title: "How it goes",
+    links: [
+      { href: "/staff/sales", label: "Sales" },
+      { href: "/staff/feedback", label: "Feedback" },
+    ],
+  },
+];
+/** Roles with too many pages for one row. */
+export const GROUPS = { admin: ADMIN_GROUPS, manager: MANAGER_GROUPS };
+
 /** Few enough for one row. */
-export const ROW_LINKS: Record<Exclude<StaffRole, "admin">, NavLink[]> = {
+export const ROW_LINKS: Record<Exclude<StaffRole, keyof typeof GROUPS>, NavLink[]> = {
   kitchen: [OVERVIEW, ...DAILY, ...KITCHENS],
   driver: [{ href: "/staff/deliveries", label: "Deliveries" }],
 };

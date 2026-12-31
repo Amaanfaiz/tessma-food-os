@@ -3,10 +3,10 @@ import { Suspense } from "react";
 import { ButtonLink, PageHeader } from "@/components/staff/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { ErrorState, LoadingState } from "@/components/ui/states";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import type { Location, StaffAccount } from "@/lib/api";
 import { requireStaff, staffGet, unwrap } from "@/lib/session";
-import { STAFF_ROLES } from "@/lib/staff-roles";
+import { runsKitchens, STAFF_ROLES } from "@/lib/staff-roles";
 
 export default function TeamPage() {
   return (
@@ -16,19 +16,21 @@ export default function TeamPage() {
   );
 }
 
-/** Never empty: whoever sees it is on it. */
+/** Admins see everyone; managers the kitchen staff and drivers of their own kitchens. */
 async function Team() {
   const { me } = await requireStaff();
-  if (me.user.role !== "admin") return <ErrorState title="Only admins can see the team." />;
+  if (!runsKitchens(me.user.role)) return <ErrorState title="Only admins and managers can see the team." />;
   const [staff, locations] = await Promise.all([staffGet<StaffAccount[]>("/v1/staff"), staffGet<Location[]>("/v1/locations")]);
+  const team = unwrap(staff);
   const kitchenName = new Map(unwrap(locations).map((l) => [l.id, l.name]));
   return (
     <>
       <PageHeader title="Team">
         <ButtonLink href="/staff/team/new">Add someone</ButtonLink>
       </PageHeader>
+      {team.length === 0 && <EmptyState title="Nobody yet">Add the kitchen staff and drivers of your kitchen.</EmptyState>}
       <ul className="flex flex-col gap-3">
-        {unwrap(staff).map((s) => (
+        {team.map((s) => (
           <li key={s.id}>
             <Card className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -45,6 +47,7 @@ async function Team() {
               <p className="break-words text-ink-muted">{s.email}</p>
               <p className="text-sm text-ink">
                 {s.role === "admin" ? "All kitchens" : s.locationIds.map((id) => kitchenName.get(id) ?? "Unknown").join(", ") || "No kitchen"}
+                {!s.canChange && ", and another kitchen"}
               </p>
             </Card>
           </li>

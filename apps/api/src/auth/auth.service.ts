@@ -12,7 +12,7 @@ export const SESSION_HOURS = 12;
 export interface SignInResult {
   token: string;
   expiresAt: Date;
-  user: StaffUserDto;
+  user: StaffUserDto & { mustChangePassword: boolean };
 }
 
 export interface MeDto {
@@ -53,7 +53,7 @@ export class AuthService {
 
     const user = await this.prisma.staffUser.findUnique({
       where: { email },
-      select: { id: true, tenantId: true, name: true, email: true, role: true, isActive: true, passwordHash: true },
+      select: { id: true, tenantId: true, name: true, email: true, role: true, isActive: true, passwordHash: true, mustChangePassword: true },
     });
     this.dummyHash ??= hashPassword('not-a-real-password');
     const matches = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
@@ -77,7 +77,7 @@ export class AuthService {
         tx,
       );
     });
-    return { token, expiresAt, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+    return { token, expiresAt, user: { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword } };
   }
 
   /** The session behind a token, or null if unknown, expired or the account is deactivated. */
