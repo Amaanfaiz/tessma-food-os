@@ -210,7 +210,7 @@ export class OrdersService {
       paymentStatus: o.payment?.status ?? null,
       paymentMethod: o.payment && paymentMethod(o.payment.provider),
       paymentSimulated: o.payment?.provider === SIMULATED,
-      cancellation: o.cancelReason && { reason: o.cancelReason, refunded: o.payment?.refundedAt != null },
+      cancellation: o.cancelReason && { reason: o.cancelReason, refunded: o.payment?.refundedAt != null, heldOnly: o.payment?.status === 'authorized' },
       lines: o.lines.map((l) => ({
         ...toLine(l),
         stationName: l.station?.name ?? null,

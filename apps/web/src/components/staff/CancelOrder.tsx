@@ -26,7 +26,7 @@ export function CancelOrder({ id, status, totalPence, customerPhone, cancellatio
   const reasonError = state.fieldErrors?.reason;
 
   if (cancellation) {
-    const { reason, refunded } = cancellation;
+    const { reason, refunded, heldOnly } = cancellation;
     return (
       <Card className="flex flex-col gap-3">
         <div role="status" className="flex flex-col gap-1 text-ink">
@@ -37,7 +37,9 @@ export function CancelOrder({ id, status, totalPence, customerPhone, cancellatio
               ? "Nothing was paid, so there is nothing to give back."
               : online
                 ? refunded
-                  ? `${amount} refunded${paymentSimulated ? " (simulated)" : " to their card"}.`
+                  ? heldOnly
+                    ? `${amount} was only held on their card, and is released.`
+                    : `${amount} refunded${paymentSimulated ? " (simulated)" : " to their card"}.`
                   : `${amount} still has to be refunded.`
                 : refunded
                   ? `${amount} given back ${back}.`

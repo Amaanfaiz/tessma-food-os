@@ -148,9 +148,9 @@ describe('cancelling an order (e2e)', () => {
     const id = await place();
     refund.mockRejectedValueOnce(new Error('provider down'));
     expect((await cancel(id).expect(200)).body.data).toMatchObject({ status: 'cancelled', cancellation: { refunded: false } });
-    expect((await customerPage(id)).cancellation).toEqual({ reason: 'sold_out', refunded: false });
+    expect((await customerPage(id)).cancellation).toEqual({ reason: 'sold_out', refunded: false, heldOnly: false });
     expect((await board()).orders.map((o: { id: string }) => o.id)).not.toContain(id);
-    expect((await cancel(id, admin).expect(200)).body.data.cancellation).toEqual({ reason: 'sold_out', refunded: true });
+    expect((await cancel(id, admin).expect(200)).body.data.cancellation).toEqual({ reason: 'sold_out', refunded: true, heldOnly: false });
   });
 
   it('gives the collection time back', async () => {

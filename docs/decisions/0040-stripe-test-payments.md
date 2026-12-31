@@ -28,6 +28,8 @@ Pay, with an order that is only placed once Stripe confirms it, and card numbers
 - **Test mode only.** The API refuses to start with a live key, and in production without `ALLOW_SIMULATED_PAYMENTS=true`. Without keys
   payments are simulated as before, which is what the automatic tests and CI use.
 - **Tested against a stand-in for Stripe** (`test/fake-stripe.ts`): no network and no keys in the tests.
+  Tried by hand on 31 Dec 2026 against Stripe's own test mode: paid, declined, bank check approved and refused, taken, refunded, let go of,
+  and a page closed right after the bank's check.
 
 ## Known limits
 - **Apple Pay and Google Pay** need a public https address that is registered with Stripe, so they don't show on localhost.

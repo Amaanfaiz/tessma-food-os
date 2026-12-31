@@ -150,8 +150,8 @@ export interface OrderDetail extends Omit<OrderSummary, 'brandNames' | 'itemCoun
   paymentMethod: PaymentMethod | null;
   /** Paid online without a card: only a demo does that. */
   paymentSimulated: boolean;
-  /** Cancelled by staff. `refunded: false` = if it was paid, the refund isn't confirmed: cancel again to retry it. */
-  cancellation: { reason: CancelReason; refunded: boolean } | null;
+  /** Cancelled by staff. `refunded: false` = if it was paid, the refund isn't confirmed: cancel again to retry it. `heldOnly`: the money was never taken. */
+  cancellation: { reason: CancelReason; refunded: boolean; heldOnly: boolean } | null;
   lines: (KitchenLine & { stationName: string | null; unitPricePence: number; lineTotalPence: number })[];
   /** Oldest first. `by` is null for the system (checkout). `undone`: the order went back to this status. */
   history: { status: OrderStatus; at: string; by: string | null; undone: boolean }[];

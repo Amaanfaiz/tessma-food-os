@@ -31,8 +31,8 @@ export interface CustomerOrder {
   steps: OrderStep[];
   /** When it should be ready, or arrive (ADR 0036). null = it is, or it never will be. */
   expected: ExpectedTime | null;
-  /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. */
-  cancellation: { reason: CancelReason; refunded: boolean } | null;
+  /** The kitchen cancelled it (ADR 0017). `refunded: false` = the money is still on its way. `heldOnly`: it was never taken (ADR 0040). */
+  cancellation: { reason: CancelReason; refunded: boolean; heldOnly: boolean } | null;
   location: { slug: string; name: string; addressLine1: string; city: string; postcode: string; timeZone: string };
   collectionAt: string;
   /** null = collected. */
@@ -65,7 +65,7 @@ const orderSelect = {
   id: true,
   status: true,
   cancelReason: true,
-  payment: { select: { refundedAt: true } },
+  payment: { select: { refundedAt: true, status: true } },
   collectionAt: true,
   promisedAt: true,
   deliverFrom: true,
@@ -166,7 +166,7 @@ export class CheckoutService {
       status: order.status,
       steps,
       expected: expectedTime({ ...order, arrival: times, readyAt: steps.find((s) => s.status === 'ready')?.at ?? null }, this.clock.now()),
-      cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null },
+      cancellation: order.cancelReason && { reason: order.cancelReason, refunded: order.payment?.refundedAt != null, heldOnly: order.payment?.status === 'authorized' },
       location: order.location,
       collectionAt: order.collectionAt.toISOString(),
       delivery: times && { postcode: order.deliveryPostcode ?? '', ...times, feePence: order.deliveryFeePence },

@@ -224,7 +224,7 @@ describe('till (e2e)', { timeout: 20_000 }, () => {
     const refund = vi.spyOn(app.get(PaymentProvider), 'refund');
     const id = await placed();
     const cancel = (body: object = {}) => step(id, 'cancel', { reason: 'sold_out', ...body }).expect(200);
-    expect((await cancel()).body.data.cancellation).toEqual({ reason: 'sold_out', refunded: false });
+    expect((await cancel()).body.data.cancellation).toEqual({ reason: 'sold_out', refunded: false, heldOnly: false });
     expect((await cancel()).body.data.cancellation.refunded).toBe(false); // asking again gives nothing back
     for (let i = 0; i < 2; i++) expect((await cancel({ moneyReturned: true })).body.data.cancellation.refunded).toBe(true);
     expect(refund).not.toHaveBeenCalled();

@@ -33,7 +33,7 @@ function CardForm({ stripeKey, amountPence, onReady, onRetry, ref }: Props & { o
 
   useEffect(() => {
     let gone = false;
-    loadStripe(stripeKey).then(
+    loadStripe(stripeKey, { developerTools: { assistant: { enabled: false } } }).then(
       (loaded) => gone || (loaded ? setStripe(loaded) : setFailed(true)),
       () => gone || setFailed(true),
     );

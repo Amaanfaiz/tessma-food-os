@@ -42,6 +42,8 @@ describe("CancelOrder", () => {
     expect(screen.getByRole("status").textContent).toContain("£10.95 refunded (simulated).");
     rerender(<CancelOrder {...order} status="cancelled" paymentSimulated={false} cancellation={{ reason: "sold_out", refunded: true }} />);
     expect(screen.getByRole("status").textContent).toContain("£10.95 refunded to their card.");
+    rerender(<CancelOrder {...order} status="cancelled" paymentSimulated={false} cancellation={{ reason: "sold_out", refunded: true, heldOnly: true }} />);
+    expect(screen.getByRole("status").textContent).toContain("£10.95 was only held on their card, and is released.");
     expect(screen.queryByRole("button")).toBeNull();
   });
 

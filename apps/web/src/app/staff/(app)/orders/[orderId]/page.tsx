@@ -23,6 +23,7 @@ function paymentText({ paymentStatus, paymentMethod, paymentSimulated, cancellat
     return openTable ? "On the table’s bill" : "Not paid yet";
   }
   if (paymentStatus === "authorized" && !cancellation) return "Held on the card until accepted";
+  if (paymentStatus === "authorized" && cancellation?.refunded) return "Released: it was only held on the card";
   if (paymentStatus !== "succeeded" && paymentStatus !== "authorized") return paymentStatus === null ? "None" : { pending: "Not finished", failed: "Declined" }[paymentStatus];
   return `${cancellation?.refunded ? "Refunded" : "Paid"} ${{ online: paymentSimulated ? "(simulated)" : "by card, online", cash: "in cash", card: "on the card machine" }[paymentMethod ?? "online"]}`;
 }

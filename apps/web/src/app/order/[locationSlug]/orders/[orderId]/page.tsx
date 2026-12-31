@@ -11,7 +11,7 @@ import { Price } from "@/components/ui/Price";
 import { LoadingState } from "@/components/ui/states";
 import { arrivalTime, slotDay, slotTime } from "@/lib/collection-text";
 import { formatPence } from "@/lib/money";
-import { CANCELLED_TEXT } from "@/lib/order-status-text";
+import { CANCELLED_TEXT, refundText } from "@/lib/order-status-text";
 import { takenOffOrder } from "@/lib/loyalty";
 import { getCustomerOrder } from "@/lib/storefront";
 
@@ -55,7 +55,7 @@ async function OrderDetail({ params }: { params: Promise<{ locationSlug: string;
           <Card className="flex flex-col gap-2 p-6 text-ink">
             <p>{CANCELLED_TEXT[order.cancellation.reason]}</p>
             <p className="font-semibold">
-              {order.cancellation.refunded ? `We’ve refunded ${formatPence(order.totalPence)}.` : `Your refund of ${formatPence(order.totalPence)} is on its way.`}
+              {refundText(order.cancellation, formatPence(order.totalPence))}
             </p>
             <p className="text-sm text-ink-muted">
               Order {order.reference} at {location.name}{cancelled && `, cancelled at ${slotTime(cancelled.at, location.timeZone)}`}.

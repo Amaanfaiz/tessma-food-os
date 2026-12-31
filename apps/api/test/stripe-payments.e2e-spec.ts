@@ -133,7 +133,7 @@ describe('Stripe payments, against a stand-in for Stripe (e2e)', () => {
     const refunds = stripe.refunds.length;
     const held = await place();
     const res = await post(`/v1/orders/${held}/cancel`, kitchen, { reason: 'sold_out' }).expect(200);
-    expect(res.body.data).toMatchObject({ paymentSimulated: false, cancellation: { refunded: true } });
+    expect(res.body.data).toMatchObject({ paymentSimulated: false, cancellation: { refunded: true, heldOnly: true } });
     expect((await stored({ id: held })).atStripe).toBe('canceled');
     expect(stripe.refunds).toHaveLength(refunds); // it never left the customer
 
@@ -143,6 +143,8 @@ describe('Stripe payments, against a stand-in for Stripe (e2e)', () => {
     await post(`/v1/orders/${taken}/cancel`, kitchen, { reason: 'sold_out' }).expect(200);
     const { payment } = await stored({ id: taken });
     expect(payment.refundedAt).not.toBeNull();
+    const page = await request(app.getHttpServer()).get(`/v1/storefront/${shop.tenant.slug}/orders/${taken}`).expect(200);
+    expect(page.body.data.cancellation).toEqual({ reason: 'sold_out', refunded: true, heldOnly: false });
     expect(stripe.refunds.slice(refunds)).toEqual([{ payment_intent: payment.providerReference, amount: '1000' }]);
   });
 
